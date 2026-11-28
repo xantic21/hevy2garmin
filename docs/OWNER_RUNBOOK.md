@@ -16,8 +16,8 @@ database. Every strict safeguard stays in place.
 | Block | What | Your time | Unlocks |
 | --- | --- | --- | --- |
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
-| B | Go-live: merge, cutover, first manual sync | about 30 min | C |
-| C | Automatic sync | about 5 min, a separate GO after B | — |
+| B | Go-live: B1 one commissioning approval, B2 one real manual activity | about 30 min | C |
+| C | Automatic sync: your separate enable | about 5 min, after B2 | — |
 
 ## A — Production hardening (done)
 
@@ -50,34 +50,44 @@ This is recorded as an exception for step 7 only, not as a passed rotation.
 
 ## B — Go-live with manual sync only
 
-**Before you start:** Claude's last comment on PR #11 names the qualified head:
-every check green, the synthetic staging rehearsal passed, the independent
-audit closed.
+Browser only: GitHub, Vercel, Neon and Garmin Connect. Nothing is installed,
+no developer tools are needed, and nothing bypasses your computer's security
+software.
 
-| # | Who | Where | What |
-| --- | --- | --- | --- |
-| 1 | you | Vercel → hevy2garmin → Storage → the Neon database → **Open in Neon** → Branches → **Create branch** | Name `before-golive`, parent `main`, current point in time. This is the restore point for the whole database. It costs nothing on the free plan |
-| 2 | you | Vercel → hevy2garmin → Settings → Environment Variables | Add two variables, Production only, Sensitive. `H2G_PASSWORD`: a new dashboard password from your password manager. `H2G_CREDENTIALS_KEY`: open any browser, press F12 → Console (Chrome first asks you to type `allow pasting`), run `btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))` and paste the result. Store both in your password manager. Secrets are set by you so that they never pass through Claude. If the key were ever lost, you would only connect Hevy and Garmin again |
-| 3 | you | GitHub → PR #11 | **Ready for review**, approve it if the ruleset asks you to, then merge with **Create a merge commit**, not squash or rebase, so upstream history and attribution stay. Merging deploys nothing: Git deployments are off |
-| 4 | you | GitHub → PR #11 | Comment `GO Inbetriebnahme`. That authorizes exactly steps 5–7 |
-| 5 | Claude | Vercel → hevy2garmin | Settings: framework Next.js, Root Directory `web` (files outside it included), Node 22.x. Production variables without secrets: `H2G_PRODUCTION_CUTOVER=approved-by-owner`, `H2G_DIRECT_GARMIN_LOGIN=1`, `H2G_UPDATE_CHECK=off`. Not set: `H2G_STRICT_AUTOMATIC` |
-| 6 | Claude | Vercel | Creates the production deployment of the merge commit. Then checks read-only: the build was allowed by the cutover, `/api/version` reports the merge commit, the runtime log shows the Garmin firewall installed. The daily cron call stays refused (no `CRON_SECRET` yet, and automatic sync locked) |
-| 7 | Claude | Vercel | Deletes the legacy deployment `dpl_4HByTtU3rQTNzMYgQCvnWkieSJe5`, so no rollback to the uploading app remains, and reports "live" |
-| 8 | you | the production URL | Sign in. The strict panel must show: firewall on, schema ready, automatic sync locked. If it reports stored plaintext credentials, click **Encrypt stored credentials** |
-| 9 | you | Setup | Connect **Hevy** and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
-| 10 | you | Workouts | Pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it: check the activity, the set count, timing and name. Then **Sync** it and expect "synced" |
-| 11 | you | Strict panel → Recent merges → **Evidence** | Expect "verdict OK (merged)". In Garmin Connect (web and phone), heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
-| 12 | you | Strict panel | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude |
-| 13 | you | Claude | "Erste Synchronisierung: OK" (or what you saw). From then on you can sync single workouts by hand as you like |
+**B1, your one commissioning approval.** Claude's last comment on PR #11
+names it. The approval covers:
+
+- the exact candidate commit, with all checks green and the synthetic hosted rehearsal passed, including this go-live path;
+- the deployment plan (steps 3–5);
+- the rollback (below).
+
+| # | Who | What |
+| --- | --- | --- |
+| 1 | you | Vercel → hevy2garmin → Settings → Environment Variables. Add two variables, Production only, Sensitive. `H2G_PASSWORD`: a new dashboard password. `H2G_CREDENTIALS_KEY`: in your password manager, generate a password of **43 characters, letters and digits only**, and add `=` at the end (44 characters in total). Keep both in your password manager. You set the secrets so that they never pass through Claude. If the key were ever lost, you would only connect Hevy and Garmin again |
+| 2 | you | PR #11: comment `GO Inbetriebnahme <commit>`, with the commit Claude named. That authorizes exactly steps 3–5 |
+| 3 | Claude | Merges PR #11 with a merge commit (upstream history and attribution stay). If GitHub asks for your approval, it shows it on the PR: click it, then merge. Merging deploys nothing, because Git deployments are off |
+| 4 | Claude | Vercel → hevy2garmin. Settings: framework Next.js, Root Directory `web` (files outside it included), Node 22.x. Variables without secrets: `H2G_PRODUCTION_CUTOVER=approved-by-owner`, `H2G_DIRECT_GARMIN_LOGIN=1`, `H2G_UPDATE_CHECK=off`. `H2G_STRICT_AUTOMATIC` stays unset. Then the production deployment of the merge commit. Checked read-only: the build was allowed by the cutover; `/api/version` reports the merge commit; the runtime log shows the Garmin firewall installed |
+| 5 | Claude | Deletes the legacy deployment `dpl_4HByTtU3rQTNzMYgQCvnWkieSJe5`, so no rollback to the uploading app remains, and reports "live" with the URL |
+
+**B2, your one real manual activity.**
+
+| # | Who | What |
+| --- | --- | --- |
+| 6 | you | Open the URL and sign in. The strict panel must show: firewall on, schema ready, automatic sync locked. If it reports stored plaintext credentials, click **Encrypt stored credentials** |
+| 7 | you | Setup: connect **Hevy** and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
+| 8 | you | Workouts: pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it and check the activity, set count, timing and name. Then **Sync** it and expect "synced" |
+| 9 | you | Strict panel → Recent merges → **Evidence**: expect "verdict OK (merged)". In Garmin Connect, heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
+| 10 | you | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude |
+| 11 | you | PR #11: comment `Erste Synchronisierung: OK` (or what you saw). From then on you can sync single workouts by hand |
 
 Until block C, the code itself refuses every live "Sync all", cron and webhook
 run.
 
-## C — Automatic sync (separate GO, after B)
+## C — Automatic sync (your separate enable, after B2)
 
 The code releases automatic runs only when all three hold:
 
-- at least one verified manual merge;
+- a verified manual merge;
 - a sync start date;
 - `H2G_STRICT_AUTOMATIC=enabled-by-owner`.
 
@@ -85,17 +95,17 @@ Older workouts are never touched automatically.
 
 | # | Who | What |
 | --- | --- | --- |
-| 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync |
-| 2 | you | Vercel → Environment Variables: add `CRON_SECRET` (Production, Sensitive), a random string of at least 32 characters from your password manager. Vercel's daily cron sends it; nobody else needs it |
-| 3 | you | Comment `GO Auto-Sync` on PR #11 |
-| 4 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` for Production and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports |
+| 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync. In Vercel, add `CRON_SECRET` (Production, Sensitive): a random password of at least 32 characters. Vercel's daily cron sends it |
+| 2 | you | PR #11: comment `GO Auto-Sync` |
+| 3 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports |
 
 ## Stop and roll back (any time)
 
 - **Stop writes now:** dashboard **Stop all writes**. If the dashboard is unreachable, tell Claude to set `H2G_STRICT_STOP=1` and redeploy.
 - **Stop automatic sync only:** remove `H2G_STRICT_AUTOMATIC` and redeploy.
 - **Undo a merge:** Strict panel → Recent merges → **Restore original…**.
-- **Undo the database:** restore the Neon branch `before-golive`. Everything written since is lost.
+- **The database:** the go-live changes no existing row. It only adds the strict tables, which older code ignores, so it needs no database rollback. Neon's own point-in-time restore (Neon console → Backup & Restore, within your plan's restore window) remains the last resort; everything written since would be lost.
+- **The code:** a later deployment can be rolled back in Vercel to an earlier strict deployment.
 - **Never** redeploy the legacy app or set legacy mode: both upload and delete.
 
 No fork release, package or signing step exists: releases and PyPI packages stay upstream.

@@ -67,7 +67,7 @@ already exists:
 | Database | **Neon free plan**: production = the existing database; staging = a **separate Neon project** (`green-smoke-61642188`), connected only to the staging project, Preview only | free | never a branch of production (it would copy credentials; the staging guard refuses it anyway) |
 | Garmin sign-in (production only) | `H2G_DIRECT_GARMIN_LOGIN=1`: the sign-in runs in the dashboard's own function, with the manual ticket sign-in as fallback. An own Cloudflare Worker (`GARMIN_LOGIN_WORKER_URL`) only if Garmin refuses both from Vercel | free | credentials never go to the shared upstream Worker; staging needs neither |
 | Scheduler | **Vercel Cron** (`web/vercel.json`): `GET /api/cron/sync` daily at 04:17 UTC with `Authorization: Bearer $CRON_SECRET` | free (Hobby: daily) | answered 423 until gate G step 2 (§8); more frequent runs would need an outside scheduler, which is not set up |
-| Backups | Neon branch as restore point before the go-live (runbook B1); Garmin originals in `strict_backups`; optional encrypted dumps from an operator machine (§5) | free | the strict tables are never deleted |
+| Backups | Neon's point-in-time restore (within the plan's window); Garmin originals in `strict_backups`; optional encrypted dumps from an operator machine (§5) | free | the strict tables are never deleted |
 
 **What Vercel may build and run.** A *preview* only with
 `H2G_STAGING=synthetic`; a *production* deployment only with
@@ -279,7 +279,7 @@ Gate G has two steps, never merged into one:
 
 | | Step 1: cutover, manual sync only | Step 2: automatic sync |
 | --- | --- | --- |
-| Owner act | merge PR #11, set `H2G_PASSWORD` and `H2G_CREDENTIALS_KEY`, GO comment | sync start date, `CRON_SECRET`, GO comment |
+| Owner act | one commissioning approval (`H2G_PASSWORD`, `H2G_CREDENTIALS_KEY`, `GO Inbetriebnahme <commit>`), then one real manual activity and its confirmation | sync start date, `CRON_SECRET`, `GO Auto-Sync`, only after a verified read-back |
 | Switch | `H2G_PRODUCTION_CUTOVER=approved-by-owner` lifts the build gate (`web/scripts/vercel-ignore.mjs`, `web/next.config.ts`) and the runtime quarantine for the Vercel production deployment | `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
 | What may write | single workouts, by hand, after a preview | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
 | Enforced in code | live "Sync all", cron and webhook runs are refused until the ledger holds a verified merge (engine) and a sync start date is set (dashboard); cron and webhook also need the owner flag | same checks on every run |
@@ -295,8 +295,8 @@ credentials**, or reconnects. `web/lib/db-qualification.db.test.ts` proves
 this on the previous fork main's exact schema with synthetic rows: legacy
 rows are byte-identical afterwards, a second run changes nothing, the columns
 an older build reads stay, and pg_dump/pg_restore round-trips everything. The
-owner's Neon branch `before-golive` (runbook B1) is the restore point for the
-whole database.
+go-live therefore needs no database rollback; Neon's point-in-time restore
+stays the last resort for the whole database.
 
 The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C.
 
