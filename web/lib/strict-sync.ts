@@ -19,16 +19,15 @@ import {
   firewallStats,
   firewallSelfTest,
   strictHardStopActive,
+  strictFirstSyncVerified,
   auditDuplicates,
   gatherActivities,
   STRICT_LISTING_LIMIT,
-  type StrictPin,
   type StrictSyncOptions,
   type StrictSyncResult,
   type StrictTrigger,
   type RateLimitOptions,
 } from "hevy2garmin";
-import { gateFState } from "./gate-f";
 import type { GarminClient } from "garmin-auth";
 import { vaultStatus } from "./credential-vault";
 import { installStagingTransport } from "./staging-simulator";
@@ -60,9 +59,7 @@ export interface StrictRouteOptions {
   targetHevyId?: string;
   excludeHevyIds?: string[];
   resync?: boolean;
-  /** Gate F: the owner-authorized workout and activity (only the gate F route passes it). */
-  pin?: StrictPin;
-  /** Gate F: the previewed plan; a live run with a different plan writes nothing. */
+  /** The previewed plan; a live run with a different plan writes nothing. */
   expectPlanSha256?: string;
   /** Test seams. */
   fetchWorkouts?: () => Promise<HevyWorkout[]>;
@@ -111,51 +108,6 @@ export function strictEnvStop(env: Record<string, string | undefined> = process.
   return strictHardStopActive(env);
 }
 
-/**
- * Gate F: in gate F mode only a call carrying exactly the authorized pin may
- * run (only the gate F route passes one), a live run only before the
- * authorization expires; outside gate F mode a pin is refused. Null = may run.
- */
-export function gateFSyncRefusal(o: Pick<StrictRouteOptions, "pin" | "dryRun">, env: Record<string, string | undefined> = process.env): string | null {
-  const gate = gateFState(env);
-  if (!gate.requested) return o.pin ? "a gate F pin is refused outside gate F mode" : null;
-  if (!gate.ok) return `the gate F authorization is refused: ${gate.error}`;
-  if (!o.pin || o.pin.hevyId !== gate.auth.hevyId || o.pin.activityId !== gate.auth.activityId) {
-    return "gate F mode: only the authorized workout may be synced, through the gate F panel";
-  }
-  if (!o.dryRun && gate.expired) return "the gate F authorization has expired; nothing more is merged";
-  return null;
-}
-
-/** Gate F: recovery (restore, reconcile, resolve) only for the authorized pair; also after expiry. */
-export function gateFRecoveryPin(env: Record<string, string | undefined> = process.env): { refusal: string | null; pin?: StrictPin } {
-  const gate = gateFState(env);
-  if (!gate.requested) return { refusal: null };
-  if (!gate.ok) return { refusal: `the gate F authorization is refused: ${gate.error}` };
-  return { refusal: null, pin: { hevyId: gate.auth.hevyId, activityId: gate.auth.activityId } };
-}
-
-/**
- * A database that holds the gate F record stays locked for live writes after
- * gate F mode is switched off: only gate F mode itself (which then pins every
- * call to its authorized pair) or the gate G cutover may write through it.
- * Null = may write. Reads (preview, status, evidence) are never affected.
- */
-export async function gateFDatabaseLock(sql: Sql, env: Record<string, string | undefined> = process.env): Promise<string | null> {
-  if (gateFState(env).requested) return null;
-  if ((env.H2G_PRODUCTION_CUTOVER ?? "").trim() === "approved-by-owner") return null;
-  let rows: Array<Record<string, unknown>>;
-  try {
-    const reg = await sql`SELECT to_regclass('public.strict_gate_f') AS r`;
-    if (!reg[0]?.r) return null;
-    rows = (await sql`SELECT hevy_id, garmin_activity_id, state FROM strict_gate_f WHERE id = 'gate_f'`) as Array<Record<string, unknown>>;
-  } catch (e) {
-    return `the gate F record could not be read (${(e as Error).message}); live writes stay off`;
-  }
-  if (!rows[0]) return null;
-  return `this database holds the gate F record (workout ${String(rows[0].hevy_id)}, activity ${String(rows[0].garmin_activity_id)}, ${String(rows[0].state)}): live writes need gate F mode with that authorization, or the gate G cutover (H2G_PRODUCTION_CUTOVER)`;
-}
-
 function blockedResult(o: StrictRouteOptions, reason: string): StrictSyncResult {
   return {
     status: "blocked",
@@ -172,16 +124,20 @@ function blockedResult(o: StrictRouteOptions, reason: string): StrictSyncResult 
   };
 }
 
+/** Live triggers that never run without an explicit sync start date. */
+const START_DATE_GATED: ReadonlySet<StrictTrigger> = new Set(["batch", "cron", "webhook"]);
+export const STRICT_START_DATE_REQUIRED = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
+
 export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<StrictSyncResult> {
   ensureStrictFirewall();
-  const gateF = gateFSyncRefusal(o);
-  if (gateF) return blockedResult(o, gateF);
   if (!o.dryRun && strictEnvStop()) {
     return blockedResult(o, "H2G_STRICT_STOP is set: live strict writes are stopped for this deployment");
   }
-  if (!o.dryRun) {
-    const locked = await gateFDatabaseLock(sql);
-    if (locked) return blockedResult(o, locked);
+  // Go-live order: a live "Sync all" or automatic run covers only workouts from
+  // a deliberately chosen start date on, never the whole Hevy history.
+  if (!o.dryRun && START_DATE_GATED.has(o.trigger)) {
+    const start = parseStartDate(await loadSyncStartDate(sql).catch(() => null));
+    if (!start) return blockedResult(o, STRICT_START_DATE_REQUIRED);
   }
   if (!o.dryRun) {
     const schema = await strictSchemaReady(sql);
@@ -209,7 +165,6 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
     targetHevyId: o.targetHevyId,
     excludeHevyIds: o.excludeHevyIds,
     resync: o.resync,
-    ...(o.pin ? { pin: o.pin } : {}),
     ...(o.expectPlanSha256 !== undefined ? { expectPlanSha256: o.expectPlanSha256 } : {}),
     ...(o.timing?.verifyDelayMs !== undefined ? { verifyDelayMs: o.timing.verifyDelayMs } : {}),
   });
@@ -219,16 +174,46 @@ export async function strictCandidates(sql: Sql, o: Pick<StrictRouteOptions, "fe
   return listStrictCandidates(deps(sql, { ...o, dryRun: true }));
 }
 
+export const RECENT_MERGES = 10;
+
+/**
+ * The latest verified merges with the journal entry of their sets write: the
+ * one a restore of the original backup and the evidence bundle start from.
+ */
+async function recentMerges(ledger: ReturnType<typeof postgresStrictLedger>, bindings: Awaited<ReturnType<ReturnType<typeof postgresStrictLedger>["listBindings"]>>) {
+  const verified = bindings
+    .filter((b) => b.state === "verified")
+    .sort((x, y) => (x.updatedAt < y.updatedAt ? 1 : x.updatedAt > y.updatedAt ? -1 : 0))
+    .slice(0, RECENT_MERGES);
+  const out: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean }> = [];
+  for (const b of verified) {
+    const journal = await ledger.listJournalForActivity(b.garminActivityId);
+    const sets = [...journal].reverse().find((e) => e.hevyId === b.hevyId && e.step === "exercise_sets" && e.phase === "verified");
+    if (!sets) continue;
+    const restore = [...journal].reverse().find((e) => e.step === "restore");
+    out.push({
+      hevyId: b.hevyId,
+      activityId: b.garminActivityId,
+      journalId: sets.id,
+      updatedAt: b.updatedAt,
+      restoredToOriginal: restore?.phase === "verified" && restore.detail?.source === "original",
+    });
+  }
+  return out;
+}
+
 /** Everything the dashboard shows about strict mode. Read-only. */
 export async function strictStatus(sql: Sql) {
   const ledger = postgresStrictLedger(sql);
-  const [schema, block, control, open, bindings, credentials] = await Promise.all([
+  const [schema, block, control, open, bindings, credentials, startDate, firstSyncVerified] = await Promise.all([
     strictSchemaReady(sql),
     strictWriteBlock(ledger).catch((e: Error) => ({ blocked: true, reason: e.message })),
     ledger.getControl().catch(() => ({ frozen: false, reason: null, updatedAt: null })),
     ledger.listOpenJournal().catch(() => []),
     ledger.listBindings().catch(() => []),
     vaultStatus(sql),
+    loadSyncStartDate(sql).catch(() => null),
+    strictFirstSyncVerified(ledger).catch(() => false),
   ]);
   const counts = { claimed: 0, verified: 0, needs_review: 0 } as Record<string, number>;
   for (const b of bindings) counts[b.state] = (counts[b.state] ?? 0) + 1;
@@ -254,6 +239,11 @@ export async function strictStatus(sql: Sql) {
       detail: e.detail,
     })),
     bindings: counts,
+    // Go-live state: batch and automatic runs need a verified manual sync and a start date.
+    firstSyncVerified,
+    syncStartDate: parseStartDate(startDate) ? startDate : null,
+    // The latest verified merges, each undoable from the dashboard (restore of its original backup).
+    recentMerges: await recentMerges(ledger, bindings).catch(() => []),
     reviewBindings: bindings
       .filter((b) => b.state !== "verified")
       .map((b) => ({ hevyId: b.hevyId, activityId: b.garminActivityId, state: b.state, lastError: b.lastError })),
@@ -271,9 +261,7 @@ function recoveryDeps(sql: Sql, garminClientFactory?: () => Promise<GarminClient
 }
 
 export async function strictReconcile(sql: Sql, journalId: string, f?: () => Promise<GarminClient>, rateLimit?: RateLimitOptions) {
-  const gate = gateFRecoveryPin();
-  if (gate.refusal) return { status: "refused" as const, reason: gate.refusal, journalId, writes: 0 };
-  return reconcileStrictJournal(recoveryDeps(sql, f, rateLimit), journalId, gate.pin ? { pin: gate.pin } : {});
+  return reconcileStrictJournal(recoveryDeps(sql, f, rateLimit), journalId);
 }
 
 /**
@@ -290,26 +278,14 @@ export async function strictRestore(
   if (strictEnvStop()) {
     return { status: "refused" as const, reason: "H2G_STRICT_STOP is set: every Garmin write is refused, restores included", journalId: input.journalId, writes: 0 };
   }
-  const gate = gateFRecoveryPin();
-  if (gate.refusal) return { status: "refused" as const, reason: gate.refusal, journalId: input.journalId, writes: 0 };
-  const locked = await gateFDatabaseLock(sql);
-  if (locked) return { status: "refused" as const, reason: locked, journalId: input.journalId, writes: 0 };
   ensureStrictFirewall();
   return restoreStrictBackup(recoveryDeps(sql, f, timing?.rateLimit), input, {
     verifyDelayMs: timing?.verifyDelayMs,
-    ...(gate.pin ? { pin: gate.pin } : {}),
   });
 }
 
 export async function strictResolve(sql: Sql, journalId: string, note: string): Promise<boolean> {
-  const ledger = postgresStrictLedger(sql);
-  const gate = gateFRecoveryPin();
-  if (gate.refusal) return false;
-  if (gate.pin) {
-    const entry = await ledger.getJournal(journalId);
-    if (!entry || entry.hevyId !== gate.pin.hevyId || entry.garminActivityId !== gate.pin.activityId) return false;
-  }
-  return resolveStrictJournal(ledger, journalId, note);
+  return resolveStrictJournal(postgresStrictLedger(sql), journalId, note);
 }
 
 export const strictSetFrozen = (sql: Sql, frozen: boolean, reason: string | null) =>

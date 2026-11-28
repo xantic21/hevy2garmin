@@ -1,5 +1,5 @@
 /**
- * Shared by the browser checks (a11y-scan, perf-probe, gate-f-ui-check): sign
+ * Shared by the browser checks (a11y-scan, perf-probe): sign
  * in, refuse anything but a synthetic staging deployment, and open a page only
  * when it really loaded (HTTP 200 on the requested path, not an error page or
  * a redirect to the login).

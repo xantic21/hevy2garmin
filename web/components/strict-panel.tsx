@@ -24,6 +24,20 @@ export interface StrictStatusView {
   bindings: Record<string, number>;
   reviewBindings: Array<{ hevyId: string; activityId: number; state: string; lastError: string | null }>;
   credentials?: { configured: boolean; currentKid: string | null; rows: number; encryptedCurrent: number; encryptedPrevious: number; plaintext: number; unreadable: string[] };
+  /** Go-live state: "Sync all" and automatic runs need a verified manual sync and a start date. */
+  firstSyncVerified?: boolean;
+  syncStartDate?: string | null;
+  /** The latest verified merges; each can be undone (original backup) and evidenced. */
+  recentMerges?: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean }>;
+}
+
+/** What still holds "Sync all" and automatic runs back, in go-live order. Pure; exported for tests. */
+export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syncStartDate" | "automaticEnabled">): string[] {
+  const steps: string[] = [];
+  if (!s.firstSyncVerified) steps.push("a first manual sync of one workout, merged and verified");
+  if (!s.syncStartDate) steps.push("a sync start date in Settings");
+  if (!s.automaticEnabled) steps.push("the owner's flag H2G_STRICT_AUTOMATIC (automatic runs only)");
+  return steps;
 }
 
 interface AuditReport {
@@ -111,6 +125,30 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     });
   };
 
+  const restoreOriginal = (id: string) => {
+    const typed = window.prompt(`This writes the verified ORIGINAL backup (the watch's own sets, name and description) back to Garmin and reads it back.\nType RESTORE ${id} to confirm.`);
+    if (typed !== `RESTORE ${id}`) return;
+    void act(`restore-${id}`, async () => {
+      const d = await post("/api/strict/restore", { journalId: id, source: "original", confirm: typed });
+      const r = d.result as { status: string; reason: string | null };
+      return `Restore of journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}.${r.status === "restored" ? " Download the evidence again: expect verdict OK (original)." : ""}`;
+    });
+  };
+
+  const evidence = (id: string, activityId: number) =>
+    act(`evidence-${id}`, async () => {
+      const d = await post("/api/strict/evidence", { journalId: id });
+      if (d.refused) throw new Error(String(d.refused));
+      const bundle = d.bundle as { verdict: { ok: boolean; expected: string } };
+      const blob = new Blob([JSON.stringify({ bundle: d.bundle, bundleSha256: d.bundleSha256 }, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `strict-evidence-${activityId}.json`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      return `Evidence for activity ${activityId}: verdict ${bundle.verdict.ok ? "OK" : "NOT OK"} (${bundle.verdict.expected}). Read-only; nothing was written.`;
+    });
+
   const resolve = (id: string) => {
     const note = window.prompt("What did you check, and what is the activity's state now? (kept in the journal)");
     if (!note?.trim()) return;
@@ -196,7 +234,11 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         <Fact label="Network firewall" value={status.firewall.installed ? `On · ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
         <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
-        <Fact label="Automatic sync" value={status.automaticEnabled ? "Owner-enabled" : "Off until approved"} tone={status.automaticEnabled ? "warn" : "neutral"} />
+        <Fact
+          label="Automatic sync"
+          value={status.automaticEnabled ? (goLiveSteps(status).length ? "Enabled, still locked" : "Owner-enabled") : "Off until approved"}
+          tone={status.automaticEnabled ? "warn" : "neutral"}
+        />
         <Fact label="Merged & verified" value={String(verified)} tone="neutral" />
         <Fact label="Stored credentials" value={vault.label} tone={vault.tone} />
       </div>
@@ -207,6 +249,49 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
           {status.writeBlock.reason && <p>{status.writeBlock.reason}</p>}
           {!status.schema.ready && <p>Ledger schema incomplete: {status.schema.missing.join(", ")}.</p>}
           {vault.problem && <p>{vault.problem}</p>}
+        </div>
+      )}
+
+      {goLiveSteps(status).length > 0 && (
+        <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
+          <p className="font-semibold">Manual sync only for now</p>
+          <p className="mt-1 text-text-secondary">
+            Sync one workout at a time. &ldquo;Sync all&rdquo; and automatic runs stay locked until: {goLiveSteps(status).join("; ")}.
+          </p>
+        </div>
+      )}
+
+      {(status.recentMerges ?? []).length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="t-title text-text">Recent merges</h3>
+          <ul className="oui-group">
+            {(status.recentMerges ?? []).map((m) => (
+              <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-text">
+                    Activity{" "}
+                    <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
+                      {m.activityId}
+                    </a>{" "}
+                    · {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
+                  </p>
+                  <p className="t-caption text-text-muted">
+                    Workout {m.hevyId} · journal {m.journalId}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>
+                    {busy === `evidence-${m.journalId}` ? "Reading…" : "Evidence"}
+                  </button>
+                  {!m.restoredToOriginal && (
+                    <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restoreOriginal(m.journalId)}>
+                      Restore original…
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

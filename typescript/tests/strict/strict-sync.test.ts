@@ -12,8 +12,10 @@ import {
   reconcileStrictJournal,
   resolveStrictJournal,
   restoreStrictBackup,
+  strictFirstSyncVerified,
   strictInPlaceSync,
   strictWriteBlock,
+  STRICT_FIRST_SYNC_REQUIRED,
   type StrictLedger,
   type StrictSyncOptions,
 } from "../../src/strict";
@@ -103,7 +105,9 @@ describe("gates that stop before any Garmin IO", () => {
       expect(r.status).toBe("blocked");
     }
     expect(t.garminBuilt()).toBe(0);
-    expect((await t.run({ dryRun: false, trigger: "cron", automaticEnabled: true })).status).toBe("synced");
+    // Activated, but still no verified manual sync: the go-live order holds it back.
+    expect((await t.run({ dryRun: false, trigger: "cron", automaticEnabled: true })).reason).toBe(STRICT_FIRST_SYNC_REQUIRED);
+    expect(t.garminBuilt()).toBe(0);
   });
 
   it("an unmapped exercise needs review and Garmin is never contacted", async () => {
@@ -748,5 +752,52 @@ describe("review round 2: hard stop, recovery exclusivity, full verification", (
     const restored = await restoreStrictBackup(t.deps, { journalId: r.journalIds[0], source: "original", confirm: true }, { verifyDelayMs: 0 });
     expect(restored.status).toBe("restored");
     expect(t.garmin.state.get(9001)!.sets).toEqual(watchSets);
+  });
+});
+
+describe("go-live order: batch and automatic runs only after a first verified manual sync", () => {
+  const second = () => ({
+    workouts: [hevyWorkout(), hevyWorkout({ id: "hevy-2", title: "Pull Day", start_time: "2026-03-09T17:02:00+00:00", end_time: "2026-03-09T17:58:00+00:00" })],
+    activities: [nativeActivity(), nativeActivity({ activityId: 9002, startTimeGMT: "2026-03-09 17:00:00" })],
+  });
+
+  it("refuses a live batch, cron or webhook run before Hevy or Garmin is touched", async () => {
+    const t = setup(second());
+    let fetched = 0;
+    const fetchWorkouts = t.deps.fetchWorkouts;
+    t.deps.fetchWorkouts = async () => {
+      fetched += 1;
+      return fetchWorkouts();
+    };
+    for (const trigger of ["batch", "cron", "webhook"] as const) {
+      const r = await t.run({ dryRun: false, trigger, automaticEnabled: true });
+      expect(r.status).toBe("blocked");
+      expect(r.reason).toBe(STRICT_FIRST_SYNC_REQUIRED);
+      expect(r.writes).toBe(0);
+    }
+    expect(fetched).toBe(0);
+    expect(t.garminBuilt()).toBe(0);
+    expect(t.garmin.writes()).toBe(0);
+    expect(await strictFirstSyncVerified(t.ledger)).toBe(false);
+  });
+
+  it("leaves dry runs and a manual live run alone, then lets batch and cron run", async () => {
+    const t = setup(second());
+    expect((await t.run({ dryRun: true, trigger: "batch" })).status).toBe("dry_run");
+    const first = await t.run({ dryRun: false, trigger: "manual", targetHevyId: "hevy-1" });
+    expect(first.status).toBe("synced");
+    expect(await strictFirstSyncVerified(t.ledger)).toBe(true);
+    const batch = await t.run({ dryRun: false, trigger: "batch" });
+    expect(batch.status).toBe("synced");
+    expect(batch.hevyId).toBe("hevy-2");
+  });
+
+  it("does not count a binding that is only claimed or needs review", async () => {
+    const t = setup(second());
+    const claim = await t.ledger.claimBinding({ hevyId: "hevy-9", activityId: 9009, owner: "x", now: NOW, leaseMs: 1000 });
+    expect(claim.ok).toBe(true);
+    expect(await strictFirstSyncVerified(t.ledger)).toBe(false);
+    expect(await t.ledger.setBindingState("hevy-9", "needs_review", "test")).toBe(true);
+    expect((await t.run({ dryRun: false, trigger: "batch" })).reason).toBe(STRICT_FIRST_SYNC_REQUIRED);
   });
 });

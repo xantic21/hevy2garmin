@@ -14,7 +14,9 @@ import type { GarminClient } from "garmin-auth";
 import { SCHEMA_STATEMENTS } from "./schema";
 import type { Sql } from "./pending-store";
 import { createScratchDatabase } from "./test-scratch-db";
-import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus } from "./strict-sync";
+import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus, STRICT_START_DATE_REQUIRED } from "./strict-sync";
+import { strictEvidence } from "./strict-evidence";
+import { STRICT_FIRST_SYNC_REQUIRED } from "hevy2garmin";
 import { syncOneWorkout } from "./sync-one";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -255,6 +257,78 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(runs.filter((r) => r.status === "refused")).toHaveLength(2);
       expect(server.requests.filter((q) => q.method === "PUT" && q.path.endsWith("/exerciseSets")).length - before).toBe(1);
       expect((await db`SELECT count(*)::int AS n FROM strict_activity_locks`)[0].n).toBe(0);
+    });
+  });
+
+  describe("go-live order (manual first), then undo and evidence of a verified merge", () => {
+    const live = (trigger: "batch" | "cron" | "webhook") =>
+      runStrictSync(sql, {
+        dryRun: false,
+        trigger,
+        fetchWorkouts: async () => [workout] as never,
+        garminClientFactory: async () => client,
+        timing: { verifyDelayMs: 0, rateLimit: FAST },
+      });
+    const puts = () => server.requests.filter((q) => q.method === "PUT").length;
+
+    it("batch and automatic runs wait for a start date and a verified manual sync; Garmin is never touched", async () => {
+      process.env.H2G_STRICT_AUTOMATIC = "enabled-by-owner";
+      try {
+        await db`DELETE FROM app_cache WHERE key = 'sync_window'`;
+        for (const t of ["batch", "cron", "webhook"] as const) {
+          const r = await live(t);
+          expect(r.status, t).toBe("blocked");
+          expect(r.reason, t).toBe(STRICT_START_DATE_REQUIRED);
+        }
+        await db`INSERT INTO app_cache (key, value) VALUES ('sync_window', ${db.json({ start_date: "2026-02-01" })}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`;
+        for (const t of ["batch", "cron", "webhook"] as const) {
+          const r = await live(t);
+          expect(r.status, t).toBe("blocked");
+          expect(r.reason, t).toBe(STRICT_FIRST_SYNC_REQUIRED);
+        }
+        expect(server.requests).toEqual([]);
+        const st = await strictStatus(sql);
+        expect(st.firstSyncVerified).toBe(false);
+        expect(st.syncStartDate).toBe("2026-02-01");
+        expect(st.recentMerges).toEqual([]);
+        // A dry run of "Sync all" still previews.
+        expect((await runStrictSync(sql, { dryRun: true, trigger: "batch", fetchWorkouts: async () => [workout] as never, garminClientFactory: async () => client })).status).toBe("dry_run");
+      } finally {
+        delete process.env.H2G_STRICT_AUTOMATIC;
+        await db`DELETE FROM app_cache WHERE key = 'sync_window'`;
+      }
+    });
+
+    it("after the manual merge: listed with its sets journal, evidence OK (merged), restore original, evidence OK (original)", async () => {
+      expect((await run(false)).status).toBe("synced");
+      const st = await strictStatus(sql);
+      expect(st.firstSyncVerified).toBe(true);
+      expect(st.recentMerges).toHaveLength(1);
+      const m = st.recentMerges[0];
+      expect(m).toMatchObject({ hevyId: workout.id, activityId: 424242, restoredToOriginal: false });
+      const sets = (await db`SELECT step FROM strict_journal WHERE id = ${m.journalId}`)[0];
+      expect(sets.step).toBe("exercise_sets");
+
+      const writesBefore = puts();
+      const e1 = await strictEvidence(sql, m.journalId, async () => client);
+      type Evidence = { bundle: { verdict: { ok: boolean; expected: string } }; bundleSha256: string };
+      expect((e1 as Evidence).bundle.verdict).toMatchObject({ ok: true, expected: "merged" });
+      expect((e1 as Evidence).bundleSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(puts()).toBe(writesBefore); // evidence reads only
+
+      const r = await strictRestore(sql, { journalId: m.journalId, source: "original", confirm: true }, async () => client, { verifyDelayMs: 0, rateLimit: FAST });
+      expect(r.status).toBe("restored");
+      const e2 = await strictEvidence(sql, m.journalId, async () => client);
+      expect((e2 as Evidence).bundle.verdict).toMatchObject({ ok: true, expected: "original" });
+      expect(server.activity.sets).toEqual([]);
+      expect(server.activity.description).toBe("my own note");
+      const after = await strictStatus(sql);
+      expect(after.recentMerges[0]?.restoredToOriginal ?? true).toBe(true);
+    });
+
+    it("evidence of an unknown journal entry is refused without a Garmin call", async () => {
+      expect(await strictEvidence(sql, "no-such-journal", async () => client)).toEqual({ refused: "no such journal entry" });
+      expect(server.requests).toEqual([]);
     });
   });
 });

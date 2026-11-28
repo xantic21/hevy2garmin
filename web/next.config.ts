@@ -1,12 +1,21 @@
 import type { NextConfig } from "next";
 
-// Quarantined migration candidate: even a manually requested Vercel build fails closed.
-// Remove only in a separately reviewed cutover after strict-merge qualification.
-// The one exception is gate E: a PREVIEW build in synthetic staging mode
-// (H2G_STAGING=synthetic, lib/staging-mode.ts), which can hold no credential and
-// reaches no external service. A production build stays refused.
-if (process.env.VERCEL_ENV && !(process.env.VERCEL_ENV === "preview" && process.env.H2G_STAGING === "synthetic")) {
-  throw new Error("Migration candidate is not approved for Vercel deployment (only a synthetic-staging preview is)");
+// Deployment quarantine at build time: a Vercel build fails closed unless it is
+//  - a PREVIEW in synthetic staging mode (gate E: H2G_STAGING=synthetic,
+//    lib/staging-mode.ts), which can hold no credential and reaches no external
+//    service, or
+//  - a PRODUCTION build after the owner's go-live cutover
+//    (H2G_PRODUCTION_CUTOVER=approved-by-owner, never with the staging flag).
+// scripts/vercel-ignore.mjs decides the same before the build, and
+// lib/deploy-quarantine.ts again at runtime.
+{
+  const vercelEnv = (process.env.VERCEL_ENV ?? "").trim();
+  const staging = (process.env.H2G_STAGING ?? "").trim() === "synthetic";
+  const cutover = (process.env.H2G_PRODUCTION_CUTOVER ?? "").trim() === "approved-by-owner";
+  const allowed = (vercelEnv === "preview" && staging) || (vercelEnv === "production" && cutover && !staging);
+  if (vercelEnv && !allowed) {
+    throw new Error("This Vercel build is not approved: only a synthetic-staging preview, or production after the owner's go-live cutover (H2G_PRODUCTION_CUTOVER)");
+  }
 }
 
 // Optional path prefix for a self-hosted dashboard behind a reverse proxy
