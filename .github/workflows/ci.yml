@@ -440,7 +440,7 @@ jobs:
 
       - name: The web app created the strict ledger, with its insert-only trigger
         run: |
-          for t in strict_bindings strict_backups strict_journal strict_control strict_activity_locks strict_gate_f; do
+          for t in strict_bindings strict_backups strict_journal strict_control strict_activity_locks; do
             psql "$DATABASE_URL" -tAc "SELECT to_regclass('public.$t')" | grep -qx "$t" || { echo "missing strict table: $t"; exit 1; }
           done
           for g in strict_backups_insert_only strict_backups_no_truncate; do
@@ -502,7 +502,9 @@ jobs:
     # same script that rehearses the Vercel staging preview: credential routes
     # locked, every scenario (merge, mismatch and restore, lost response,
     # outage and reconcile, ambiguous, missing, rejected, legacy duplicate),
-    # and the evidence that only the simulated hosts were contacted. Then the
+    # the evidence that only the simulated hosts were contacted, and the go-live
+    # path (manual first; "Sync all" and cron locked until a verified manual
+    # sync and a start date; evidence; restore of the original). Then the
     # isolation proof: pointed at a database holding a credential, the staging
     # server refuses every query and creates nothing in it.
     name: Synthetic staging rehearsal (gate E)
@@ -527,6 +529,7 @@ jobs:
       DATABASE_URL: postgresql://test:test@localhost:5432/h2g_staging
       H2G_PASSWORD: ci-staging-password
       HEVY2GARMIN_SECRET: ci-staging-secret-32-chars-abcdefgh
+      CRON_SECRET: ci-staging-cron-secret-32-chars-abcd
       H2G_STAGING: synthetic
 
     steps:
@@ -561,24 +564,7 @@ jobs:
             curl -sf -o /dev/null http://127.0.0.1:8120/login && break
           done
           grep -q "\[staging\] synthetic staging" start.log || { echo "staging mode not announced"; cat start.log; exit 1; }
-          H2G_REHEARSAL_URL=http://127.0.0.1:8120 H2G_REHEARSAL_PASSWORD="$H2G_PASSWORD" node scripts/staging-rehearsal.mjs || { cat start.log; exit 1; }
-
-      - name: Rehearse gate F over HTTP (synthetic authorization, its own database)
-        # The same production build with a synthetic gate F authorization: every
-        # other sync path locked, the typed confirmation, the one run, no repeat,
-        # evidence, restore, and only PUTs on the one authorized activity.
-        working-directory: web
-        run: |
-          psql postgresql://test:test@localhost:5432/postgres -v ON_ERROR_STOP=1 -qc "CREATE DATABASE h2g_gate_f"
-          EXP=$(node -e 'console.log(new Date(Date.now() + 3 * 3600e3).toISOString())')
-          DATABASE_URL=postgresql://test:test@localhost:5432/h2g_gate_f \
-          H2G_GATE_F=approved-by-owner H2G_GATE_F_HEVY_ID=syn-legs H2G_GATE_F_GARMIN_ACTIVITY_ID=9100001 H2G_GATE_F_EXPIRES="$EXP" \
-            npx next start --port 8122 --hostname 127.0.0.1 > gate-f.log 2>&1 &
-          for i in $(seq 1 40); do
-            sleep 1
-            curl -sf -o /dev/null http://127.0.0.1:8122/login && break
-          done
-          H2G_REHEARSAL_URL=http://127.0.0.1:8122 H2G_REHEARSAL_PASSWORD="$H2G_PASSWORD" node scripts/gate-f-rehearsal.mjs || { cat gate-f.log; exit 1; }
+          H2G_REHEARSAL_URL=http://127.0.0.1:8120 H2G_REHEARSAL_PASSWORD="$H2G_PASSWORD" H2G_REHEARSAL_CRON_SECRET="$CRON_SECRET" node scripts/staging-rehearsal.mjs || { cat start.log; exit 1; }
 
       - name: Pointed at a database with a credential, staging refuses and creates nothing
         working-directory: web
@@ -592,7 +578,7 @@ jobs:
             sleep 1
             curl -sf -o /dev/null http://127.0.0.1:8121/login && break
           done
-          if H2G_REHEARSAL_URL=http://127.0.0.1:8121 H2G_REHEARSAL_PASSWORD="$H2G_PASSWORD" node scripts/staging-rehearsal.mjs > foreign-rehearsal.txt 2>&1; then
+          if H2G_REHEARSAL_URL=http://127.0.0.1:8121 H2G_REHEARSAL_PASSWORD="$H2G_PASSWORD" H2G_REHEARSAL_CRON_SECRET="$CRON_SECRET" node scripts/staging-rehearsal.mjs > foreign-rehearsal.txt 2>&1; then
             echo "the rehearsal ran against a database holding a credential"; cat foreign-rehearsal.txt; exit 1
           fi
           grep -q "STOP: not a synthetic staging deployment" foreign-rehearsal.txt || { cat foreign-rehearsal.txt; exit 1; }
@@ -601,356 +587,14 @@ jobs:
           [ "$T" = "platform_credentials" ] || { echo "staging created tables in a foreign database: $T"; exit 1; }
           echo "isolation proven: refused before any change"
 
-      - name: The owner's gate F path through the dashboard (fresh synthetic gate F database)
-        # Preview, typed confirmation, run, evidence, the restore of the original
-        # and the evidence again, clicked in Chromium as OWNER_RUNBOOK.md block B
-        # describes it.
+      - name: Accessibility (WCAG 2.1 A/AA, reflow) and page performance over the rehearsed pages
+        # Automated axe checks of every page's initial state, desktop, mobile and
+        # 320 px reflow, on the staging data the rehearsal left behind (including
+        # the strict panel's recent merges and the go-live notice): any WCAG A/AA
+        # violation or page that does not load fails. Then the page timing
+        # thresholds of docs/PES_EVIDENCE.md.
         working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          psql postgresql://test:test@localhost:5432/postgres -v ON_ERROR_STOP=1 -qc "CREATE DATABASE h2g_gate_f_ui"
-          EXP=$(node -e 'console.log(new Date(Date.now() + 3 * 3600e3).toISOString())')
-          DATABASE_URL=postgresql://test:test@localhost:5432/h2g_gate_f_ui \
-          H2G_GATE_F=approved-by-owner H2G_GATE_F_HEVY_ID=syn-legs H2G_GATE_F_GARMIN_ACTIVITY_ID=9100001 H2G_GATE_F_EXPIRES="$EXP" \
-            npx next start --port 8123 --hostname 127.0.0.1 > gate-f-ui.log 2>&1 &
-          for i in $(seq 1 40); do
-            sleep 1
-            curl -sf -o /dev/null http://127.0.0.1:8123/login && break
-          done
-          H2G_UI_URL=http://127.0.0.1:8123 H2G_UI_PASSWORD="$H2G_PASSWORD" node scripts/gate-f-ui-check.mjs || { cat gate-f-ui.log; exit 1; }
-
-      - name: Accessibility (WCAG 2.1 A/AA, reflow) and page performance over the rehearsed pages
-        # Automated axe checks of every page's initial state, desktop, mobile and
-        # 320 px reflow, on the staging data the rehearsal left behind, and the
-        # gate F panel after its run: any WCAG A/AA violation or page that does
-        # not load fails. Then the page timing thresholds of docs/PES_EVIDENCE.md.
-        working-directory: web
-        run: |
           H2G_A11Y_URL=http://127.0.0.1:8120 H2G_A11Y_PASSWORD="$H2G_PASSWORD" node scripts/a11y-scan.mjs
-          H2G_A11Y_URL=http://127.0.0.1:8123 H2G_A11Y_PASSWORD="$H2G_PASSWORD" H2G_A11Y_PAGES=/dashboard node scripts/a11y-scan.mjs
           H2G_PERF_URL=http://127.0.0.1:8120 H2G_PERF_PASSWORD="$H2G_PASSWORD" node scripts/perf-probe.mjs
-
-  check-gate-f-windows:
-    # Gate F on the owner's Windows path (tools/gate-f-windows, OWNER_RUNBOOK.md
-    # block B), rehearsed as a STANDARD user without administrator rights, in a
-    # folder whose name has a space and an umlaut: gate-f.cmd downloads and
-    # verifies the pinned Node.js and THIS commit's source from GitHub, builds,
-    # self-tests, prepares a synthetic rehearsal against a local Postgres and
-    # starts; the gate F HTTP rehearsal runs against it; then every refusal.
-    # Synthetic only: no credential, no Garmin or Hevy, nothing leaves the runner
-    # but the downloads from nodejs.org, codeload.github.com and the npm registry.
-    name: Gate F on Windows (portable, no Docker, standard user)
-    runs-on: windows-latest
-    timeout-minutes: 60
-    env:
-      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-
-      - name: Launcher unit tests and the manifest pins of this commit
-        shell: pwsh
-        run: |
-          # Failures are also written as annotations: the job log is not readable everywhere.
-          $t = node --test tools/gate-f-windows/gate-f.test.mjs 2>&1 | Out-String
-          Write-Host $t
-          if ($LASTEXITCODE) {
-            $lines = $t -split "`r?`n"
-            $at = ($lines | Select-String -Pattern '^not ok' | Select-Object -First 1).LineNumber
-            $block = if ($at) { $lines[($at - 1)..([Math]::Min($at + 30, $lines.Count - 1))] } else { $lines | Select-Object -Last 30 }
-            Write-Host "::error::launcher unit tests failed:%0A$(($block -join '%0A') -replace '::', ': :')"
-            exit 1
-          }
-          $m = node tools/gate-f-windows/make-manifest.mjs --check 2>&1 | Out-String
-          Write-Host $m
-          if ($LASTEXITCODE) { Write-Host "::error::manifest check failed: $($m.Trim())"; exit 1 }
-
-      - name: The owner's path as a standard user, then every refusal
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          trap { Write-Host "::error::unexpected: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage -replace "`r?`n", '%0A')"; exit 1 }
-          $script:last = ""
-          $work = "C:\h2g Prüfung"
-          $gfHome = "$work\gate f"
-          $cmdFile = "$work\gate-f.cmd"
-          New-Item -ItemType Directory -Force -Path "$work\tmp", "$work\logs" | Out-Null
-          Copy-Item tools/gate-f-windows/gate-f.cmd $cmdFile
-
-          # A standard user (no group but Users), with a random password.
-          $pw = "H" + [guid]::NewGuid().ToString("N") + "!a1"
-          Write-Host "::add-mask::$pw"
-          $sec = ConvertTo-SecureString $pw -AsPlainText -Force
-          & net user h2gtester $pw /add /y | Out-Null
-          if ($LASTEXITCODE) { exit 1 }
-          & icacls $work /grant "h2gtester:(OI)(CI)M" /T /Q | Out-Null
-
-          # A planted package where any local user may create folders (C:\node_modules): Next
-          # asks for @opentelemetry/api, which gate F does not ship. It must never run.
-          $marker = "C:\h2g-planted\ran.txt"
-          New-Item -ItemType Directory -Force -Path "C:\node_modules\@opentelemetry\api", "C:\h2g-planted" | Out-Null
-          & icacls "C:\h2g-planted" /grant "h2gtester:(OI)(CI)M" /Q | Out-Null
-          Set-Content -Path "C:\node_modules\@opentelemetry\api\package.json" -Value '{"name":"@opentelemetry/api","version":"1.9.0","main":"index.js"}'
-          Set-Content -Path "C:\node_modules\@opentelemetry\api\index.js" -Value "require('fs').appendFileSync('C:/h2g-planted/ran.txt', process.argv.join(' ') + '\n'); module.exports = {};"
-
-          $script:n = 0
-          $script:serverLog = $null
-          function Tester([string]$args1, [hashtable]$extra = @{}, [switch]$Background, [int]$Minutes = 6, [switch]$DefaultHome, [switch]$NoFail) {
-            $script:n++
-            $log = "$work\logs\step$($script:n).log"
-            $psi = [System.Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\cmd.exe", "/d /s /c `"$args1 > `"$log`" 2>&1`"")
-            $psi.UserName = "h2gtester"; $psi.Domain = $env:COMPUTERNAME; $psi.Password = $sec
-            $psi.LoadUserProfile = $true; $psi.UseShellExecute = $false; $psi.WorkingDirectory = $work
-            # A typical user's window: none of the runner's variables (PG*, NODE_*, …).
-            $psi.Environment.Clear()
-            foreach ($k in "SystemRoot", "windir", "ComSpec", "PATHEXT", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS", "COMPUTERNAME") {
-              $psi.Environment[$k] = [Environment]::GetEnvironmentVariable($k)
-            }
-            $psi.Environment["PATH"] = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
-            $psi.Environment["USERNAME"] = "h2gtester"
-            $psi.Environment["USERPROFILE"] = "C:\Users\h2gtester"
-            $psi.Environment["LOCALAPPDATA"] = "C:\Users\h2gtester\AppData\Local"
-            $psi.Environment["APPDATA"] = "C:\Users\h2gtester\AppData\Roaming"
-            $psi.Environment["TEMP"] = "$work\tmp"; $psi.Environment["TMP"] = "$work\tmp"
-            if (-not $DefaultHome) { $psi.Environment["GATE_F_HOME"] = $gfHome }
-            foreach ($k in $extra.Keys) { $psi.Environment[$k] = $extra[$k] }
-            $p = [System.Diagnostics.Process]::Start($psi)
-            if ($Background) { return @{ Process = $p; Log = $log } }
-            if (-not $p.WaitForExit($Minutes * 60000)) {
-              $p.Kill($true)
-              if ($NoFail) { return @{ Code = -1; Out = "$(Get-Content -LiteralPath $log -Encoding utf8 -Raw -ErrorAction SilentlyContinue)" } }
-              if ($script:serverLog) {
-                $sl = "$(Get-Content -LiteralPath $script:serverLog -Encoding utf8 -Raw -ErrorAction SilentlyContinue)"
-                Write-Host "::warning::server log tail: $(($sl.Substring([Math]::Max(0, $sl.Length - 1200))) -replace '%', '%25' -replace "`r?`n", '%0A')"
-              }
-              $script:last = "$(Get-Content -LiteralPath $log -Encoding utf8 -Raw -ErrorAction SilentlyContinue)"
-              Expect $false "timed out after $Minutes min: $args1 (this step's own log follows)"
-            }
-            $out = if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Encoding utf8 -Raw } else { "" }
-            Write-Host "---- [$($p.ExitCode)] $args1"
-            Write-Host $out
-            $script:last = $out
-            return @{ Code = $p.ExitCode; Out = $out }
-          }
-          function Expect([bool]$ok, [string]$what) {
-            if (-not $ok) {
-              $tail = if ($script:last.Length -gt 1500) { $script:last.Substring($script:last.Length - 1500) } else { $script:last }
-              Write-Host "::error::FAILED: $what%0A$($tail -replace '%', '%25' -replace "`r?`n", '%0A')"
-              exit 1
-            }
-            Write-Host "PASS  $what"
-          }
-          function NothingPlantedRan([string]$when) {
-            $script:last = if (Test-Path $marker) { Get-Content $marker -Raw } else { "" }
-            Expect (-not (Test-Path $marker)) "the planted C:\node_modules package never ran ($when)"
-          }
-          $gf = "`"$cmdFile`""
-
-          # 1. Who runs it: a standard user, medium integrity, not an administrator.
-          $r = Tester "whoami /groups"
-          Expect ($r.Out -match "S-1-16-8192" -and $r.Out -notmatch "S-1-16-12288") "the steps run as a standard user (medium integrity, no administrator token)"
-          Expect (-not ((& net localgroup Administrators | Out-String) -match "h2gtester")) "h2gtester is not in Administrators"
-
-          # 2. Setup: pinned Node.js, this commit's source from GitHub, every file verified, build.
-          $r = Tester "$gf setup $env:COMMIT" -Minutes 25
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "build manifest  SHA-256 [0-9a-f]{64}") "setup: verified download and build as a standard user"
-          Expect ($r.Out -match "\d+ files identical") "setup: every source file matched the manifest"
-          NothingPlantedRan "build"
-          $r = Tester "icacls `"$gfHome`""
-          Expect ($r.Out -match "h2gtester:\(OI\)\(CI\)\(F\)" -and $r.Out -notmatch "(Administrators|SYSTEM|Users|Everyone|Jeder|Benutzer|Authenticated)") "the gate F folder is h2gtester's alone"
-
-          # 3. Self-test: the bare server, no database, loopback only.
-          $r = Tester "$gf selftest"
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "SELFTEST PASS: [0-9a-f]{12} answers on 127\.0\.0\.1:8096 only") "selftest"
-          NothingPlantedRan "selftest"
-
-          # 4. A synthetic rehearsal against a local Postgres.
-          $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
-          Set-Service -Name $svc.Name -StartupType Manual; Start-Service -Name $svc.Name
-          $env:PGPASSWORD = "root"
-          & "$env:PGBIN\psql.exe" -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -qc "CREATE DATABASE h2g_gate_f_win"
-          if ($LASTEXITCODE) { exit 1 }
-          $rpw = [guid]::NewGuid().ToString("N")
-          Write-Host "::add-mask::$rpw"
-          $rehearsalEnv = @{ GATE_F_REHEARSAL_DATABASE_URL = "postgres://postgres:root@127.0.0.1:5432/h2g_gate_f_win"; GATE_F_REHEARSAL_PASSWORD = $rpw }
-          $r = Tester "$gf prepare --rehearsal" $rehearsalEnv
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "Wrote private\\gate-f.env \(synthetic rehearsal") "prepare --rehearsal"
-          $r = Tester "icacls `"$gfHome\private\gate-f.env`""
-          Expect ($r.Out -match "h2gtester:\(F\)" -and $r.Out -notmatch "(Administrators|SYSTEM|Users|Everyone|Jeder|Benutzer):") "the env file is readable by h2gtester only"
-          $r = Tester "$gf prepare --rehearsal" $rehearsalEnv
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "already exists") "a second prepare is refused"
-
-          # 5-7. The running server, in ONE standard-user session: Windows' secondary logon
-          # (how the runner acts as h2gtester) ends a user's processes when one of its sessions
-          # ends, so start, rehearsal, refusals and stop run from a single script. The
-          # administrator side checks the listener while the script waits at a flag.
-          $L = "$work\logs"
-          $phase = @'
-          @echo off
-          setlocal EnableExtensions
-          set "L=%WORK%\logs"
-          start "" /b cmd /d /c ""%WORK%\gate-f.cmd" start > "%L%\server.log" 2>&1"
-          set /a n=0
-          :wait
-          ping -n 3 127.0.0.1 >nul
-          findstr /b /c:"READY " "%L%\server.log" >nul && goto ready
-          findstr /c:"refusing" /c:"ERROR" "%L%\server.log" >nul && goto failed
-          set /a n+=1
-          if %n% lss 120 goto wait
-          :failed
-          >"%L%\phase.failed" echo failed
-          exit /b 1
-          :ready
-          >"%L%\ready.flag" echo ready
-          set /a n=0
-          :waitc
-          if exist "%L%\continue.flag" goto go
-          ping -n 2 127.0.0.1 >nul
-          set /a n+=1
-          if %n% lss 300 goto waitc
-          goto failed
-          :go
-          setlocal
-          set "H2G_REHEARSAL_URL=http://127.0.0.1:8096"
-          set "H2G_REHEARSAL_PASSWORD=%REHEARSAL_PW%"
-          "%GATE_F_HOME%\node\node.exe" "%GATE_F_HOME%\src\web\scripts\gate-f-rehearsal.mjs" > "%L%\rehearsal.log" 2>&1
-          >"%L%\rehearsal.rc" echo %errorlevel%
-          endlocal
-          call "%WORK%\gate-f.cmd" start > "%L%\start2.log" 2>&1
-          >"%L%\start2.rc" echo %errorlevel%
-          setlocal
-          set "VERCEL=1"
-          call "%WORK%\gate-f.cmd" status > "%L%\vercel.log" 2>&1
-          >"%L%\vercel.rc" echo %errorlevel%
-          endlocal
-          setlocal
-          set "NODE_OPTIONS=--require=x"
-          call "%WORK%\gate-f.cmd" status > "%L%\nodeopt.log" 2>&1
-          >"%L%\nodeopt.rc" echo %errorlevel%
-          endlocal
-          setlocal
-          set "OPENSSL_CONF=C:\x.cnf"
-          call "%WORK%\gate-f.cmd" status > "%L%\openssl.log" 2>&1
-          >"%L%\openssl.rc" echo %errorlevel%
-          endlocal
-          setlocal
-          set "NODE_USE_SYSTEM_CA=1"
-          call "%WORK%\gate-f.cmd" status > "%L%\sysca.log" 2>&1
-          >"%L%\sysca.rc" echo %errorlevel%
-          endlocal
-          setlocal
-          set "GATE_F_HOME=%WORK%\OneDrive\gate f"
-          call "%WORK%\gate-f.cmd" status > "%L%\onedrive.log" 2>&1
-          >"%L%\onedrive.rc" echo %errorlevel%
-          endlocal
-          call "%WORK%\gate-f.cmd" stop > "%L%\stop.log" 2>&1
-          >"%L%\stop.rc" echo %errorlevel%
-          set /a n=0
-          :waitstop
-          findstr /c:"Server stopped" "%L%\server.log" >nul && goto stopped
-          ping -n 2 127.0.0.1 >nul
-          set /a n+=1
-          if %n% lss 30 goto waitstop
-          :stopped
-          call "%WORK%\gate-f.cmd" stop > "%L%\stop2.log" 2>&1
-          >"%L%\stop2.rc" echo %errorlevel%
-          >"%L%\phase.done" echo done
-          '@
-          # ASCII only (cmd reads batch files in the OEM code page); the paths come from variables.
-          [IO.File]::WriteAllText("$work\phase.cmd", (($phase -split "`r?`n" | ForEach-Object { $_ -replace '^          ', '' }) -join "`r`n"), [Text.Encoding]::ASCII)
-          $script:serverLog = "$L\server.log"
-          # Only neutral names in the session: the launcher refuses H2G_* variables in its window.
-          $run = Tester "`"$work\phase.cmd`"" @{ WORK = $work; REHEARSAL_PW = $rpw } -Background
-          $deadline = (Get-Date).AddMinutes(5)
-          while (-not ((Test-Path "$L\ready.flag") -or (Test-Path "$L\phase.failed") -or $run.Process.HasExited -or (Get-Date) -gt $deadline)) { Start-Sleep 2 }
-          $t = Get-Content -LiteralPath "$L\server.log" -Encoding utf8 -Raw -ErrorAction SilentlyContinue
-          Write-Host $t
-          $script:last = "$t"
-          Expect ((Test-Path "$L\ready.flag") -and $t -cmatch "(?m)^READY \(synthetic rehearsal\) http://127\.0\.0\.1:8096") "start: Node, source and build verified; identity, loopback, firewall and gate F state checked"
-          $listen = Get-NetTCPConnection -LocalPort 8096 -State Listen
-          Expect (($listen | Where-Object LocalAddress -ne "127.0.0.1").Count -eq 0 -and $listen.Count -ge 1) "port 8096 listens on 127.0.0.1 only"
-          $owner = (Get-CimInstance Win32_Process -Filter "ProcessId=$($listen[0].OwningProcess)" | Invoke-CimMethod -MethodName GetOwner).User
-          Expect ($owner -eq "h2gtester") "the server runs as h2gtester"
-          Set-Content -Path "$L\continue.flag" -Value "go"
-          $deadline = (Get-Date).AddMinutes(10)
-          while (-not ((Test-Path "$L\phase.done") -or (Test-Path "$L\phase.failed") -or (Get-Date) -gt $deadline)) { Start-Sleep 3 }
-          function Step([string]$name) {
-            $out = Get-Content -LiteralPath "$L\$name.log" -Encoding utf8 -Raw -ErrorAction SilentlyContinue
-            $rc = (Get-Content -LiteralPath "$L\$name.rc" -ErrorAction SilentlyContinue | Select-Object -First 1)
-            Write-Host "---- [$rc] $name"; Write-Host $out
-            $script:last = "$out"
-            return @{ Code = [int]("$rc".Trim() -replace '^$', '-1'); Out = "$out" }
-          }
-          $r = Step "rehearsal"
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "35 passed, 0 failed") "gate F HTTP rehearsal against the Windows server (one write on the authorized pair only, refusals, evidence, restore)"
-          $r = Step "start2"
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "port 8096 is in use") "a second start is refused"
-          $r = Step "vercel"
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "could steer the server: VERCEL") "a hosting variable in the window is refused"
-          $r = Step "nodeopt"
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "NODE_OPTIONS is set") "NODE_OPTIONS is refused before Node starts"
-          $r = Step "openssl"
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "OPENSSL_CONF is set") "OPENSSL_CONF is refused before Node starts"
-          $r = Step "sysca"
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "NODE_USE_SYSTEM_CA is set") "NODE_USE_SYSTEM_CA is refused before Node starts"
-          $r = Step "onedrive"
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "inside OneDrive") "a OneDrive folder is refused"
-          $r = Step "stop"
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "port 8096 is free") "stop"
-          $t = Get-Content -LiteralPath "$L\server.log" -Encoding utf8 -Raw
-          $script:last = "$t"
-          Expect ($t -cmatch "Server stopped") "the launcher exited after stop"
-          Expect ((Get-NetTCPConnection -LocalPort 8096 -State Listen -ErrorAction SilentlyContinue).Count -eq 0) "nothing listens on 8096 any more"
-          $r = Step "stop2"
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "No server record") "a second stop kills nothing"
-          Expect (Test-Path "$L\phase.done") "the server phase ran to its end"
-          NothingPlantedRan "start and rehearsal"
-
-          # Refusals that need no running server.
-          $env:GATE_F_HOME = $gfHome
-          $r = & $cmdFile status 2>&1 | Out-String
-          $script:last = $r
-          Remove-Item Env:GATE_F_HOME
-          Expect ($r -match "runs as administrator") "an administrator window is refused"
-          $r = Tester "$gf status" -DefaultHome
-          Expect ($r.Code -ne 0 -and $r.Out -cmatch "Node.js is not set up here") "the default folder %LOCALAPPDATA%\hevy2garmin-gate-f is found, created and made private"
-
-          # 8. Refusals of a widened env file and of a changed build (no server may start).
-          $r = Tester "icacls `"$gfHome\private\gate-f.env`" /grant *S-1-1-0:(R)"
-          Expect ($r.Code -eq 0 -and $r.Out -match "Successfully processed 1 files") "the env file was widened to Everyone (read) for the test"
-          $r = Tester "icacls `"$gfHome\private\gate-f.env`""
-          Expect ($r.Out -match "(Everyone|Jeder):\(R\)") "Everyone can now read the env file"
-          # The launcher's own check, as h2gtester with the portable Node, in the gate F folder.
-          Set-Content -Path "$work\acl-probe.mjs" -Encoding ascii -Value "const m = await import('file:///' + process.env.GATE_F_HOME.replace(/\\/g, '/') + '/src/tools/gate-f-windows/gate-f.mjs'); console.log('probe=' + JSON.stringify(m.ownerOnly(process.env.GATE_F_HOME + '\\private\\gate-f.env', process.env.GATE_F_HOME)));"
-          $r = Tester "cd /d `"$gfHome`" && `"$gfHome\node\node.exe`" `"$work\acl-probe.mjs`""
-          Expect ($r.Out -match 'probe=\{"ok":false,"reason":"also readable by WD"') "the launcher's ACL check sees Everyone (WD) on the env file"
-          $r = Tester "$gf start" -Minutes 3 -NoFail
-          if ($r.Code -eq -1 -or $r.Out -cmatch "(?m)^READY ") { $null = Tester "$gf stop" }
-          $script:last = $r.Out
-          Expect ($r.Code -ne 0 -and $r.Code -ne -1 -and $r.Out -cmatch "not private to you \(also readable by WD\)") "an env file readable by others is refused"
-          $r = Tester "icacls `"$gfHome\private\gate-f.env`" /remove *S-1-1-0"
-          Expect ($r.Code -eq 0) "the env file is private again"
-          # Parenthesised: the step's own "> log" must not take the echo's output away from the file.
-          $r = Tester "icacls `"$gfHome\app\server.js`" /grant h2gtester:(M) && (echo // changed>> `"$gfHome\app\server.js`")"
-          $r2 = Tester "findstr /c:`"// changed`" `"$gfHome\app\server.js`""
-          Expect ($r.Code -eq 0 -and $r2.Code -eq 0) "app\server.js changed for the test"
-          $r = Tester "$gf start" -Minutes 3 -NoFail
-          if ($r.Code -eq -1 -or $r.Out -cmatch "(?m)^READY ") { $null = Tester "$gf stop" }
-          $script:last = $r.Out
-          Expect ($r.Code -ne 0 -and $r.Code -ne -1 -and $r.Out -cmatch "differs from its build") "a changed app\ is refused"
-
-          # 9. A second setup in the same folder rebuilds cleanly.
-          $r = Tester "$gf setup $env:COMMIT" -Minutes 25
-          Expect ($r.Code -eq 0 -and $r.Out -cmatch "build manifest  SHA-256 [0-9a-f]{64}") "a second setup in the same folder"
-          NothingPlantedRan "second build"
-          # Every check above exits 1 when it fails. The runner would otherwise end
-          # the step with whatever exit code a native command (icacls, findstr, a
-          # refused gate-f.cmd) left behind, which is not a result of this job.
-          Write-Host "PASS  every check of the Windows owner path"
-          exit 0

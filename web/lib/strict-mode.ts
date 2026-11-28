@@ -11,7 +11,8 @@
  *
  * Automatic strict syncs (cron, webhook) additionally need the owner gate
  *   H2G_STRICT_AUTOMATIC=enabled-by-owner
- * which stays unset until the owner has accepted a real activity (Gate F/G).
+ * which stays unset until a first manual sync is verified and the owner enables
+ * automatic sync (go-live, docs/OWNER_RUNBOOK.md).
  *
  * Strict mode never "falls back" to legacy at runtime: there is no code path
  * that switches mode after start-up.

@@ -1,8 +1,10 @@
 /**
- * The deployment quarantine (gates E–G): Vercel may build exactly one thing,
- * a PREVIEW in synthetic staging mode. Production stays refused twice, by the
- * ignored build step and by next.config.ts; automatic Git deployments and
- * Vercel crons stay off.
+ * The deployment quarantine (gates E and G): Vercel may build a PREVIEW only in
+ * synthetic staging mode, and PRODUCTION only after the owner's go-live cutover
+ * (H2G_PRODUCTION_CUTOVER=approved-by-owner). Both decided twice at build time
+ * (ignored build step, next.config.ts) and again at runtime. Automatic Git
+ * deployments stay off; the one Vercel cron answers 423 until the owner enables
+ * automatic sync.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
@@ -22,6 +24,12 @@ describe("Vercel ignored build step (exit 1 = build)", () => {
   it.each([
     [{ VERCEL_ENV: "preview", H2G_STAGING: "synthetic" }, 1],
     [{ VERCEL_ENV: "production", H2G_STAGING: "synthetic" }, 0],
+    [{ VERCEL_ENV: "production" }, 0],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "yes" }, 0],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner" }, 1],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_STAGING: "synthetic" }, 0],
+    [{ VERCEL_ENV: "preview", H2G_PRODUCTION_CUTOVER: "approved-by-owner" }, 0],
+    [{ VERCEL_ENV: "development", H2G_PRODUCTION_CUTOVER: "approved-by-owner" }, 0],
     [{ VERCEL_ENV: "preview" }, 0],
     [{ VERCEL_ENV: "preview", H2G_STAGING: "Synthetic" }, 0],
     [{ VERCEL_ENV: "development", H2G_STAGING: "synthetic" }, 0],
@@ -31,18 +39,29 @@ describe("Vercel ignored build step (exit 1 = build)", () => {
   });
 });
 
-describe("next.config.ts refuses every Vercel build but a synthetic-staging preview", () => {
+describe("next.config.ts refuses every Vercel build but a synthetic-staging preview or a production after the cutover", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.resetModules();
   });
   const load = async (env: Record<string, string>) => {
-    for (const [k, v] of Object.entries({ VERCEL_ENV: "", H2G_STAGING: "", ...env })) vi.stubEnv(k, v);
+    for (const [k, v] of Object.entries({ VERCEL_ENV: "", H2G_STAGING: "", H2G_PRODUCTION_CUTOVER: "", ...env })) vi.stubEnv(k, v);
     vi.resetModules();
     return import("./next.config");
   };
   it("production, even with the staging flag: refused", async () => {
     await expect(load({ VERCEL_ENV: "production", H2G_STAGING: "synthetic" })).rejects.toThrow(/not approved/);
+  });
+  it("production without the exact cutover value: refused", async () => {
+    await expect(load({ VERCEL_ENV: "production" })).rejects.toThrow(/not approved/);
+    await expect(load({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "yes" })).rejects.toThrow(/not approved/);
+  });
+  it("production after the cutover: allowed; with the staging flag as well: refused", async () => {
+    await expect(load({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).resolves.toBeTruthy();
+    await expect(load({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_STAGING: "synthetic" })).rejects.toThrow(/not approved/);
+  });
+  it("the cutover value never lets a non-staging preview build", async () => {
+    await expect(load({ VERCEL_ENV: "preview", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).rejects.toThrow(/not approved/);
   });
   it("a preview without the staging flag: refused", async () => {
     await expect(load({ VERCEL_ENV: "preview" })).rejects.toThrow(/not approved/);
@@ -58,11 +77,10 @@ describe("next.config.ts refuses every Vercel build but a synthetic-staging prev
 describe("vercel.json files", () => {
   const web = JSON.parse(readFileSync(join(__dirname, "vercel.json"), "utf8"));
   const root = JSON.parse(readFileSync(join(__dirname, "..", "vercel.json"), "utf8"));
-  it("no automatic Git deployments and no Vercel crons, in both roots", () => {
-    for (const c of [web, root]) {
-      expect(c.git.deploymentEnabled).toBe(false);
-      expect(c.crons).toEqual([]);
-    }
+  it("no automatic Git deployments in both roots; no cron at the root, exactly one daily strict cron for the web project", () => {
+    for (const c of [web, root]) expect(c.git.deploymentEnabled).toBe(false);
+    expect(root.crons).toEqual([]);
+    expect(web.crons).toEqual([{ path: "/api/cron/sync", schedule: "17 4 * * *" }]);
   });
   it("the web project builds only through the staging gate; the repository root never builds", () => {
     expect(web.ignoreCommand).toBe("node scripts/vercel-ignore.mjs");

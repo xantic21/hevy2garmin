@@ -1,18 +1,27 @@
 #!/usr/bin/env node
 /**
- * Vercel "Ignored Build Step" for this quarantined migration candidate
- * (web/vercel.json → ignoreCommand). Exit 0 = Vercel skips the build,
- * exit 1 = the build runs.
+ * Vercel "Ignored Build Step" (web/vercel.json → ignoreCommand).
+ * Exit 0 = Vercel skips the build, exit 1 = the build runs.
  *
- * A build runs ONLY for a preview deployment in synthetic staging mode
- * (H2G_STAGING=synthetic, gate E). Production and every other preview are
- * skipped here, and next.config.ts refuses them again at build time.
+ * A build runs ONLY for
+ *  - a preview deployment in synthetic staging mode (H2G_STAGING=synthetic, gate E), or
+ *  - a production deployment after the owner's go-live cutover
+ *    (H2G_PRODUCTION_CUTOVER=approved-by-owner, never together with the staging flag).
+ * Everything else is skipped here, and next.config.ts refuses it again at build
+ * time; the runtime quarantine (lib/deploy-quarantine.ts) checks once more.
  */
 const env = (process.env.VERCEL_ENV ?? "").trim();
 const staging = (process.env.H2G_STAGING ?? "").trim() === "synthetic";
+const cutover = (process.env.H2G_PRODUCTION_CUTOVER ?? "").trim() === "approved-by-owner";
 if (env === "preview" && staging) {
   console.log("[quarantine] synthetic staging preview: building");
   process.exit(1);
 }
-console.log(`[quarantine] build skipped: only a synthetic-staging preview may build (VERCEL_ENV=${env || "unset"}, H2G_STAGING=${staging ? "synthetic" : "unset"})`);
+if (env === "production" && cutover && !staging) {
+  console.log("[quarantine] production after the owner's go-live cutover: building");
+  process.exit(1);
+}
+console.log(
+  `[quarantine] build skipped: only a synthetic-staging preview or a production build after the go-live cutover may build (VERCEL_ENV=${env || "unset"}, H2G_STAGING=${staging ? "synthetic" : "unset"}, H2G_PRODUCTION_CUTOVER=${cutover ? "approved-by-owner" : "unset"})`,
+);
 process.exit(0);

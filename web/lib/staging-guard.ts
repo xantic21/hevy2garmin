@@ -24,7 +24,7 @@ export const STAGING_TABLES = ["staging_hevy_workouts", "staging_garmin_activiti
 export const USER_TABLES = [
   "synced_workouts", "sync_log", "hr_cache", "pending_uploads", "platform_credentials", "custom_mappings", "app_cache",
   "synced_routines", "routine_schedules", "strict_bindings", "strict_backups", "strict_journal", "strict_control", "strict_activity_locks",
-  "strict_gate_f",
+  "strict_gate_f", // left by the retired gate F mode in older databases; still checked
 ] as const;
 
 export const STAGING_SCHEMA: readonly string[] = [

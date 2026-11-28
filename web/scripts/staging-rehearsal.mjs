@@ -1,9 +1,15 @@
 #!/usr/bin/env node
 /**
  * Gate E rehearsal over HTTP, against a running SYNTHETIC STAGING deployment:
- * a local production build in CI, or the Vercel staging preview.
+ * a local production build in CI, or the Vercel staging preview. It includes
+ * the go-live (commissioning) path the owner follows in production, on
+ * synthetic data: "Sync all" and cron locked before a first verified manual
+ * sync, the first manual sync, its evidence, the restore of the original and
+ * its evidence, the start-date requirement, and cron still locked without the
+ * owner's flag.
  *
- *   H2G_REHEARSAL_URL=https://<staging-preview> H2G_REHEARSAL_PASSWORD=<staging password> node scripts/staging-rehearsal.mjs
+ *   H2G_REHEARSAL_URL=https://<staging-preview> H2G_REHEARSAL_PASSWORD=<staging password> \
+ *   H2G_REHEARSAL_CRON_SECRET=<staging CRON_SECRET> node scripts/staging-rehearsal.mjs
  *
  * Optional: H2G_REHEARSAL_BYPASS (Vercel deployment-protection bypass token,
  * sent as x-vercel-protection-bypass), H2G_REHEARSAL_REPORT (write the JSON
@@ -12,12 +18,14 @@
  * Safety: the script first asks the target whether it is a synthetic staging
  * deployment (GET /api/staging/status, which exists only there) and stops
  * before any write if it is not. It never sends a real credential: the only
- * secret it uses is the staging deployment's own dashboard password.
+ * secrets it uses are the staging deployment's own dashboard password and
+ * cron bearer.
  */
 const base = (process.env.H2G_REHEARSAL_URL ?? "").replace(/\/+$/, "");
 const password = process.env.H2G_REHEARSAL_PASSWORD ?? "";
-if (!base || !password) {
-  console.error("usage: H2G_REHEARSAL_URL=… H2G_REHEARSAL_PASSWORD=… node scripts/staging-rehearsal.mjs");
+const cronSecret = process.env.H2G_REHEARSAL_CRON_SECRET ?? "";
+if (!base || !password || !cronSecret) {
+  console.error("usage: H2G_REHEARSAL_URL=… H2G_REHEARSAL_PASSWORD=… H2G_REHEARSAL_CRON_SECRET=… node scripts/staging-rehearsal.mjs");
   process.exit(2);
 }
 
@@ -57,6 +65,25 @@ function check(name, ok, detail) {
 const strictOf = (r) => r.data?.strict ?? {};
 const sync = async (hevyId, live) => strictOf(await call("POST", `/api/sync/${hevyId}`, live ? { live: true } : {}));
 
+// The go-live path (the reasons are the dashboard's own, lib/strict-sync.ts and the engine).
+const FIRST_SYNC = "automatic and batch syncs start only after a first verified manual sync";
+const START_DATE = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
+const syncAll = () => call("POST", "/api/sync", { live: true });
+const syncAllReason = (r) => r.data?.runs?.[0]?.strict?.reason ?? null;
+const startDate = (d) => call("POST", "/api/settings", { sync_window: { start_date: d } });
+const evidence = async (journalId) => (await call("POST", "/api/strict/evidence", { journalId })).data ?? {};
+async function cron() {
+  const res = await fetch(`${base}/api/cron/sync`, { method: "GET", headers: headers({ authorization: `Bearer ${cronSecret}` }), redirect: "manual" });
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = text.slice(0, 200);
+  }
+  return { status: res.status, data };
+}
+
 async function main() {
   // 0. Is this a synthetic staging deployment? (unauthenticated: the proxy answers 401 everywhere but login)
   const login = await call("POST", "/api/login", { password });
@@ -89,12 +116,37 @@ async function main() {
   check("ledger schema ready", st.schema?.ready === true, st.schema);
   check("automatic sync off", st.automaticEnabled === false, st.automaticEnabled);
   check("no stored credential", st.credentials?.rows === 0, st.credentials);
+  check("go-live: no verified merge yet", st.firstSyncVerified === false, st.firstSyncVerified);
 
-  // 3. Scenarios.
+  // Go-live 1: before a first verified manual sync, "Sync all" and cron stay locked.
+  const all0 = await syncAll();
+  check("go-live 1: live \"Sync all\" before a verified manual sync → refused, nothing written", all0.status === 200 && syncAllReason(all0) === FIRST_SYNC && all0.data?.totalSynced === 0, all0);
+  const cron0 = await cron();
+  check("go-live 1: cron with the correct bearer → 423 locked", cron0.status === 423 && cron0.data?.mode === "strict_locked", cron0);
+
+  // 3. Scenarios (go-live 2: the first manual sync is the clean scenario, preview first).
   const prev = await sync("syn-legs", false);
   check("preview plans the merge into 9100001, no write", prev.status === "dry_run" && prev.plan?.activityId === 9100001 && prev.writes === 0, prev);
   const legs = await sync("syn-legs", true);
   check("clean scenario synced", legs.status === "synced", legs);
+
+  // Go-live 3: the verified merge is listed and evidenced.
+  const st1 = (await call("GET", "/api/strict/status")).data?.status ?? {};
+  const merge = (st1.recentMerges ?? []).find((m) => m.hevyId === "syn-legs");
+  check("go-live 3: first verified manual sync recorded", st1.firstSyncVerified === true, st1.firstSyncVerified);
+  check("go-live 3: recent merges list syn-legs → 9100001", merge?.activityId === 9100001 && merge?.restoredToOriginal === false, st1.recentMerges);
+  const ev1 = await evidence(merge?.journalId);
+  check(
+    "go-live 3: evidence verdict OK (merged)",
+    ev1.bundle?.verdict?.ok === true && ev1.bundle?.verdict?.expected === "merged" && /^[0-9a-f]{64}$/.test(ev1.bundleSha256 ?? ""),
+    ev1.bundle?.verdict ?? ev1,
+  );
+
+  // Go-live 4: undo it from the dashboard, then the evidence of the original.
+  const undo = await call("POST", "/api/strict/restore", { journalId: merge?.journalId, source: "original", confirm: `RESTORE ${merge?.journalId}` });
+  check("go-live 4: restore original with the typed confirmation → restored", undo.data?.result?.status === "restored", undo);
+  const ev2 = await evidence(merge?.journalId);
+  check("go-live 4: evidence verdict OK (original)", ev2.bundle?.verdict?.ok === true && ev2.bundle?.verdict?.expected === "original", ev2.bundle?.verdict ?? ev2);
   check("ambiguous → needs review, nothing written", (await sync("syn-ambiguous", true)).writes === 0);
   const missing = await sync("syn-missing", true);
   check("missing recording → waits, nothing written", missing.status === "pending" && missing.writes === 0, missing);
@@ -104,6 +156,25 @@ async function main() {
   check("rejected write → not synced", reject.status !== "synced", reject);
   const pull = await sync("syn-pull", true);
   check("lost response → read-back verifies, synced", pull.status === "synced", pull);
+
+  // Go-live 5: with a verified merge in place, "Sync all" still needs a start date.
+  await startDate("");
+  const all5 = await syncAll();
+  check("go-live 5: no sync start date → live \"Sync all\" refused, nothing written", syncAllReason(all5) === START_DATE && all5.data?.totalSynced === 0, all5);
+  // Tomorrow: the gate opens and the window holds nothing yet, so nothing is written.
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const set = await startDate(tomorrow);
+  const all5b = await syncAll();
+  check(
+    "go-live 5: start date set in Settings → \"Sync all\" runs (nothing in the window yet)",
+    set.status === 200 && all5b.status === 200 && ![FIRST_SYNC, START_DATE].includes(syncAllReason(all5b)) && all5b.data?.totalSynced === 0 && all5b.data?.totalError === 0,
+    { set: set.status, all5b },
+  );
+  await startDate("");
+
+  // Go-live 6: automatic runs stay locked without the owner's flag.
+  const cron6 = await cron();
+  check("go-live 6: cron still 423 without H2G_STRICT_AUTOMATIC", cron6.status === 423 && cron6.data?.mode === "strict_locked", cron6);
   const hinge = await sync("syn-hinge", true);
   check("lost response + outage → uncertain", hinge.status === "uncertain" && hinge.journalIds?.length === 1, hinge);
   const blocked = await sync("syn-core", true);

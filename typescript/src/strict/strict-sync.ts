@@ -123,38 +123,11 @@ export interface StrictSyncOptions {
   verifyDelayMs?: number;
   leaseMs?: number;
   /**
-   * Gate F: the one workout and the one Garmin activity the owner authorized.
-   * With a pin, only a manual sync of exactly that workout may run, and only
-   * into exactly that activity; anything else is refused before it is written.
-   */
-  pin?: StrictPin;
-  /**
    * The plan the owner previewed (`StrictPlan.planSha256`). A live run whose
    * plan differs (other mappings, settings, Hevy edits, watch data) is refused
-   * before anything is written. Required for a live pinned run.
+   * before anything is written.
    */
   expectPlanSha256?: string;
-}
-
-/** Gate F authorization: exactly one Hevy workout and one native Garmin activity. */
-export interface StrictPin {
-  hevyId: string;
-  activityId: number;
-}
-
-/** Why a pinned call may not run at all (checked before any IO), or null. */
-export function strictPinRefusal(
-  pin: StrictPin,
-  call: { trigger: StrictTrigger; targetHevyId?: string; resync?: boolean; dryRun?: boolean; expectPlanSha256?: string },
-): string | null {
-  if (typeof pin.hevyId !== "string" || !pin.hevyId || !Number.isSafeInteger(pin.activityId) || pin.activityId <= 0) {
-    return "gate F: the authorization is malformed";
-  }
-  if (call.trigger !== "manual") return `gate F: only a manual sync of the authorized workout may run (not ${call.trigger})`;
-  if (call.targetHevyId !== pin.hevyId) return `gate F: only workout ${pin.hevyId} is authorized`;
-  if (call.resync) return "gate F: a resync is not part of the authorization";
-  if (call.dryRun === false && !/^[0-9a-f]{64}$/.test(call.expectPlanSha256 ?? "")) return "gate F: a live run needs the plan from the preview";
-  return null;
 }
 
 export type StrictStatus =
@@ -213,6 +186,15 @@ function result(base: Partial<StrictSyncResult> & Pick<StrictSyncResult, "status
     issues: [],
     ...base,
   };
+}
+
+/** Live triggers that wait for a first verified manual sync (go-live order). */
+const FIRST_SYNC_GATED: ReadonlySet<StrictTrigger> = new Set(["batch", "cron", "webhook"]);
+export const STRICT_FIRST_SYNC_REQUIRED = "automatic and batch syncs start only after a first verified manual sync";
+
+/** Whether at least one merge is bound and verified by read-back. Read-only. */
+export async function strictFirstSyncVerified(ledger: StrictLedger): Promise<boolean> {
+  return (await ledger.listBindings()).some((b) => b.state === "verified");
 }
 
 /** Whether strict writes are currently allowed. Read-only. */
@@ -281,21 +263,18 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   if (options.resync && !options.targetHevyId) {
     return result({ ...base, status: "blocked", reason: "a resync needs an explicit workout id" });
   }
-  if (options.pin) {
-    const refused = strictPinRefusal(options.pin, {
-      trigger,
-      targetHevyId: options.targetHevyId,
-      resync: options.resync,
-      dryRun,
-      expectPlanSha256: options.expectPlanSha256,
-    });
-    if (refused) return result({ ...base, status: "blocked", hevyId: options.targetHevyId ?? null, reason: refused });
-  }
 
   // 1. The stop switch and any unreconciled write. Read-only, so a dry run
   //    reports it too; a live run stops here.
   const block = await strictWriteBlock(ledger);
   if (block.blocked && !dryRun) return result({ ...base, status: "blocked", reason: block.reason });
+
+  // 1b. Go-live order: a live "Sync all" or automatic run starts only after a
+  //     first manual sync was merged and verified by read-back. Ledger only, so
+  //     it is decided before Hevy or Garmin is touched.
+  if (!dryRun && FIRST_SYNC_GATED.has(trigger) && !(await strictFirstSyncVerified(ledger))) {
+    return result({ ...base, status: "blocked", reason: STRICT_FIRST_SYNC_REQUIRED });
+  }
 
   // 2. Pick the workout.
   const now = clock();
@@ -381,13 +360,6 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   const activity = decision.match.activity;
   const activityId = activity.activityId;
   const actBase = { ...idBase, activityId, issues: intent.issues };
-  if (options.pin && activityId !== options.pin.activityId) {
-    return result({
-      ...actBase,
-      status: "needs_review",
-      reason: `gate F: the authorization names activity ${options.pin.activityId}, but the one matching native activity is ${activityId}; nothing was written`,
-    });
-  }
 
   // The reverse question: does another Hevy workout claim the same session?
   const startMs = Date.parse(String(workout.start_time));
@@ -901,14 +873,11 @@ export interface StrictRecoveryResult {
 export async function reconcileStrictJournal(
   deps: StrictRecoveryDeps,
   journalId: string,
-  options: { leaseMs?: number; pin?: StrictPin } = {},
+  options: { leaseMs?: number } = {},
 ): Promise<StrictRecoveryResult> {
   const now = (deps.now ?? (() => new Date()))();
   const entry = await deps.ledger.getJournal(journalId);
   if (!entry) return { status: "not_open", reason: "no such journal entry", journalId, writes: 0 };
-  if (options.pin && (entry.hevyId !== options.pin.hevyId || entry.garminActivityId !== options.pin.activityId)) {
-    return { status: "refused", reason: "gate F: this journal entry is not for the authorized workout and activity", journalId, writes: 0 };
-  }
   if (entry.phase === "intent") {
     if (now.getTime() - Date.parse(entry.createdAt) <= (options.leaseMs ?? DEFAULT_LEASE_MS)) {
       return { status: "refused", reason: "the writer may still be running; try again after its lease", journalId, writes: 0 };
@@ -1022,7 +991,7 @@ export async function reconcileStrictJournal(
 export async function restoreStrictBackup(
   deps: StrictRecoveryDeps,
   input: { journalId: string; source: "pre_write" | "original"; confirm: boolean },
-  options: { leaseMs?: number; verifyDelayMs?: number; pin?: StrictPin } = {},
+  options: { leaseMs?: number; verifyDelayMs?: number } = {},
 ): Promise<StrictRecoveryResult> {
   const { ledger } = deps;
   const refuse = (reason: string, journalId = input.journalId): StrictRecoveryResult => ({ status: "refused", reason, journalId, writes: 0 });
@@ -1030,9 +999,6 @@ export async function restoreStrictBackup(
   if (strictHardStopActive()) return refuse("H2G_STRICT_STOP is set: every Garmin write is refused, restores included");
   const first = await ledger.getJournal(input.journalId);
   if (!first) return { status: "not_open", reason: "no such journal entry", journalId: input.journalId, writes: 0 };
-  if (options.pin && (first.hevyId !== options.pin.hevyId || first.garminActivityId !== options.pin.activityId)) {
-    return refuse("gate F: this journal entry is not for the authorized workout and activity");
-  }
   const activityId = first.garminActivityId;
   const clock = deps.now ?? (() => new Date());
   const owner = deps.owner ?? `restore-${randomUUID()}`;

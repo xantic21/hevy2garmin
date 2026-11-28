@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { sameOriginJsonRefusal } from "./strict-ops-route";
 
 const post = (headers: Record<string, string>, body: string | null = "{}") =>
-  new Request("http://localhost:8096/api/strict/gate-f", { method: "POST", headers, body });
+  new Request("http://localhost:8096/api/strict/restore", { method: "POST", headers, body });
 
 describe("strict operator routes: same origin, JSON only", () => {
   it("accepts the dashboard's own request", () => {

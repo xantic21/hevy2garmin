@@ -3,8 +3,8 @@
  * for them, built relative to "now" so they fall inside the dashboard's recent
  * window. Every id is synthetic (`syn-…`, activity ids 9100001–9100099).
  *
- * The scenarios cover what an operator should rehearse before a real activity
- * (gate F): a clean merge, a read-back mismatch and its restore, a lost
+ * The scenarios cover what an operator should rehearse before the first real
+ * sync: a clean merge, a read-back mismatch and its restore, a lost
  * response and its reconcile, a rejected write, an ambiguous match (deferred),
  * a missing recording, a historical duplicate for the audit, warm-ups, a timed
  * plank and bodyweight sets.
@@ -228,7 +228,7 @@ export async function seedStaging(sql: Sql, rebootstrap: () => Promise<unknown>,
   if (!stagingMode()) throw new StagingIsolationError("seeding is only possible in synthetic staging");
   const marker = (await sql`SELECT 1 FROM app_cache WHERE key = ${STAGING_MARKER_KEY}`) as unknown[];
   if (!marker.length) throw new StagingIsolationError("this database is not marked as a staging database");
-  await sql`DROP TABLE IF EXISTS strict_bindings, strict_backups, strict_journal, strict_control, strict_activity_locks, strict_gate_f CASCADE`;
+  await sql`DROP TABLE IF EXISTS strict_bindings, strict_backups, strict_journal, strict_control, strict_activity_locks, strict_gate_f CASCADE`; // strict_gate_f: left by the retired gate F mode in older staging databases
   await sql`DELETE FROM synced_workouts WHERE hevy_id LIKE 'syn-%'`;
   await sql`DELETE FROM sync_log`;
   await sql`DELETE FROM hr_cache WHERE hevy_id LIKE 'syn-%'`;
