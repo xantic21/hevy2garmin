@@ -32,7 +32,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Variable | Effect |
 | --- | --- |
 | *(none)* | strict in-place merge, firewall on, automatic runs locked |
-| `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G step 2: cron and webhook may run the strict merge. They still need a verified manual merge in the ledger and a sync start date (§8) |
+| `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G step 2: cron, webhook and "Sync all" may run the strict merge. They still need a verified manual merge in the ledger and a sync start date (§8). Without it only single, preview-bound manual syncs write |
 | `H2G_STRICT_STOP=1` | stop switch at deployment level: every live strict write and every restore refused; a live sync before DB, Hevy or Garmin are touched. Fail-closed: any value except empty/`0`/`false`/`no`/`off` counts as set. It stops Garmin **writes**; sign-in and token refresh (authentication, not activity data) are not writes and are not stopped |
 | `H2G_SYNC_MODE=legacy_upstream` **and** `H2G_LEGACY_UPSTREAM_ACK=uploads-and-deletes-allowed` | upstream behaviour (uploads, replace = delete). Both, exactly. Never for this deployment |
 | `H2G_DIRECT_GARMIN_LOGIN=1` or `GARMIN_LOGIN_WORKER_URL=<your own Worker>` | how Garmin sign-in runs. With neither, sign-in is refused; credentials are never sent to the shared upstream Worker |

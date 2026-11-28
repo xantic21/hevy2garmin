@@ -75,7 +75,7 @@ names it. The approval covers:
 | --- | --- | --- |
 | 6 | you | Open the URL and sign in. The strict panel must show: firewall on, schema ready, automatic sync locked. If it reports stored plaintext credentials, click **Encrypt stored credentials** |
 | 7 | you | Setup: connect **Hevy** (your current API key from Hevy's settings) and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
-| 8 | you | Workouts: pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it and check the activity, set count, timing and name. Then **Sync** it and expect "synced" |
+| 8 | you | Workouts: pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it and check the target Garmin activity, the number of sets and the new name (timing is mentioned only when it has to be synthesized). Then **Sync** it and expect "Merged and verified into Garmin activity …"; the workout then leaves the list and appears under Recent merges |
 | 9 | you | Strict panel → Recent merges → **Evidence**: expect "verdict OK (merged)". In Garmin Connect, heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
 | 10 | you | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude. A restored workout stays marked for review and is not merged again; block C then needs a verified merge of another workout |
 | 11 | you | PR #11: comment `Erste Synchronisierung: OK` (or what you saw). From then on you can sync single workouts by hand |
@@ -102,7 +102,7 @@ Older workouts are never touched automatically.
 ## Stop and roll back (any time)
 
 - **Stop writes now:** dashboard **Stop all writes**. If the dashboard is unreachable, tell Claude to set `H2G_STRICT_STOP=1` and redeploy.
-- **Stop automatic sync only:** remove `H2G_STRICT_AUTOMATIC` and redeploy.
+- **Stop automatic sync and "Sync all":** remove `H2G_STRICT_AUTOMATIC` and redeploy. Single manual syncs keep working.
 - **Undo a merge:** Strict panel → Recent merges → **Restore original…**.
 - **The database:** the go-live changes no existing row. It only adds the strict tables, which older code ignores, so it needs no database rollback. Neon's own point-in-time restore (Neon console → Backup & Restore, within your plan's restore window) remains the last resort; everything written since would be lost.
 - **The code:** a later deployment can be rolled back in Vercel to an earlier strict deployment.
