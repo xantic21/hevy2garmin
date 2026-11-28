@@ -49,7 +49,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Gate | State | Evidence / what remains |
 | --- | --- | --- |
 | A snapshot and quarantine | done | `vercel.json` (both roots) deployment off, `next.config.ts` refuses Vercel builds, no publish path, `typescript/` private with `prepublishOnly` refusal |
-| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1033 tests incl. real Postgres, e2e through firewall + Postgres, 104 negative controls (103 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8); the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
+| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1036 tests incl. real Postgres, e2e through firewall + Postgres, 108 negative controls (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8); the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
 | C synthetic migration and full CI | done | `web/lib/db-qualification.db.test.ts` (fresh DB, previous fork-main schema, pg_dump/restore); all CI jobs |
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
@@ -305,11 +305,11 @@ in full; the deployment, authentication and security delta was qualified anew.
 
 | Check | Result |
 | --- | --- |
-| Engine / web incl. Postgres / pytest SQLite, Postgres / ruff, tsc, eslint | 597 / 1033 / 484, 491 / clean |
-| Negative controls | 104: 103 caught, 1 documented equivalent (R1e) |
+| Engine / web incl. Postgres / pytest SQLite, Postgres / ruff, tsc, eslint | 597 / 1036 / 484, 491 / clean (candidate `dbb24df`) |
+| Negative controls | 108: 107 caught, 1 documented equivalent (R1e) |
 | Synthetic rehearsal of the go-live path, CI and the Vercel staging preview | 52/52: before the first verified merge "Sync all", the `batch=1` loop and an untargeted sync are refused; cron and webhook answer 423 for the missing owner flag (staging forbids it). The manual sync is bound to its preview; Evidence OK (merged); Restore original; Evidence OK (original). Without a start date "Sync all" is refused, and with one it is still refused without the owner flag |
 | Vercel build gate on the staging project | production without `H2G_PRODUCTION_CUTOVER`: build skipped by the Ignored Build Step; with it: the Ignored Build Step and `next.config.ts` let the build pass (cancelled afterwards, so no production instance remains); the variable is set to `off` again |
-| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; no HIGH |
+| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; the final re-audit's "Sync all" gap closed (it now also needs the owner flag) and its wording findings corrected; no HIGH |
 
 Not shown on Vercel: the production runtime start itself. The runtime
 quarantine's unit tests cover it, not a running server, and it is checked

@@ -9,7 +9,7 @@ the fork ships its own strict engine and dashboard, so those criteria apply.
 This document does not change the register; the governance lane is its single
 writer.
 
-- **Candidate:** all results hold for code commit **b43fc8e** (the go-live
+- **Candidate:** all results hold for code commit **dbb24df** (the go-live
   candidate), measured locally on its production build and in CI.
 - **Data:** synthetic only. Nothing here is a real device or real-data result.
 - **Qualification:** [STRICT_OPERATIONS.md](STRICT_OPERATIONS.md) §3 and §8; the gate F history in [STRICT_GATE_F.md](STRICT_GATE_F.md).
@@ -24,13 +24,13 @@ writer.
 | PES-04 call volume | the synthetic rehearsal's simulator log | Garmin: 0 uploads, 0 deletes, writes only on the bound activity; Hevy: reads only | the contract (in place only) |
 | PES-07 accessibility | `web/scripts/a11y-scan.mjs`: axe-core 4.13.0, WCAG 2.0/2.1 A and AA, each page's initial state, desktop 1280 px, mobile 390 px, reflow 320 px | 0 violations; every page answers 200 on its own path; no horizontal page scroll at 320 px (WCAG 1.4.10) | WCAG 2.1 AA is the portfolio bar |
 
-## Results by dimension (candidate b43fc8e)
+## Results by dimension (candidate dbb24df)
 
 | PES | Register criteria today | Proposed after the merge | Result | Evidence |
 | --- | --- | --- | --- | --- |
 | 01 Visual | V03 N/A | the dashboard's design system, contrast, consistent names and icons | PASS (light only, by design) | xantform DS 2.0, light (One UI 9.5): `web/styles/xantform.css`, every text token ≥ 4.5:1 computed in its header, axe contrast 0 violations. There is no dark theme: the owner-approved design is light only, so "dark" is N/A rather than open. Real-device screenshots belong to the owner's first sync after the go-live |
 | 02 Interaction | I01 N/A | navigation, empty, error and loading states | PASS | Playwright smoke 6/6: every page renders its "no database" state, desktop and mobile. The synthetic rehearsal (52/52, including the go-live path) shows every error scenario. Bottom navigation within thumb reach, 44 px targets |
-| 03 Functional | F01–F03 | contract items 1–10 | PASS | engine 597, dashboard 1033, Python 484 / 491 tests; 104 negative controls (103 caught, 1 documented equivalent); the synthetic rehearsal 52/52 over HTTP, locally, in CI and on the Vercel staging preview; the independent audits, the final gate F audit and the go-live audit with its re-audit, all closed |
+| 03 Functional | F01–F03 | contract items 1–10 | PASS | engine 597, dashboard 1036, Python 484 / 491 tests; 108 negative controls (107 caught, 1 documented equivalent); the synthetic rehearsal 52/52 over HTTP, locally, in CI and on the Vercel staging preview; the independent audits, the final gate F audit and the go-live audit with its re-audit, all closed |
 | 04 Performance | P01, P02 N/A | page response, cold start, call volume, sync latency, rate limits | PASS | thresholds gated in CI on every head (values in the CI log of the head's accessibility and performance step). On 7b63cbf: worst page `/dashboard`, TTFB median 50 ms, p95 65 ms; worst DOMContentLoaded p95 96 ms. Cold start 0.9 s (on 7b63cbf; the page set is unchanged apart from the removed gate F panel). One manual merge: 2 Garmin writes (sets PUT, name/description PUT), 0 uploads, 0 deletes. Rate limits: Garmin 401/429/5xx/timeouts on reads defer without a write (`typescript/tests/strict/strict-sync.test.ts`); Hevy 429 tolerated (`web/lib/hevy-routines.test.ts`). Real sync latency against Garmin is not measured (the owner's first sync) |
 | 05 Energy | E01 N/A, E02 PASS | — | N/A | server-side web app: no client background work; one daily Vercel Cron, answered 423 until the owner's automatic enable (gate G step 2) |
 | 06 Data | D01–D03 | provenance, freshness, units, time zones | PASS | one unambiguous native activity with UTC start and finite timing, otherwise defer; units and zero vs. missing sets verified by full read-back (contract items 1, 3; engine tests). Licence and attribution unchanged |
