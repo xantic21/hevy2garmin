@@ -1,18 +1,23 @@
-# Owner checklist: from here to gate G
+# Owner checklist: from here to production
 
-The only steps left are ones that need you personally, in order. Everything else is done and recorded:
-code, tests, rehearsals, the independent audits and the read-only checks. See
-[STRICT_OPERATIONS.md](STRICT_OPERATIONS.md) and [STRICT_GATE_F.md](STRICT_GATE_F.md).
-Each block ends with a message to Claude. Claude then checks the result read-only and records it.
+The only steps left are ones that need you personally. Everything else is done
+and recorded: code, tests, rehearsals, the independent audits and the read-only
+checks ([STRICT_OPERATIONS.md](STRICT_OPERATIONS.md)). Claude does every step
+marked **Claude** after your GO, and checks each result read-only.
 
 This document approves nothing. Each block starts only when you decide.
 
-| Block | What | State | Unlocks |
+**Process change (owner decision, 28.11.2026).** The former gate F, a real
+activity on a separate local setup, is retired: no local launcher, no Docker,
+no Codespace, no extra test environment. Its first real write is now the first
+manual sync after the go-live, on the existing fork, Vercel project and Neon
+database. Every strict safeguard stays in place.
+
+| Block | What | Your time | Unlocks |
 | --- | --- | --- | --- |
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
-| B | Gate F: one real activity, on your Windows computer | about 60 min (the first build takes 10–20) | C |
-| C | Merge PR #11 into `main` | about 5 min, GitHub | governance re-baseline |
-| D | Gate G | later, separate decision | production |
+| B | Go-live: merge, cutover, first manual sync | about 30 min | C |
+| C | Automatic sync | about 5 min, a separate GO after B | — |
 
 ## A — Production hardening (done)
 
@@ -38,99 +43,59 @@ This is recorded as an exception for step 7 only, not as a passed rotation.
   deployment snapshots. Deleting them, removing the variable and MFA reduce the
   exposure. They do not invalidate a copy that may already exist, or a session
   that is still open.
-- **What stays binding:** every other control. Gate F does not depend on the
-  rotation: it signs in to Garmin directly, with MFA, and seals the tokens in its
-  own vault.
+- **What stays binding:** every other control. The go-live does not depend on
+  the rotation: the dashboard signs in to Garmin with MFA and seals the tokens
+  in its vault.
 - **If there is any sign of misuse,** change the password at once.
 
-## B — Gate F: one real activity (Windows, no Docker, no administrator rights)
+## B — Go-live with manual sync only
 
-**Needs:**
+**Before you start:** Claude's last comment on PR #11 names the qualified head:
+every check green, the synthetic staging rehearsal passed, the independent
+audit closed.
 
-- Windows 10 (1803 or later) or 11, x64.
-- A **normal Command Prompt**, not "Run as administrator".
-- About 3 GB of free space.
-- Internet access to nodejs.org, raw.githubusercontent.com, codeload.github.com, registry.npmjs.org, Neon, and Garmin and Hevy.
-- On a work computer: only if its rules allow it. Nothing here bypasses them.
-  Otherwise use a personal computer.
+| # | Who | Where | What |
+| --- | --- | --- | --- |
+| 1 | you | Vercel → hevy2garmin → Storage → the Neon database → **Open in Neon** → Branches → **Create branch** | Name `before-golive`, parent `main`, current point in time. This is the restore point for the whole database. It costs nothing on the free plan |
+| 2 | you | Vercel → hevy2garmin → Settings → Environment Variables | Add two variables, Production only, Sensitive. `H2G_PASSWORD`: a new dashboard password from your password manager. `H2G_CREDENTIALS_KEY`: open any browser, press F12 → Console (Chrome first asks you to type `allow pasting`), run `btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))` and paste the result. Store both in your password manager. Secrets are set by you so that they never pass through Claude. If the key were ever lost, you would only connect Hevy and Garmin again |
+| 3 | you | GitHub → PR #11 | **Ready for review**, approve it if the ruleset asks you to, then merge with **Create a merge commit**, not squash or rebase, so upstream history and attribution stay. Merging deploys nothing: Git deployments are off |
+| 4 | you | GitHub → PR #11 | Comment `GO Inbetriebnahme`. That authorizes exactly steps 5–7 |
+| 5 | Claude | Vercel → hevy2garmin | Settings: framework Next.js, Root Directory `web` (files outside it included), Node 22.x. Production variables without secrets: `H2G_PRODUCTION_CUTOVER=approved-by-owner`, `H2G_DIRECT_GARMIN_LOGIN=1`, `H2G_UPDATE_CHECK=off`. Not set: `H2G_STRICT_AUTOMATIC` |
+| 6 | Claude | Vercel | Creates the production deployment of the merge commit. Then checks read-only: the build was allowed by the cutover, `/api/version` reports the merge commit, the runtime log shows the Garmin firewall installed. The daily cron call stays refused (no `CRON_SECRET` yet, and automatic sync locked) |
+| 7 | Claude | Vercel | Deletes the legacy deployment `dpl_4HByTtU3rQTNzMYgQCvnWkieSJe5`, so no rollback to the uploading app remains, and reports "live" |
+| 8 | you | the production URL | Sign in. The strict panel must show: firewall on, schema ready, automatic sync locked. If it reports stored plaintext credentials, click **Encrypt stored credentials** |
+| 9 | you | Setup | Connect **Hevy** and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
+| 10 | you | Workouts | Pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it: check the activity, the set count, timing and name. Then **Sync** it and expect "synced" |
+| 11 | you | Strict panel → Recent merges → **Evidence** | Expect "verdict OK (merged)". In Garmin Connect (web and phone), heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
+| 12 | you | Strict panel | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude |
+| 13 | you | Claude | "Erste Synchronisierung: OK" (or what you saw). From then on you can sync single workouts by hand as you like |
 
-Everything goes into `%LOCALAPPDATA%\hevy2garmin-gate-f`: local, not OneDrive.
+Until block C, the code itself refuses every live "Sync all", cron and webhook
+run.
 
-**Binding values** (STRICT_GATE_F.md §3c):
+## C — Automatic sync (separate GO, after B)
 
-- code commit **`c6f7e7598c9509186ce78cc6ec11528501372a13`**
-- `gate-f.cmd` SHA-256 **`ed5390f0cfdd101b4d703f36325ec38c185d03fc080aa896e253e3ef6d6c0b7f`**
+The code releases automatic runs only when all three hold:
 
-The file pins everything else: Node.js v22.23.5 (official ZIP, SHA-256
-`4a191082…a0e3`), `node.exe`, the source manifest and the launcher.
+- at least one verified manual merge;
+- a sync start date;
+- `H2G_STRICT_AUTOMATIC=enabled-by-owner`.
 
-| # | What |
-| --- | --- |
-| 9 | Record a strength workout with the watch and log it in Hevy. Wait until both apps show it. Note the **Hevy workout id** (in the workout's link) and the **Garmin activity id** (`connect.garmin.com/modern/activity/<id>`) |
-| 10 | Neon console → **New project** `hevy2garmin-live` (free plan) → copy its connection string |
-| 11 | Start menu → "Command Prompt" (not as administrator). Run the three commands below. Then compare the printed hash with `ed5390f0cfdd101b4d703f36325ec38c185d03fc080aa896e253e3ef6d6c0b7f`; if it differs, stop |
-| 12 | `gate-f.cmd setup c6f7e7598c9509186ce78cc6ec11528501372a13`. It downloads and checks Node.js and the source, then builds; this takes 10–20 minutes. Expect `build manifest SHA-256 …` at the end; note that value |
-| 13 | `gate-f.cmd selftest`. Expect `SELFTEST PASS … 127.0.0.1:8096 only`. It runs without any data |
-| 14 | `gate-f.cmd prepare`. Paste the Neon connection string (the input stays hidden), then type the Hevy workout id and the Garmin activity id. It checks the database over verified TLS and that it is empty, then writes `private\gate-f.env`, readable by you only. It prints the **dashboard password** |
-| 15 | `gate-f.cmd start`. Expect `READY http://127.0.0.1:8096`, and in the line below it `commit c6f7e7598c95…`; if the commit differs, stop. Leave this window open |
-| 16 | Open `http://127.0.0.1:8096` in the browser → sign in → Setup: connect **Hevy** (the new key) and **Garmin** (email, password, MFA code) |
-| 17 | Dashboard → **Gate F** panel: **1 · Preview**. Check the activity id, set count, timing and name |
-| 18 | Type the confirmation shown (`GATE-F <hevyId> <activityId>`) → **2 · Run gate F** → expect "synced". If it says the plan differs, preview again |
-| 19 | **3 · Evidence** → expect "verdict OK (merged)" → save the JSON |
-| 20 | Garmin Connect, web and phone. Heart-rate graph, calories, training effect and duration must be unchanged. Exercises, reps and weights must match Hevy. Note whether the exercise **names** are shown or read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault. Accepting it is your decision |
-| 21 | Not accepted? Type the restore confirmation shown (`RESTORE <journal id>`) → **4 · Restore original** → expect "restored" → **3 · Evidence** → expect "verdict OK (original)". If the restore is refused or the verdict is not OK: Strict panel → **Stop all writes**, and tell Claude |
-| 22 | Press Ctrl+C in the `start` window and answer `Y` to "Terminate batch job". Or, in a second Command Prompt, run `cd /d %LOCALAPPDATA%` and then `gate-f.cmd stop`. Put `private\gate-f.env`, the dashboard password and the evidence JSON into your password manager; gate G needs `H2G_CREDENTIALS_KEY` from that file |
-| 23 | Tell Claude "Gate F: akzeptiert" (or "abgelehnt", with what you saw), share the evidence file and the build manifest value from step 12. A rejection means a code fix in PR #11, a newly qualified commit, and block B again from step 9 in a new folder under `%LOCALAPPDATA%` (`set GATE_F_HOME=%LOCALAPPDATA%\hevy2garmin-gate-f-2`), with a new workout and a new Neon project. All of this comes before C |
+Older workouts are never touched automatically.
 
-The commands for step 11 (Command Prompt):
-
-```bat
-cd /d %LOCALAPPDATA%
-```
-
-```bat
-%SystemRoot%\System32\curl.exe -fsSLo gate-f.cmd https://raw.githubusercontent.com/xantic21/hevy2garmin/c6f7e7598c9509186ce78cc6ec11528501372a13/tools/gate-f-windows/gate-f.cmd
-```
-
-```bat
-%SystemRoot%\System32\certutil.exe -hashfile gate-f.cmd SHA256
-```
-
-Steps 12–15 run in that same window, from `%LOCALAPPDATA%`.
-
-**If `setup` or `start` refuses**, it says why. The common cases:
-
-- an administrator window
-- a OneDrive folder
-- a variable such as `NODE_OPTIONS`, `OPENSSL_CONF` or `DATABASE_URL` set in the window
-- port 8096 in use
-- a changed file
-
-Fix that and run the same command again; nothing has been written to Garmin at that point.
-Docker remains possible instead (STRICT_OPERATIONS.md §8, `tools/gate-f/prepare-env.sh`).
-
-## C — Merge PR #11
-
-After gate F is accepted, so that `main` gets the code that passed the real activity.
-Merging deploys nothing:
-
-- `vercel.json` and `web/vercel.json` at the merged commit turn off Git deployments.
-- No cron runs.
-- The current production deployment stays as it is.
-
-| # | Where | What |
+| # | Who | What |
 | --- | --- | --- |
-| 24 | GitHub → PR #11 | Merge only when **every** check on the current head is green, not just the three the `main` ruleset requires ("Tests (SQLite, Python 3.10/3.12)", "Tests (Postgres)"), and Claude's last PR comment confirms that the head differs from the gate F commit in documentation only. Then **Ready for review**, and merge with **Create a merge commit**, not squash or rebase, so the upstream history and attribution are kept. The ruleset may ask for one extra approval for commits made by Claude; approve it yourself |
-| 25 | Claude | "#11 gemergt" → read-only check: CI on `main`, no new Vercel deployment, Dependabot alert #1 closed (vitest 5 with a lockfile). Then a handover to the governance lane: remove the `LANE_PENDING` exemption and re-baseline the PES entry for the fork's own code ([PES_EVIDENCE.md](PES_EVIDENCE.md)) |
+| 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync |
+| 2 | you | Vercel → Environment Variables: add `CRON_SECRET` (Production, Sensitive), a random string of at least 32 characters from your password manager. Vercel's daily cron sends it; nobody else needs it |
+| 3 | you | Comment `GO Auto-Sync` on PR #11 |
+| 4 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` for Production and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports |
 
-## D — Gate G (later, separate decision)
+## Stop and roll back (any time)
 
-This runbook does not approve gate G. The owner steps expected then:
-
-1. Review and approve the gate G pull request, which lifts the build quarantine.
-2. Create the Vercel project for the new dashboard with the gate F database and key.
-3. Set `H2G_PRODUCTION_CUTOVER`.
-4. Only after watching manual syncs, set `H2G_STRICT_AUTOMATIC`.
-5. Retire the legacy project.
+- **Stop writes now:** dashboard **Stop all writes**. If the dashboard is unreachable, tell Claude to set `H2G_STRICT_STOP=1` and redeploy.
+- **Stop automatic sync only:** remove `H2G_STRICT_AUTOMATIC` and redeploy.
+- **Undo a merge:** Strict panel → Recent merges → **Restore original…**.
+- **Undo the database:** restore the Neon branch `before-golive`. Everything written since is lost.
+- **Never** redeploy the legacy app or set legacy mode: both upload and delete.
 
 No fork release, package or signing step exists: releases and PyPI packages stay upstream.

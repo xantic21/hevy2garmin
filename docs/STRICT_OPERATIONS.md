@@ -32,7 +32,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Variable | Effect |
 | --- | --- |
 | *(none)* | strict in-place merge, firewall on, automatic runs locked |
-| `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G: cron and webhook may run the strict merge |
+| `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G step 2: cron and webhook may run the strict merge. They still need a verified manual merge in the ledger and a sync start date (§8) |
 | `H2G_STRICT_STOP=1` | stop switch at deployment level: every live strict write and every restore refused; a live sync before DB, Hevy or Garmin are touched. Fail-closed: any value except empty/`0`/`false`/`no`/`off` counts as set. It stops Garmin **writes**; sign-in and token refresh (authentication, not activity data) are not writes and are not stopped |
 | `H2G_SYNC_MODE=legacy_upstream` **and** `H2G_LEGACY_UPSTREAM_ACK=uploads-and-deletes-allowed` | upstream behaviour (uploads, replace = delete). Both, exactly. Never for this deployment |
 | `H2G_DIRECT_GARMIN_LOGIN=1` or `GARMIN_LOGIN_WORKER_URL=<your own Worker>` | how Garmin sign-in runs. With neither, sign-in is refused; credentials are never sent to the shared upstream Worker |
@@ -41,8 +41,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | `H2G_CREDENTIALS_KEYS_PREVIOUS` | comma-separated previous keys, decrypt only, during a rotation (§13) |
 | `H2G_BACKUP_KEY` | **not a deployment variable**: lives on the operator's machine / password manager and encrypts database backups (§5) |
 | `H2G_STAGING=synthetic` | gate E only: synthetic staging (§7). Hevy and Garmin simulated in-process, no external network, no credential accepted or stored, refuses a database with any real data; refuses to run as a Vercel production deployment or with a real-credential variable set |
-| `H2G_PRODUCTION_CUTOVER=approved-by-owner` | gate G: the owner's approved cutover. Without it a Vercel **production** deployment of this candidate refuses every request (runtime quarantine, §4) |
-| `H2G_GATE_F=approved-by-owner`, `H2G_GATE_F_HEVY_ID`, `H2G_GATE_F_GARMIN_ACTIVITY_ID`, `H2G_GATE_F_EXPIRES` | gate F only (§8): exactly one Hevy workout into exactly one native Garmin activity, on the owner's own computer, until the expiry (ISO time with zone, at most 14 days ahead). All four or none; anything malformed or contradictory (gate G or automatic flags, plain credentials, synthetic ids, a Vercel runtime) stops the server |
+| `H2G_PRODUCTION_CUTOVER=approved-by-owner` | gate G step 1: the owner's approved cutover. Without it Vercel does not build a **production** deployment, and one built anyway refuses every request (runtime quarantine, §4) |
 | `H2G_BATCH_BUDGET_MS` | optional, default 20000: a live "Sync all" request starts no new workout after this long; the dashboard calls again for the rest |
 
 ## 3. Gates (contract § Gates)
@@ -54,32 +53,33 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | C synthetic migration and full CI | done | `web/lib/db-qualification.db.test.ts` (fresh DB, previous fork-main schema, pg_dump/restore); all CI jobs |
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
-| F one owner-accepted real activity | **ready for the owner**: gate F mode built and qualified (`docs/STRICT_GATE_F.md`); production hardening prepared (§14) | owner steps in `docs/OWNER_RUNBOOK.md`; procedure and design §8 |
-| G production activation | **owner** | set `H2G_STRICT_AUTOMATIC` only after F; keep stop switches documented |
+| F one owner-accepted real activity | **retired** by owner decision (28.11.2026): no separate local phase; its first real write is the first manual sync of G | audit record `docs/STRICT_GATE_F.md`; §8 |
+| G production go-live | **ready for the owner** after production hardening (§14, done) | step 1 cutover with manual sync only, step 2 automatic sync after a verified manual merge and a separate GO (§8; `docs/OWNER_RUNBOOK.md` B and C) |
 
-## 4. Deployment path (cost-neutral; production still quarantined)
+## 4. Deployment path (cost-neutral; production quarantined until the cutover)
 
 The simplest permanently available setup that costs nothing and uses what
 already exists:
 
 | Part | Where | Cost | Notes |
 | --- | --- | --- | --- |
-| Dashboard + API | **Vercel Hobby**, Root Directory `web`, "Include files outside the Root Directory" on. Two projects: production (`hevy2garmin`, quarantined) and staging (`hevy2garmin-staging`, synthetic previews only, §7a) | free (personal use) | `web/vercel.json` installs and builds the engine first (`installCommand`), automatic Git deployments off, no Vercel crons |
+| Dashboard + API | **Vercel Hobby**, Root Directory `web`, "Include files outside the Root Directory" on. Two projects: production (`hevy2garmin`, quarantined until the cutover; today still framework FastAPI at the repository root for the legacy app, switched to Next.js at Root Directory `web` and Node 22.x at the cutover) and staging (`hevy2garmin-staging`, synthetic previews only, §7a) | free (personal use) | `web/vercel.json` installs and builds the engine first (`installCommand`), automatic Git deployments off (each production deployment is created explicitly), one daily Vercel Cron |
 | Database | **Neon free plan**: production = the existing database; staging = a **separate Neon project** (`green-smoke-61642188`), connected only to the staging project, Preview only | free | never a branch of production (it would copy credentials; the staging guard refuses it anyway) |
-| Garmin sign-in (production only) | **own Cloudflare Worker** (`GARMIN_LOGIN_WORKER_URL`, Workers free plan) or `H2G_DIRECT_GARMIN_LOGIN=1` | free | credentials never go to the shared upstream Worker; staging needs neither |
-| Scheduler (after gate G only) | GitHub Actions `schedule` or a Cloudflare Worker cron trigger calling `/api/cron/sync` with `CRON_SECRET` | free | Vercel Hobby crons are limited, and automatic runs stay off until gate G anyway |
-| Backups | operator machine: `pg_dump … \| backup-crypt.mjs encrypt` (§5) | free | before every gate and monthly |
+| Garmin sign-in (production only) | `H2G_DIRECT_GARMIN_LOGIN=1`: the sign-in runs in the dashboard's own function, with the manual ticket sign-in as fallback. An own Cloudflare Worker (`GARMIN_LOGIN_WORKER_URL`) only if Garmin refuses both from Vercel | free | credentials never go to the shared upstream Worker; staging needs neither |
+| Scheduler | **Vercel Cron** (`web/vercel.json`): `GET /api/cron/sync` daily at 04:17 UTC with `Authorization: Bearer $CRON_SECRET` | free (Hobby: daily) | answered 423 until gate G step 2 (§8); more frequent runs would need an outside scheduler, which is not set up |
+| Backups | Neon branch as restore point before the go-live (runbook B1); Garmin originals in `strict_backups`; optional encrypted dumps from an operator machine (§5) | free | the strict tables are never deleted |
 
-**What Vercel may build and run.** Exactly one thing until the cutover: a
-*preview* deployment with `H2G_STAGING=synthetic`. Enforced at build time
+**What Vercel may build and run.** A *preview* only with
+`H2G_STAGING=synthetic`; a *production* deployment only with
+`H2G_PRODUCTION_CUTOVER=approved-by-owner` (and never as synthetic staging). Enforced at build time
 twice — `web/scripts/vercel-ignore.mjs` (Ignored Build Step) and
 `web/next.config.ts` — and at **runtime** twice, because a build gate can be
 bypassed (`vercel build` without `VERCEL_ENV`, then `vercel deploy --prebuilt
 --prod`): `web/lib/deploy-quarantine.ts` stops the server at start
 (`instrumentation.ts`) and answers 503 to every request (`proxy.ts`) for a
 production deployment without `H2G_PRODUCTION_CUTOVER=approved-by-owner` and
-for any preview that is not synthetic staging. The quarantine is lifted only
-in a separate, reviewed cutover after gate F. Long routes declare
+for any preview that is not synthetic staging. The owner lifts it for
+production with the cutover variable (gate G step 1, §8). Long routes declare
 `maxDuration = 60`; a live "Sync all" is split into requests that each start
 no new workout after 20 s (`H2G_BATCH_BUDGET_MS`), so the platform never cuts
 a write off mid-flight.
@@ -93,10 +93,9 @@ must report `firewall.installed: true`, `schema.ready: true`,
 
 ## 5. Database
 
-- Additive bootstrap (`web/lib/schema.ts`): six strict tables
+- Additive bootstrap (`web/lib/schema.ts`): five strict tables
   (`strict_bindings`, `strict_backups`, `strict_journal`,
-  `strict_activity_locks`, `strict_control`, and `strict_gate_f`, the single
-  gate F record, §8), two insert-only triggers on
+  `strict_activity_locks`, `strict_control`), two insert-only triggers on
   `strict_backups`, and two partial unique indexes (one `original` backup per
   activity; one in-flight journal entry per activity). Idempotent; never drops
   or alters an upstream table. Live strict writes are blocked unless
@@ -265,73 +264,41 @@ Garmin or Hevy, and the production project and its database were not changed.
 - When gate E is no longer needed, delete the staging project and its Neon
   store; nothing else depends on them.
 
-## 8. One owner-accepted real activity (gate F)
+## 8. Production go-live (gate G) and the retired gate F
 
-**The contract, corrected.** Gate F must write one real activity, but the
-deployment quarantine holds until after gate F. Gate F is therefore not a
-production deployment and not part of gate G. It is its own, explicit owner
-authorization (`web/lib/gate-f.ts`) that lets the qualified candidate merge
-exactly one Hevy workout into exactly one native Garmin activity, on the
-owner's own computer, and nothing else.
+**Owner decision, 28.11.2026.** Gate F, one real activity on a separate local
+setup (launcher, container or a new Neon database on the owner's computer), is
+retired. Its first real write is now the first manual sync of the go-live, on
+the existing fork, Vercel project and Neon database. The gate F mode, its
+Windows launcher, its container script, its CI jobs and its negative controls
+were removed with it. The engine, the dashboard and every strict safeguard
+stay as qualified; gate F's audit record stays in
+[STRICT_GATE_F.md](STRICT_GATE_F.md).
 
-| Question | Answer |
-| --- | --- |
-| Where it runs | The owner's computer: on Windows without Docker, WSL or administrator rights through `tools/gate-f-windows/gate-f.cmd` (pinned portable Node.js, every source file verified, the same standalone build as the image, read-only, a clean environment, 127.0.0.1:8096; STRICT_GATE_F.md §3c), or from the qualified container image of the exact candidate (`docker run`, `localhost:8096`). Never on Vercel: the runtime quarantine refuses a real gate F wherever `VERCEL`/`VERCEL_ENV` is set, and the build quarantine still builds only synthetic staging. On Vercel gate F exists only as a synthetic rehearsal inside staging. Signing in to Garmin from the owner's own connection also needs no Cloudflare Worker (`H2G_DIRECT_GARMIN_LOGIN=1`) |
-| Which database | A new, empty Neon database (free plan) used for nothing else. Enforced: before the schema bootstrap the server refuses any database that holds a row in any table of the app (the legacy production database, the staging database) and marks an empty one as the gate F database (`app_cache` key `h2g_gate_f`). At gate G this database, with the same `H2G_CREDENTIALS_KEY`, becomes the strict deployment's database, so the original backup and the journal of the gate F activity stay with it |
-| Authorization | `H2G_GATE_F=approved-by-owner`, `H2G_GATE_F_HEVY_ID`, `H2G_GATE_F_GARMIN_ACTIVITY_ID`, `H2G_GATE_F_EXPIRES` (at most 14 days ahead). `gate-f.cmd prepare` (Windows) or `tools/gate-f/prepare-env.sh` (Docker) writes them, with fresh secrets, into a private `gate-f.env`; both keep only the Neon user, password, host and database and set `sslmode=verify-full` (the driver accepts any certificate under Neon's default `require`) |
-| Refused at start (server answers 503) | an incomplete or malformed authorization (also an impossible expiry such as 31 November, 24:00 or an offset beyond ±14:00); `H2G_PRODUCTION_CUTOVER` or `H2G_STRICT_AUTOMATIC` (gate G); plain credentials in the environment (`HEVY_API_KEY`, `GARMIN_EMAIL`, `GARMIN_PASSWORD`, `GITHUB_PAT`, intervals.icu, collector); `DEMO_MODE`; legacy mode; no dashboard password; no `H2G_CREDENTIALS_KEY`; synthetic ids outside staging, real ids inside it; any hosting platform's variables (`VERCEL*`, AWS Lambda, Netlify, Render, Railway, Fly, Cloud Run, Heroku) |
-| After the expiry | The server stays readable; no new merge; preview, evidence, stop, reconcile and restore of the authorized activity stay available |
+Gate G has two steps, never merged into one:
 
-**What the mode allows, and where each limit is enforced** (outermost first):
-
-| Limit | Enforced by |
-| --- | --- |
-| Only the gate F panel can merge | proxy: every sync entry point (`/api/sync*`, `/api/cron/*`) answers 423 for any method, every other mutating route except sign-in, account connection, settings, mappings and the strict operator routes too; the generic sync routes answer 423 themselves; `runStrictSync` refuses any call without exactly the authorized pin |
-| Exactly that workout, exactly that activity, manual only | the engine pin (`StrictSyncOptions.pin`): no batch, cron or webhook trigger, no other workout, no resync, checked before any IO; the activity the matcher finds must be the authorized one, else nothing is written |
-| Once | `strict_gate_f`, one row, claimed by a single statement: parallel calls get "in progress"; once anything was journaled the row is final ("done") and refuses every later run, also for another workout; a run that journaled nothing (watch activity not there yet, wrong activity) re-arms it. Under it, the existing binding, activity lock and in-flight journal index |
-| Deliberate, and exactly what was previewed | the run needs the typed confirmation `GATE-F <hevyId> <activityId>` **and** the plan hash of the preview (`planSha256`: the sets payload, the new name, the new description). If anything changed since the preview (mappings, settings, the Hevy workout, the watch data), the engine refuses before writing; preview again |
-| Recovery only for that activity | restore, reconcile and resolve refuse any journal entry outside the authorized pair (engine and dashboard) |
-| Everything else unchanged | hard stop (`H2G_STRICT_STOP`, checked again before the claim), the database freeze, the firewall (no upload, no delete), the verified original backup, the write-ahead journal, full read-back, uncertain → reconcile. If the record is taken over during a run, all writes freeze and the run reports it. By design, an operator's restore still runs while the database is frozen (recovery), and the stop switch can be lifted in gate F mode (typed `UNFREEZE`) |
-| After gate F | a database that holds the gate F record stays locked for live writes (sync, "Sync all", cron, restore) whenever gate F mode is off; only gate F mode with that authorization or the gate G cutover (`H2G_PRODUCTION_CUTOVER`) writes through it. Reads stay possible |
-| Only from the dashboard itself | every strict operator route refuses a request from another origin (another site or another local port: 403) and a body that is not JSON (415) |
-| Evidence | `POST /api/strict/gate-f {action:"evidence"}` (reads only; building the Garmin client may refresh the sign-in token, which is authentication, not activity data): the verified original backup (before), the journaled intents, a fresh read of the activity (after), and the comparisons: integrity of backup and journal, native metrics against before, sets and name/description against what was written, and after a restore against the original. A **verdict** (`merged` or `original`, `ok` only if every comparison for that state ran and found nothing) and a SHA-256 over the bundle |
-
-**Gate F and gate G stay separate.**
-
-| | Gate F | Gate G |
+| | Step 1: cutover, manual sync only | Step 2: automatic sync |
 | --- | --- | --- |
-| Owner authorization | the four `H2G_GATE_F*` variables, one workout, ≤ 14 days | `H2G_PRODUCTION_CUTOVER=approved-by-owner`, then `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
-| Runtime | owner's computer, container | Vercel production, after a reviewed change that lifts the build quarantine |
-| Writes | one workout, typed confirmation | the strict engine for every new workout |
-| Mutual exclusion | refuses to run with either gate G variable set | removes the gate F variables |
+| Owner act | merge PR #11, set `H2G_PASSWORD` and `H2G_CREDENTIALS_KEY`, GO comment | sync start date, `CRON_SECRET`, GO comment |
+| Switch | `H2G_PRODUCTION_CUTOVER=approved-by-owner` lifts the build gate (`web/scripts/vercel-ignore.mjs`, `web/next.config.ts`) and the runtime quarantine for the Vercel production deployment | `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
+| What may write | single workouts, by hand, after a preview | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
+| Enforced in code | live "Sync all", cron and webhook runs are refused until the ledger holds a verified merge (engine) and a sync start date is set (dashboard); cron and webhook also need the owner flag | same checks on every run |
+| Check after a merge | strict panel → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
+| Undo | strict panel → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
 
-**Procedure** (the owner's steps, in order, are in `docs/OWNER_RUNBOOK.md`):
+**Migration.** The production database is the one the legacy app used. The
+first request of the new deployment runs the additive bootstrap (§5): new
+strict tables, triggers and indexes; no upstream table is dropped or altered,
+and no row is changed. Stored credentials are not migrated implicitly: strict
+mode refuses plaintext ones until the owner clicks **Encrypt stored
+credentials**, or reconnects. `web/lib/db-qualification.db.test.ts` proves
+this on the previous fork main's exact schema with synthetic rows: legacy
+rows are byte-identical afterwards, a second run changes nothing, the columns
+an older build reads stay, and pg_dump/pg_restore round-trips everything. The
+owner's Neon branch `before-golive` (runbook B1) is the restore point for the
+whole database.
 
-1. Production hardening §14, at least steps 1–4 (legacy cron off before the
-   gate F workout is recorded, so the legacy app cannot upload it as a FIT).
-2. Record a strength workout on the watch and in Hevy; wait until both are synced.
-   Note the Hevy workout id and the Garmin activity id.
-3. A new Neon database; `bash tools/gate-f/prepare-env.sh`; build and start the
-   container (two commands it prints).
-4. `http://localhost:8096`: sign in, connect Hevy (the new key) and Garmin
-   (direct sign-in, MFA). Credentials are sealed at once.
-5. Gate F panel: **Preview** → check the activity id, the set count, the timing
-   source and the planned name. Type the confirmation → **Run gate F** (bound to
-   that preview). Expect `synced`, both journal steps verified, the activity id
-   unchanged.
-6. **Evidence** → expect "verdict OK (merged)"; keep the JSON. On Garmin Connect (web and phone) compare: HR
-   graph, calories, training effect, duration unchanged; exercises, reps and
-   weights as in Hevy; note whether the exercise names are displayed or read
-   "Unknown" (a known Garmin display limit on watch recordings, upstream
-   #159/#325; the read-back verifies the stored exercises, the display is the
-   owner's acceptance decision).
-7. If not accepted: Gate F panel → type `RESTORE <journal id>` → **4 · Restore
-   original** (also after the authorization expired), then Evidence again
-   ("verdict OK (original)"). If that is refused or not OK: "Stop all writes".
-   The whole path, restore included, is clicked through in CI
-   (`web/scripts/gate-f-ui-check.mjs`).
-8. Stop the container. Keep `gate-f.env` (its `H2G_CREDENTIALS_KEY` is needed at
-   gate G) and the evidence in the password manager. Gate G only after acceptance.
+The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C.
 
 ## 9. Security notes
 
@@ -397,7 +364,7 @@ action only), and the flat-row normalisation does not run in strict mode.
 
 - If Garmin normalises a missing weight/reps to 0 (or the reverse), read-back
   reports a mismatch, the write freezes for review and the backup can be
-  restored. Fail-closed by design until gate F shows Garmin's behaviour.
+  restored. Fail-closed by design until the first real merges show Garmin's behaviour.
 - Warm-ups are written as ACTIVE sets (Garmin's set model has no warm-up flag;
   the watch records them too). Cardio distance is not representable in sets
   and is kept in the journal and description only.
@@ -463,7 +430,7 @@ envelope, never mistakes it for a credential, and falls back to
 `HEVY_API_KEY` / `GITHUB_PAT` (`credentials_sealed` in `config.py`). The
 Python dashboard is not part of this deployment.
 
-## 14. Production hardening (owner, before gate F)
+## 14. Production hardening (owner, before the go-live)
 
 Read-only findings on the production project `hevy2garmin`
 (`prj_3avsQM6o1KUXOvgDU2MZYFRKAPS7`) and main, 2026-11-27. Nothing was changed.
@@ -476,13 +443,13 @@ Read-only findings on the production project `hevy2garmin`
 | H4 | 40 deployments (14 production, 26 preview), all created by the owner, all behind Vercel Authentication, none from a fork or Dependabot. **Each keeps the variables it was built with**: changing a variable's targets later does not remove them from existing deployments | old previews keep a working production database connection string |
 | H5 | `GARMIN_PASSWORD`/`GARMIN_EMAIL` are read only by the legacy app (fallback password login; its setup also stores email and password in `platform_credentials`). The strict dashboard never reads them; gate F refuses to start with them set | not needed for gate F or G; no migration to Sensitive needed, delete them |
 | H6 | `GITHUB_PAT` lets the legacy app write `.github/workflows/sync.yml` (repository write). In strict mode the routes that use it are locked | not needed; a write-capable token in 40 deployment snapshots |
-| H7 | The legacy setup obtains Garmin tokens through the shared upstream Worker (`hevy2garmin-exchange-di.gkos.workers.dev`), which sees the tokens it issues. The production database may hold them and other credentials in plain text (not inspected: no database access was used) | gate F signs in directly. The password change is the strongest available step; whether it revokes tokens already issued is not verified, so also sign out of other sessions where Garmin offers it |
+| H7 | The legacy setup obtains Garmin tokens through the shared upstream Worker (`hevy2garmin-exchange-di.gkos.workers.dev`), which sees the tokens it issues. The production database may hold them and other credentials in plain text (not inspected: no database access was used) | the new dashboard signs in directly and refuses plaintext credentials. The password change is the strongest available step; whether it revokes tokens already issued is not verified, so also sign out of other sessions where Garmin offers it |
 
 **Rotation: required** for `GITHUB_PAT` (revoke) and the **Garmin password**
 (stored readable since July, present in 40 deployment snapshots, possibly in
 plain text in the production database; changing it also cuts the legacy
 app's fallback login). **Recommended** for the Hevy API key (regenerate; the
-new key goes only into the sealed gate F vault). The production **Neon
+new key goes only into the sealed vault of the new dashboard). The production **Neon
 password** needs rotating only if any old deployment is kept (step 4);
 otherwise the database stays reachable only from the current production
 deployment, which is retired at gate G. No compromise was found; the
@@ -519,9 +486,9 @@ changed**.
 
 That is an **owner risk acceptance** for step 7 only, recorded as an exception
 and not as a passed rotation. The rotation this section classified as required
-therefore did not happen. Every other control stays binding, and gate F itself
-has no rotation precondition: it signs in to Garmin directly, with MFA, and
-seals the tokens in its own vault.
+therefore did not happen. Every other control stays binding, and the go-live
+has no rotation precondition: the dashboard signs in to Garmin with MFA and
+seals the tokens in its vault.
 
 Residual risk: a copy of the old password from a deleted snapshot, or a session
 that is still open. Neither is invalidated. On any sign of misuse, the password

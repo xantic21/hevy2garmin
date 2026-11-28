@@ -1,8 +1,17 @@
-# Gate F: one owner-authorized real activity — design and qualification
+# Gate F: one owner-authorized real activity — design and qualification (retired)
 
-Branch `migration/strict-inplace-20261127`, draft PR #11. Design and the
-owner's procedure: [STRICT_OPERATIONS.md §8](STRICT_OPERATIONS.md#8-one-owner-accepted-real-activity-gate-f);
-production hardening: §14; the owner's steps: [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md).
+> **Retired by owner decision, 28.11.2026.** Gate F as a separate phase with its
+> own local setup is gone. That covers the gate F mode, the Windows launcher
+> `tools/gate-f-windows`, the container script `tools/gate-f`, the gate F CI
+> jobs and their negative controls, all removed from the code. The first real
+> write is now the first manual sync of the production go-live:
+> [STRICT_OPERATIONS.md §8](STRICT_OPERATIONS.md#8-production-go-live-gate-g-and-the-retired-gate-f),
+> [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md). This file stays as the audit record.
+> The findings it lists for code that is still in place (the engine, the
+> plan hash, the evidence comparisons, restore and the dashboard) stay closed.
+> The commands and pins below describe removed code and must not be used.
+
+Branch `migration/strict-inplace-20261127`, draft PR #11.
 Synthetic data only throughout: no real credential was used, nothing reached
 Garmin or Hevy, no production setting or database was changed.
 
