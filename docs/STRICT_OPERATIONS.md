@@ -49,7 +49,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Gate | State | Evidence / what remains |
 | --- | --- | --- |
 | A snapshot and quarantine | done | `vercel.json` (both roots) deployment off, `next.config.ts` refuses Vercel builds, no publish path, `typescript/` private with `prepublishOnly` refusal |
-| B end-to-end strict mode | done (synthetic) | engine 617 tests, web 1081 tests incl. real Postgres, e2e through firewall + Postgres, 111 negative controls (STRICT_REAUDIT_ROUND2.md, STRICT_GATE_F.md); automated accessibility checks (axe WCAG 2.1 A/AA, reflow), page timing and the owner's gate F click path gated in CI (PES_EVIDENCE.md) |
+| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1033 tests incl. real Postgres, e2e through firewall + Postgres, 104 negative controls (103 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8); the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
 | C synthetic migration and full CI | done | `web/lib/db-qualification.db.test.ts` (fresh DB, previous fork-main schema, pg_dump/restore); all CI jobs |
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
@@ -281,7 +281,7 @@ Gate G has two steps, never merged into one:
 | --- | --- | --- |
 | Owner act | one commissioning approval (`H2G_PASSWORD`, `H2G_CREDENTIALS_KEY`, `GO Inbetriebnahme <commit>`), then one real manual activity and its confirmation | sync start date, `CRON_SECRET`, `GO Auto-Sync`, only after a verified read-back |
 | Switch | `H2G_PRODUCTION_CUTOVER=approved-by-owner` lifts the build gate (`web/scripts/vercel-ignore.mjs`, `web/next.config.ts`) and the runtime quarantine for the Vercel production deployment | `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
-| What may write | single workouts, by hand, after a preview | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
+| What may write | single workouts, by hand: a live run names the workout and carries the plan hash of its preview, otherwise it is refused before any read or write | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
 | Enforced in code | live "Sync all", cron and webhook runs are refused until the ledger holds a verified merge (engine) and a sync start date is set (dashboard); cron and webhook also need the owner flag | same checks on every run |
 | Check after a merge | strict panel → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
 | Undo | strict panel → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
@@ -297,6 +297,22 @@ rows are byte-identical afterwards, a second run changes nothing, the columns
 an older build reads stay, and pg_dump/pg_restore round-trips everything. The
 go-live therefore needs no database rollback; Neon's point-in-time restore
 stays the last resort for the whole database.
+
+**Qualification of the go-live candidate** (synthetic only). Reused by identity: the
+engine, the read-back, the backups, the journal, the vault and the staging
+isolation, all unchanged in behaviour and re-run in full. Qualified anew: the
+deployment, authentication and security delta.
+
+| Check | Result |
+| --- | --- |
+| Engine / web incl. Postgres / pytest SQLite, Postgres / ruff, tsc, eslint | 597 / 1033 / 484, 491 / clean |
+| Negative controls | 104: 103 caught, 1 documented equivalent (R1e) |
+| Synthetic rehearsal of the go-live path, CI and the Vercel staging preview | 52/52: refusals before the first verified merge (Sync all, batch, cron, webhook, untargeted sync), the manual sync bound to its preview, Evidence OK (merged), Restore original, Evidence OK (original), the start-date refusal, cron 423 without the owner flag |
+| Vercel build gate on the staging project | production without `H2G_PRODUCTION_CUTOVER`: build skipped by the Ignored Build Step; with it: the Ignored Build Step and `next.config.ts` let the build pass (cancelled afterwards, so no production instance remains); the variable is set to `off` again |
+| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; no HIGH |
+
+Not shown on Vercel: the production runtime start itself (tested in CI and
+checked read-only right after the go-live), and a real Garmin or Hevy account.
 
 The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C.
 
