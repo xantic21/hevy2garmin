@@ -400,6 +400,12 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(await once(false)).toMatchObject({ status: "blocked", reason: STRICT_MANUAL_PLAN_REQUIRED, writes: 0 });
       expect(await once(false, "not-a-plan-hash")).toMatchObject({ status: "blocked", reason: STRICT_MANUAL_PLAN_REQUIRED, writes: 0 });
       expect(server.requests).toEqual([]); // refused before any IO
+      // Any live run that names a workout or resyncs needs the plan, whatever its trigger (audit R2).
+      for (const t of ["batch", "cron", "webhook"] as const) {
+        const r = await runStrictSync(sql, { dryRun: false, trigger: t, targetHevyId: workout.id, resync: true, fetchWorkouts: async () => [workout] as never, garminClientFactory: async () => client, timing: { verifyDelayMs: 0, rateLimit: FAST } });
+        expect(r, t).toMatchObject({ status: "blocked", reason: STRICT_MANUAL_PLAN_REQUIRED, writes: 0 });
+      }
+      expect(server.requests).toEqual([]);
       const other = await once(false, "0".repeat(64));
       expect(other.status).toBe("blocked");
       expect(other.reason).toMatch(/plan differs from the previewed one/);
@@ -464,17 +470,37 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(Object.values(ev.bundle.verdict.checks)).toContain("not_compared");
     });
 
-    it("evidence: an unsettled entry after the verified merge makes it a review case (audit M2)", async () => {
-      expect((await run(false)).status).toBe("synced");
-      const id = await setsJournal();
-      const ok = (await strictEvidence(sql, id, async () => client)) as Verdict;
-      expect(ok.bundle.verdict).toMatchObject({ ok: true, expected: "merged" });
-      // A later restore that never completed (aborted), as a crash would leave it.
+    const insertRestore = async (phase: string) => {
       const intended = { activityId: 424242, exerciseSets: [] };
       const backupId = (await db`SELECT id FROM strict_backups WHERE garmin_activity_id = 424242 AND kind = 'original'`)[0].id;
       await db`INSERT INTO strict_journal (hevy_id, garmin_activity_id, step, phase, owner, intended_sha256, intended, backup_id, detail)
-               VALUES (${workout.id}, 424242, 'restore', 'aborted', 'test', ${sha256Canonical(intended)}, ${db.json(intended)}, ${backupId}, ${db.json({ source: "original" })})`;
-      const ev = (await strictEvidence(sql, id, async () => client)) as Verdict;
+               VALUES (${workout.id}, 424242, 'restore', ${phase}, 'test', ${sha256Canonical(intended)}, ${db.json(intended)}, ${backupId}, ${db.json({ source: "original" })})`;
+    };
+    type Noted = { bundle: { verdict: { ok: boolean; expected: string; notes: string[]; unsettled: unknown[] } } };
+
+    it.each(["aborted", "not_applied"])("evidence: a later restore that wrote nothing (%s) leaves the intact merge OK, with a note (audit R1)", async (phase) => {
+      expect((await run(false)).status).toBe("synced");
+      const id = await setsJournal();
+      await insertRestore(phase);
+      const ev = (await strictEvidence(sql, id, async () => client)) as Noted;
+      expect(ev.bundle.verdict).toMatchObject({ ok: true, expected: "merged", unsettled: [] });
+      expect(ev.bundle.verdict.notes.join(" ")).toMatch(/restore was attempted and not applied/);
+    });
+
+    it.each(["put_sent", "uncertain"])("evidence: a later restore that is still open (%s) makes it a review case (audit M2/R1)", async (phase) => {
+      expect((await run(false)).status).toBe("synced");
+      const id = await setsJournal();
+      await insertRestore(phase);
+      const ev = (await strictEvidence(sql, id, async () => client)) as Noted;
+      expect(ev.bundle.verdict).toMatchObject({ ok: false, expected: "review" });
+    });
+
+    it("evidence: a restore that wrote nothing on a binding no longer verified stays a review case", async () => {
+      expect((await run(false)).status).toBe("synced");
+      const id = await setsJournal();
+      await insertRestore("aborted");
+      await db`UPDATE strict_bindings SET state = 'needs_review' WHERE hevy_id = ${workout.id}`;
+      const ev = (await strictEvidence(sql, id, async () => client)) as Noted;
       expect(ev.bundle.verdict).toMatchObject({ ok: false, expected: "review" });
     });
 

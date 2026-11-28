@@ -148,8 +148,11 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
   }
   // A live manual sync writes exactly what its preview showed: one named workout
   // and the preview's plan hash (the engine refuses a different plan, G26).
-  // Checked before any IO. "Sync all", cron and webhook have their own gates.
-  if (!o.dryRun && o.trigger === "manual") {
+  // So does EVERY live run that names a workout or is a resync, whatever its
+  // trigger. Checked before any IO. Only the untargeted "Sync all", cron and
+  // webhook go without a plan, under their own gates.
+  const targeted = Boolean(o.targetHevyId) || Boolean(o.resync);
+  if (!o.dryRun && (o.trigger === "manual" || targeted)) {
     if (!o.targetHevyId) return blockedResult(o, STRICT_MANUAL_TARGET_REQUIRED);
     if (!PLAN_SHA256.test(o.expectPlanSha256 ?? "")) return blockedResult(o, STRICT_MANUAL_PLAN_REQUIRED);
   }

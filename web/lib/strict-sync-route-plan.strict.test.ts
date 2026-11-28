@@ -39,3 +39,17 @@ describe("strict single-workout route: preview and confirm are bound", () => {
     expect(run.mock.calls[0][1].expectPlanSha256).toBeUndefined();
   });
 });
+
+describe("a named workout is never a batch (audit R2)", () => {
+  it("?batch=1 on the targeted route still runs as a manual sync bound to the plan", async () => {
+    run.mockResolvedValue(result({ status: "blocked" }));
+    await strictSyncRoute(post("/api/sync/w1?live=1&batch=1&resync=1", { live: 1, batch: 1, resync: 1 }), "w1");
+    expect(run.mock.calls[0][1]).toMatchObject({ dryRun: false, trigger: "manual", targetHevyId: "w1", resync: true });
+    expect(run.mock.calls[0][1].expectPlanSha256).toBeUndefined();
+  });
+  it("the untargeted sync-one keeps its batch path for the loop", async () => {
+    run.mockResolvedValue(result({ status: "none", hevyId: null }));
+    await strictSyncRoute(post("/api/sync-one?live=1&batch=1", { live: 1, batch: 1 }));
+    expect(run.mock.calls[0][1]).toMatchObject({ dryRun: false, trigger: "batch" });
+  });
+});

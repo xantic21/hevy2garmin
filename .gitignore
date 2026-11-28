@@ -15,8 +15,6 @@ venv/
 .env
 .env.*
 !.env.example
-# gate F authorization written by tools/gate-f/prepare-env.sh (database URL, keys)
-/gate-f.env
 
 # Local Garmin workout dumps from scripts/dump_garmin_workout.py (personal data)
 manual.json

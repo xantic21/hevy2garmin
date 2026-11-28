@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
 
 /** Mirrors the SyncOneResult shape returned by /api/sync-one. */
 interface SyncResult {
@@ -25,6 +26,8 @@ interface SyncResult {
   error: string | null;
   /** Strict mode: the previewed plan; a live sync confirms exactly this plan for this workout. */
   planSha256?: string | null;
+  /** Strict mode only: the engine's answer (status, reason, target activity, plan). */
+  strict?: PreviewLike["strict"];
 }
 
 const DECISION_LABEL: Record<string, string> = {
@@ -176,7 +179,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               {result.dryRun ? "Preview" : result.status}
             </span>
             <span className="text-sm text-text">
-              {DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
+              {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
             </span>
           </div>
 

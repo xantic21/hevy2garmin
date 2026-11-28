@@ -724,6 +724,42 @@ M = [
             ],
         ),
     ),
+    # round 3 of the go-live audit (R1, R2, R4)
+    (
+        "N25 the targeted route runs a named workout as a batch",
+        "web/lib/strict-routes.ts",
+        '!target && flag(request, body, "batch") ? "batch" : "manual"',
+        'flag(request, body, "batch") ? "batch" : "manual"',
+        web("lib/strict-sync-route-plan.strict.test.ts"),
+    ),
+    (
+        "N26 a targeted or resync live run with another trigger skips the plan rule",
+        "web/lib/strict-sync.ts",
+        '  if (!o.dryRun && (o.trigger === "manual" || targeted)) {',
+        '  if (!o.dryRun && o.trigger === "manual") {',
+        web("lib/strict-e2e.db.strict.test.ts"),
+    ),
+    (
+        "N27 a restore that wrote nothing still marks the intact merge for review",
+        "web/lib/strict-evidence.ts",
+        ".filter((e) => !SETTLED.has(e.phase) && !restoreWroteNothing(e));",
+        ".filter((e) => !SETTLED.has(e.phase));",
+        web("lib/strict-e2e.db.strict.test.ts"),
+    ),
+    (
+        "N28 an open restore counts as one that wrote nothing",
+        "web/lib/strict-evidence.ts",
+        '(e.phase === "aborted" || e.phase === "not_applied")',
+        '(e.phase !== "verified")',
+        web("lib/strict-e2e.db.strict.test.ts"),
+    ),
+    (
+        "N29 the dashboard confirms a preview without a plan",
+        "web/lib/strict-preview.ts",
+        'PLAN_SHA256.test(p.planSha256) && p.strict.status === "dry_run"',
+        "true",
+        ("web", ["npx", "vitest", "run", "lib/strict-preview.test.ts"]),
+    ),
     # PES HEVY2GARMIN-F04: the config file holds the Hevy key and Garmin credentials
     (
         "P01 config written with default file rights",

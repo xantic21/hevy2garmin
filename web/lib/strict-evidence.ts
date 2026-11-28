@@ -44,8 +44,14 @@ export async function strictEvidence(sql: Sql, journalId: string, garminClientFa
   const metaEntry = latest("metadata");
   const restoreEntry = latest("restore");
   const lastVerified = journal.map((e) => e.phase as string).lastIndexOf("verified");
-  // Anything after the last verified entry that is not settled (open, not applied, aborted, resolved).
-  const unsettled = journal.slice(lastVerified + 1).filter((e) => !SETTLED.has(e.phase));
+  // A restore that wrote nothing (aborted before sending, or Garmin did not apply
+  // it) leaves an intact merge intact while its binding is still verified: noted,
+  // not a review case. An open restore (put_sent, uncertain, ...) stays one.
+  const restoreWroteNothing = (e: (typeof journal)[number]) =>
+    e.step === "restore" && (e.phase === "aborted" || e.phase === "not_applied") && binding?.state === "verified";
+  const notApplied = journal.slice(lastVerified + 1).filter(restoreWroteNothing);
+  // Anything else after the last verified entry that is not settled (open, not applied, aborted, resolved).
+  const unsettled = journal.slice(lastVerified + 1).filter((e) => !SETTLED.has(e.phase) && !restoreWroteNothing(e));
   const restoreIsLatest = restoreEntry !== null && journal.indexOf(restoreEntry) === journal.length - 1;
   const restoredToOriginal = restoreIsLatest && restoreEntry?.phase === "verified" && restoreEntry.detail?.source === "original";
   const merged =
@@ -125,6 +131,7 @@ export async function strictEvidence(sql: Sql, journalId: string, garminClientFa
     readError: after.error,
     // Why it is a review case, when it is one.
     unsettled: unsettled.map((e) => ({ journalId: e.id, step: e.step, phase: e.phase })),
+    notes: notApplied.map((e) => `a restore was attempted and not applied (journal ${e.id}, ${e.phase}); the merge is unchanged`),
     binding: binding ? binding.state : null,
   };
   const bundle = {

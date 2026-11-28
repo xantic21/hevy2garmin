@@ -131,7 +131,9 @@ export async function strictSyncRoute(request: Request, target?: string): Promis
   }
   const sql = db();
   if (sql instanceof NextResponse) return sql;
-  const trigger: StrictTrigger = flag(request, body, "batch") ? "batch" : "manual";
+  // A named workout is always a manual sync (bound to its preview's plan), whatever
+  // `batch` says; only the untargeted "Sync all" path runs as a batch.
+  const trigger: StrictTrigger = !target && flag(request, body, "batch") ? "batch" : "manual";
   // A live single-workout sync confirms its preview: the plan hash comes back with it.
   const planSha256 = typeof body.planSha256 === "string" ? body.planSha256 : undefined;
   try {

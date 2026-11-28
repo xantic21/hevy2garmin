@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { confirmablePlan, previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
 
 interface Candidate {
   hevy_id: string;
@@ -19,6 +20,8 @@ interface SyncResult {
   error: string | null;
   /** Strict mode: the previewed plan; the confirm sends it back. */
   planSha256?: string | null;
+  /** Strict mode only: the engine's answer (status, reason, target activity, plan). */
+  strict?: PreviewLike["strict"];
 }
 
 const DECISION_LABEL: Record<string, string> = {
@@ -46,8 +49,8 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
 
-  /** True when the request answered; false on an error (shown in the row). */
-  async function run(live: boolean): Promise<boolean> {
+  /** The answer, or null on an error (shown in the row). */
+  async function run(live: boolean): Promise<SyncResult | null> {
     setBusy(live ? "live" : "preview");
     setError(null);
     try {
@@ -60,7 +63,7 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
         setError(d.error ?? `Request failed (${res.status}).`);
-        return false;
+        return null;
       }
       setResult(d);
       setConfirm(false);
@@ -68,10 +71,10 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
         onSynced(c.hevy_id);
         router.refresh();
       }
-      return true;
+      return d;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      return false;
+      return null;
     } finally {
       setBusy(null);
     }
@@ -92,9 +95,10 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
             <button
               type="button"
               onClick={async () => {
-                // Preview first, so the confirm carries the plan it showed.
-                if (!result?.planSha256 && (await run(false)) === false) return;
-                setConfirm(true);
+                // Preview first, so the confirm carries the plan it showed. A strict
+                // preview without a plan offers no confirm: its reason is shown instead.
+                const p = result?.planSha256 ? result : await run(false);
+                if (p && !("refusal" in confirmablePlan(p))) setConfirm(true);
               }}
               disabled={busy !== null}
               className="rounded-lg bg-teal/20 px-2.5 py-1 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
@@ -121,7 +125,7 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
       {result && !error && (
         <div className="mt-1.5 text-xs text-text-secondary">
           {result.dryRun ? "Preview: " : ""}
-          {DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
+          {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
           {result.status === "synced" && result.garminActivityId
             ? ` · Garmin ${result.garminActivityId}`
             : ""}

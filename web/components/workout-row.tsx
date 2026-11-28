@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { canResync, resyncOutcome, type ResyncOutcome } from "@/lib/resync-row";
+import { confirmablePlan, type PreviewLike } from "@/lib/strict-preview";
 import { resyncedLabel } from "@/lib/resynced";
 
 export interface WorkoutItem {
@@ -268,8 +269,14 @@ export function WorkoutRow({
       const url = withBasePath(`/api/sync/${encodeURIComponent(item.hevy_id)}`);
       // The live resync writes exactly the plan this preview computed (strict mode refuses it otherwise).
       const preview = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resync: true }) });
-      const p = (await preview.json().catch(() => ({}))) as { planSha256?: unknown };
-      const planSha256 = typeof p.planSha256 === "string" ? p.planSha256 : undefined;
+      const p = (await preview.json().catch(() => ({}))) as PreviewLike;
+      const c = confirmablePlan(p);
+      // A strict preview without a plan: show its own reason; no live call.
+      if ("refusal" in c) {
+        setResyncResult({ kind: "missing", text: c.refusal });
+        return;
+      }
+      const planSha256 = "planSha256" in c ? c.planSha256 : undefined;
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
