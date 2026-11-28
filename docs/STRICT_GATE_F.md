@@ -68,14 +68,14 @@ It was requalified in full on its own tree, on synthetic data only.
 | Page performance (`perf-probe.mjs`, 20 warm loads per page, thresholds fixed beforehand in PES_EVIDENCE.md) | every page within them. Worst page `/dashboard`: TTFB median 50 ms, p95 65 ms (limits 300 / 800). Worst DOMContentLoaded p95 96 ms (limit 1500). Cold start to the first `/login` 0.9 s |
 | Negative controls (`strict_mutations.py`, 102) | the new P01–P04 (config file rights, atomic write, no leftover file) and G36/G37 (the panel's restore) are all caught. The other 96 target files this delta does not touch, so their results carry over (section 3b): 98 + 2 documented equivalent. The harness now counts a Python control as caught only when pytest reports a failing test. Accessibility controls, run by hand on a rebuilt dashboard, are both caught: removing the focusable region (`scrollable-region-focusable`) and removing the mapping table's scroll container (reflow). The reflow control first exposed a check that could not fail, because mobile emulation widens the viewport; that was fixed. The history table's scroll container is an equivalent mutant, since that table fits at 320 px |
 | Dependencies | dashboard `npm audit` 0, with axe-core 4.13.0 as a development dependency; engine and Python unchanged (0) |
-| CI and the Vercel staging rehearsal | `7b63cbf` was CI-qualified on its documentation head `b47aef4` (11/11), and gate E ran 38/38 on the Vercel preview of `b47aef4`. The gate F pin is now `9877230` (§3c). Its `typescript/` and `web/` are byte-identical to `7b63cbf`, so this evidence holds for the dashboard. Its other changes are not inputs of the dashboard build or of the deployed app (§3c lists them); their CI run is on the PR #11 evidence comment. The Vercel staging preview of the documentation head 18d5243 (code a1e9a2d, `dpl_F2aSPGjMVpJ7mMBMtdJBFZSgadMb`): 38/38, with the bypass revoked right after (the revoked token gets 302) |
+| CI and the Vercel staging rehearsal | `7b63cbf` was CI-qualified on its documentation head `b47aef4` (11/11), and gate E ran 38/38 on the Vercel preview of `b47aef4`. The gate F pin is now `c6f7e75` (§3c). Its `typescript/` and `web/` are byte-identical to `7b63cbf`, so this evidence holds for the dashboard. Its other changes are not inputs of the dashboard build or of the deployed app (§3c lists them); their CI run is on the PR #11 evidence comment. The Vercel staging preview of the documentation head 18d5243 (code a1e9a2d, `dpl_F2aSPGjMVpJ7mMBMtdJBFZSgadMb`): 38/38, with the bypass revoked right after (the revoked token gets 302) |
 
-### 3c. The Windows path: no Docker, no WSL, no administrator rights (code commit 9877230)
+### 3c. The Windows path: no Docker, no WSL, no administrator rights (code commit c6f7e75)
 
 The owner's computer runs Windows. Neither Docker nor administrator rights are
-available there, and the employer's policies stay binding. Commit `9877230`
+available there, and the employer's policies stay binding. Commit `c6f7e75`
 adds `tools/gate-f-windows` on top of `7b63cbf`. Its `typescript/` and `web/`
-are identical (`git diff 7b63cbf 9877230 -- typescript web` is empty), so the
+are identical (`git diff 7b63cbf c6f7e75 -- typescript web` is empty), so the
 dashboard and engine evidence of §3 carries over.
 
 The other files that changed since `7b63cbf` are:
@@ -89,7 +89,7 @@ The other files that changed since `7b63cbf` are:
 None of them is an input of the dashboard build or of the deployed app. They are the owner's
 launcher, the Docker path's env script, CI and the negative-control harness.
 They are qualified by this section's checks and by CI on the PR head. That head
-differs from `9877230` in Markdown files only.
+differs from `c6f7e75` in Markdown files only.
 
 | Element | How |
 | --- | --- |
@@ -126,8 +126,8 @@ differs from `9877230` in Markdown files only.
 | --- | --- |
 | Launcher unit tests (`node --test`, Linux and Windows) | 15/15 |
 | Negative controls W01–W09 (`strict_mutations.py`) | 9/9 caught |
-| Local end to end on `9877230` (Linux, folder with a space and an umlaut, Node v22.23.5, a package planted above the folder) | build, `selftest` PASS, `prepare --rehearsal` (600/700), `start` READY (127.0.0.1 only, firewall, gate F state), gate F HTTP rehearsal 35/35 against it. Refused: a second `prepare`, a hosting variable, a second start, a readable env file, a changed `app\`. `stop`, a second `stop` that kills nothing, and a second build in the same folder all pass. The planted package never ran |
-| Windows CI as a standard user (`check-gate-f-windows`, `C:\h2g Prüfung\gate f`) | the run on the PR head, which differs from `9877230` in Markdown files only, is in the PR #11 evidence comment. Earlier runs found and fixed these Windows defects: `fs.cpSync` aborts on non-ASCII paths; Windows does not resolve `/` in link targets; the bootstrap's own `NODE_*` pins (finding 9); concurrent removal of the server record (EPERM, finding 10). The secondary-logon harness needed one session for the running server. An apparent ACL miss was a CI tamper step that never changed the file; the launcher refused the widened env file ("also readable by WD") |
+| Local end to end on `9877230`, whose `tools/`, `typescript/` and `web/` equal `c6f7e75` (Linux, folder with a space and an umlaut, Node v22.23.5, a package planted above the folder) | build, `selftest` PASS, `prepare --rehearsal` (600/700), `start` READY (127.0.0.1 only, firewall, gate F state), gate F HTTP rehearsal 35/35 against it. Refused: a second `prepare`, a hosting variable, a second start, a readable env file, a changed `app\`. `stop`, a second `stop` that kills nothing, and a second build in the same folder all pass. The planted package never ran |
+| Windows CI as a standard user (`check-gate-f-windows`, `C:\h2g Prüfung\gate f`) | the run on the PR head, which differs from `c6f7e75` in Markdown files only, is in the PR #11 evidence comment. Earlier runs found and fixed these Windows defects: `fs.cpSync` aborts on non-ASCII paths; Windows does not resolve `/` in link targets; the bootstrap's own `NODE_*` pins (finding 9); concurrent removal of the server record (EPERM, finding 10). The secondary-logon harness needed one session for the running server, and the step now ends on its own verdict, not on a native command's leftover exit code (run 46179335917 passed every check and still failed). An apparent ACL miss was a CI tamper step that never changed the file; the launcher refused the widened env file ("also readable by WD") |
 
 ### 3b. The previous candidate 8ebd30d
 

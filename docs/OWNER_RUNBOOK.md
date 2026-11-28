@@ -58,7 +58,7 @@ Everything goes into `%LOCALAPPDATA%\hevy2garmin-gate-f`: local, not OneDrive.
 
 **Binding values** (STRICT_GATE_F.md §3c):
 
-- code commit **`9877230335c64ac636db7436879e56b7fa6fc937`**
+- code commit **`c6f7e7598c9509186ce78cc6ec11528501372a13`**
 - `gate-f.cmd` SHA-256 **`ed5390f0cfdd101b4d703f36325ec38c185d03fc080aa896e253e3ef6d6c0b7f`**
 
 The file pins everything else: Node.js v22.23.5 (official ZIP, SHA-256
@@ -69,10 +69,10 @@ The file pins everything else: Node.js v22.23.5 (official ZIP, SHA-256
 | 9 | Record a strength workout with the watch and log it in Hevy. Wait until both apps show it. Note the **Hevy workout id** (in the workout's link) and the **Garmin activity id** (`connect.garmin.com/modern/activity/<id>`) |
 | 10 | Neon console → **New project** `hevy2garmin-live` (free plan) → copy its connection string |
 | 11 | Start menu → "Command Prompt" (not as administrator). Run the three commands below. Then compare the printed hash with `ed5390f0cfdd101b4d703f36325ec38c185d03fc080aa896e253e3ef6d6c0b7f`; if it differs, stop |
-| 12 | `gate-f.cmd setup 9877230335c64ac636db7436879e56b7fa6fc937`. It downloads and checks Node.js and the source, then builds; this takes 10–20 minutes. Expect `build manifest SHA-256 …` at the end; note that value |
+| 12 | `gate-f.cmd setup c6f7e7598c9509186ce78cc6ec11528501372a13`. It downloads and checks Node.js and the source, then builds; this takes 10–20 minutes. Expect `build manifest SHA-256 …` at the end; note that value |
 | 13 | `gate-f.cmd selftest`. Expect `SELFTEST PASS … 127.0.0.1:8096 only`. It runs without any data |
 | 14 | `gate-f.cmd prepare`. Paste the Neon connection string (the input stays hidden), then type the Hevy workout id and the Garmin activity id. It checks the database over verified TLS and that it is empty, then writes `private\gate-f.env`, readable by you only. It prints the **dashboard password** |
-| 15 | `gate-f.cmd start`. Expect `READY http://127.0.0.1:8096`, and in the line below it `commit 9877230335c6…`; if the commit differs, stop. Leave this window open |
+| 15 | `gate-f.cmd start`. Expect `READY http://127.0.0.1:8096`, and in the line below it `commit c6f7e7598c95…`; if the commit differs, stop. Leave this window open |
 | 16 | Open `http://127.0.0.1:8096` in the browser → sign in → Setup: connect **Hevy** (the new key) and **Garmin** (email, password, MFA code) |
 | 17 | Dashboard → **Gate F** panel: **1 · Preview**. Check the activity id, set count, timing and name |
 | 18 | Type the confirmation shown (`GATE-F <hevyId> <activityId>`) → **2 · Run gate F** → expect "synced". If it says the plan differs, preview again |
@@ -89,7 +89,7 @@ cd /d %LOCALAPPDATA%
 ```
 
 ```bat
-%SystemRoot%\System32\curl.exe -fsSLo gate-f.cmd https://raw.githubusercontent.com/xantic21/hevy2garmin/9877230335c64ac636db7436879e56b7fa6fc937/tools/gate-f-windows/gate-f.cmd
+%SystemRoot%\System32\curl.exe -fsSLo gate-f.cmd https://raw.githubusercontent.com/xantic21/hevy2garmin/c6f7e7598c9509186ce78cc6ec11528501372a13/tools/gate-f-windows/gate-f.cmd
 ```
 
 ```bat
