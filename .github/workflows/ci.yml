@@ -949,3 +949,8 @@ jobs:
           $r = Tester "$gf setup $env:COMMIT" -Minutes 25
           Expect ($r.Code -eq 0 -and $r.Out -cmatch "build manifest  SHA-256 [0-9a-f]{64}") "a second setup in the same folder"
           NothingPlantedRan "second build"
+          # Every check above exits 1 when it fails. The runner would otherwise end
+          # the step with whatever exit code a native command (icacls, findstr, a
+          # refused gate-f.cmd) left behind, which is not a result of this job.
+          Write-Host "PASS  every check of the Windows owner path"
+          exit 0
