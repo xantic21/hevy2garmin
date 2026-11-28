@@ -270,10 +270,11 @@ export function WorkoutRow({
       // The live resync writes exactly the plan this preview computed (strict mode refuses it otherwise).
       const preview = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resync: true }) });
       const p = (await preview.json().catch(() => ({}))) as PreviewLike;
-      const c = confirmablePlan(p);
-      // A strict preview without a plan: show its own reason; no live call.
+      // A failed preview, or (in strict mode) one without a strict answer or a plan:
+      // show why; no live call.
+      const c = confirmablePlan(p, { strict, ok: preview.ok });
       if ("refusal" in c) {
-        setResyncResult({ kind: "missing", text: c.refusal });
+        setResyncResult({ kind: preview.ok && p.strict ? "missing" : "error", text: c.refusal });
         return;
       }
       const planSha256 = "planSha256" in c ? c.planSha256 : undefined;

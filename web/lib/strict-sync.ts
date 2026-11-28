@@ -132,6 +132,7 @@ function blockedResult(o: StrictRouteOptions, reason: string): StrictSyncResult 
 /** Live triggers that never run without an explicit sync start date. */
 const START_DATE_GATED: ReadonlySet<StrictTrigger> = new Set(["batch", "cron", "webhook"]);
 export const STRICT_START_DATE_REQUIRED = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
+export const STRICT_BATCH_AUTOMATIC_REQUIRED = "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)";
 export const STRICT_MANUAL_TARGET_REQUIRED = "a live manual sync names its workout: preview that workout, then confirm it";
 export const STRICT_MANUAL_PLAN_REQUIRED = "a live manual sync needs the plan from its preview: preview the workout, then confirm it";
 const PLAN_SHA256 = /^[0-9a-f]{64}$/;
@@ -160,12 +161,16 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
   const startDate = await configuredStartDate(sql);
   // Go-live order for a live "Sync all" or automatic run: first a manual sync
   // merged and verified (the engine checks this again), then a deliberately
-  // chosen start date, so it never sweeps the whole Hevy history. An automatic
-  // run the owner has not enabled keeps the engine's own refusal (423 locked).
+  // chosen start date, so it never sweeps the whole Hevy history, then the
+  // owner's automatic enable: until then only single manual syncs run (a
+  // legacy database may already hold an old start date). An automatic run the
+  // owner has not enabled keeps the engine's own refusal (423 locked). All of
+  // it before Hevy or Garmin is touched.
   const automaticOff = (o.trigger === "cron" || o.trigger === "webhook") && !strictAutomaticEnabled();
   if (!o.dryRun && START_DATE_GATED.has(o.trigger) && !automaticOff) {
     if (!(await strictFirstSyncVerified(postgresStrictLedger(sql)).catch(() => false))) return blockedResult(o, STRICT_FIRST_SYNC_REQUIRED);
     if (!startDate) return blockedResult(o, STRICT_START_DATE_REQUIRED);
+    if (o.trigger === "batch" && !strictAutomaticEnabled()) return blockedResult(o, STRICT_BATCH_AUTOMATIC_REQUIRED);
   }
   if (!o.dryRun) {
     const schema = await strictSchemaReady(sql);

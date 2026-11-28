@@ -6,6 +6,10 @@
  *  - strict mode, a plan:     the live call confirms exactly this plan hash;
  *  - strict mode, no plan:    nothing to confirm; the preview's own reason is shown;
  *  - upstream (legacy) mode:  no plan binding exists there; the old flow stays.
+ *
+ * A failed preview (HTTP error) is never confirmable, and a caller that knows it
+ * runs in strict mode passes `strict: true`, so an answer without the `strict`
+ * field (an error page, a non-JSON body) is a refusal, not "legacy".
  */
 export interface StrictPlanView {
   activityId?: unknown;
@@ -34,9 +38,15 @@ const STATUS_TEXT: Record<string, string> = {
   blocked: "live writes are blocked right now",
 };
 
+const errorOf = (p: PreviewLike | null | undefined): string | null => (typeof p?.error === "string" && p.error.trim() ? p.error.trim() : null);
+
 /** Whether this preview may be confirmed, and with which plan. */
-export function confirmablePlan(p: PreviewLike | null | undefined): Confirmable {
-  if (!p || !p.strict) return { legacy: true };
+export function confirmablePlan(p: PreviewLike | null | undefined, opts: { strict?: boolean; ok?: boolean } = {}): Confirmable {
+  if (opts.ok === false) return { refusal: `The preview failed: ${errorOf(p) ?? "no answer from the server"}.` };
+  if (!p || !p.strict) {
+    if (opts.strict) return { refusal: `Nothing to confirm: the preview gave no strict answer${errorOf(p) ? ` (${errorOf(p)})` : ""}.` };
+    return { legacy: true };
+  }
   if (typeof p.planSha256 === "string" && PLAN_SHA256.test(p.planSha256) && p.strict.status === "dry_run") return { planSha256: p.planSha256 };
   const reason = typeof p.strict.reason === "string" && p.strict.reason.trim() ? p.strict.reason : STATUS_TEXT[String(p.strict.status)] ?? "nothing to merge";
   return { refusal: `Nothing to confirm: ${reason}.` };

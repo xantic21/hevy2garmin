@@ -21,6 +21,21 @@ describe("confirmablePlan", () => {
   });
   it("upstream (legacy) mode keeps its own flow", () => {
     expect(confirmablePlan({ error: null })).toEqual({ legacy: true });
+    expect(confirmablePlan({}, { strict: false, ok: true })).toEqual({ legacy: true });
+  });
+  it("a failed preview is never confirmable, in either mode, and says why", () => {
+    for (const strict of [true, false]) {
+      const c = confirmablePlan({ error: "DB unavailable: timeout" }, { strict, ok: false });
+      expect("refusal" in c && c.refusal).toBe("The preview failed: DB unavailable: timeout.");
+    }
+    const html = confirmablePlan({}, { ok: false });
+    expect("refusal" in html && html.refusal).toMatch(/no answer from the server/);
+  });
+  it("in strict mode an answer without a strict field (error page, non-JSON body) is a refusal, not legacy", () => {
+    const c = confirmablePlan({}, { strict: true, ok: true });
+    expect("refusal" in c && c.refusal).toMatch(/no strict answer/);
+    const withError = confirmablePlan({ error: "Unauthorized" }, { strict: true, ok: true });
+    expect("refusal" in withError && withError.refusal).toMatch(/Unauthorized/);
   });
 });
 

@@ -75,6 +75,7 @@ const MANUAL_PLAN = "a live manual sync needs the plan from its preview: preview
 // The go-live path (the reasons are the dashboard's own, lib/strict-sync.ts and the engine).
 const FIRST_SYNC = "automatic and batch syncs start only after a first verified manual sync";
 const START_DATE = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
+const BATCH_FLAG = "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)";
 const syncAll = () => call("POST", "/api/sync", { live: true });
 const syncAllReason = (r) => r.data?.runs?.[0]?.strict?.reason ?? null;
 const startDate = (d) => call("POST", "/api/settings", { sync_window: { start_date: d } });
@@ -179,20 +180,19 @@ async function main() {
   await startDate("");
   const all5 = await syncAll();
   check("go-live 5: no sync start date → live \"Sync all\" refused, nothing written", syncAllReason(all5) === START_DATE && all5.data?.totalSynced === 0, all5);
-  // Tomorrow: the gate opens and the window holds nothing yet, so nothing is written.
+  // With a start date set, "Sync all" still waits for the owner's automatic enable
+  // (staging forbids that flag): single manual syncs only, nothing written.
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   const set = await startDate(tomorrow);
   const all5b = await syncAll();
   const runs5b = all5b.data?.runs ?? [];
   check(
-    "go-live 5: start date set in Settings → \"Sync all\" runs (nothing in the window yet)",
+    "go-live 5: start date set in Settings → \"Sync all\" still refused until the owner enables automatic sync, nothing written",
     set.status === 200 &&
       all5b.status === 200 &&
-      Array.isArray(all5b.data?.runs) &&
-      // Past the gates, and nothing refused or written for any other reason.
-      runs5b.every((r) => r.strict?.status !== "blocked" && r.strict?.writes === 0) &&
-      all5b.data?.totalSynced === 0 &&
-      all5b.data?.totalError === 0,
+      syncAllReason(all5b) === BATCH_FLAG &&
+      runs5b.every((r) => r.strict?.writes === 0) &&
+      all5b.data?.totalSynced === 0,
     { set: set.status, all5b },
   );
   await startDate("");

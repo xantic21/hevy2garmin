@@ -14,7 +14,7 @@ import type { GarminClient } from "garmin-auth";
 import { SCHEMA_STATEMENTS } from "./schema";
 import type { Sql } from "./pending-store";
 import { createScratchDatabase } from "./test-scratch-db";
-import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus, STRICT_MANUAL_PLAN_REQUIRED, STRICT_MANUAL_TARGET_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
+import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_MANUAL_PLAN_REQUIRED, STRICT_MANUAL_TARGET_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
 import { strictEvidence } from "./strict-evidence";
 import { syncOneWorkout } from "./sync-one";
 
@@ -323,6 +323,12 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
         await setStart(null);
         for (const t of ["batch", "cron", "webhook"] as const) expect((await live(t)).reason, t).toBe(STRICT_START_DATE_REQUIRED);
         await setStart("2026-02-01");
+        // Without the owner's automatic enable, "Sync all" stays off: single manual syncs only (audit D1).
+        delete process.env.H2G_STRICT_AUTOMATIC;
+        const putsBefore = puts();
+        expect(await live("batch")).toMatchObject({ status: "blocked", reason: STRICT_BATCH_AUTOMATIC_REQUIRED, writes: 0 });
+        expect(puts()).toBe(putsBefore);
+        process.env.H2G_STRICT_AUTOMATIC = "enabled-by-owner";
         const allowed = await live("batch");
         expect([STRICT_FIRST_SYNC_REQUIRED, STRICT_START_DATE_REQUIRED]).not.toContain(allowed.reason);
         expect(allowed.writes).toBe(0); // the one workout is already merged

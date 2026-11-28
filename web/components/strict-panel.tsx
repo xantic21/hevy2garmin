@@ -36,7 +36,7 @@ export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syn
   const steps: string[] = [];
   if (!s.firstSyncVerified) steps.push("a first manual sync of one workout, merged and verified");
   if (!s.syncStartDate) steps.push("a sync start date in Settings");
-  if (!s.automaticEnabled) steps.push("the owner's flag H2G_STRICT_AUTOMATIC (automatic runs only)");
+  if (!s.automaticEnabled) steps.push("the owner's flag H2G_STRICT_AUTOMATIC");
   return steps;
 }
 

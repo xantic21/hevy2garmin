@@ -15,7 +15,7 @@ vi.mock("./strict-sync", async (importOriginal) => ({
 }));
 
 import { strictAutomaticRoute } from "./strict-routes";
-import { STRICT_START_DATE_REQUIRED } from "./strict-sync";
+import { STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
 
 const blocked = (reason: string) => ({ status: "blocked", reason, trigger: "cron", dryRun: false, hevyId: null, title: null, activityId: null, journalIds: [], writes: 0, plan: null, issues: [] });
 const call = () => strictAutomaticRoute(new Request("http://h/api/cron/sync", { headers: { authorization: "Bearer s3cret-cron" } }), "cron");
@@ -33,6 +33,7 @@ describe("strict cron route: locked until the go-live order allows it", () => {
     ["the owner's flag", "automatic strict sync is off until the owner activates it"],
     ["a first verified manual sync", STRICT_FIRST_SYNC_REQUIRED],
     ["a sync start date", STRICT_START_DATE_REQUIRED],
+    ["the owner's automatic enable (Sync all)", STRICT_BATCH_AUTOMATIC_REQUIRED],
   ])("waiting for %s → 423 strict_locked", async (_what, reason) => {
     run.mockResolvedValue(blocked(reason));
     const res = await call();

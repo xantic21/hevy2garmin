@@ -760,6 +760,35 @@ M = [
         "true",
         ("web", ["npx", "vitest", "run", "lib/strict-preview.test.ts"]),
     ),
+    # round 4 of the go-live audit (D1, the resync preview)
+    (
+        "N30 a live Sync all runs without the owner's automatic enable",
+        "web/lib/strict-sync.ts",
+        '    if (o.trigger === "batch" && !strictAutomaticEnabled()) return blockedResult(o, STRICT_BATCH_AUTOMATIC_REQUIRED);\n',
+        "",
+        web("lib/strict-e2e.db.strict.test.ts"),
+    ),
+    (
+        "N31 a failed preview is confirmable",
+        "web/lib/strict-preview.ts",
+        '  if (opts.ok === false) return { refusal: `The preview failed: ${errorOf(p) ?? "no answer from the server"}.` };\n',
+        "",
+        ("web", ["npx", "vitest", "run", "lib/strict-preview.test.ts"]),
+    ),
+    (
+        "N32 in strict mode an answer without a strict field counts as legacy",
+        "web/lib/strict-preview.ts",
+        '    if (opts.strict) return { refusal: `Nothing to confirm: the preview gave no strict answer${errorOf(p) ? ` (${errorOf(p)})` : ""}.` };\n',
+        "",
+        ("web", ["npx", "vitest", "run", "lib/strict-preview.test.ts"]),
+    ),
+    (
+        "N33 cron answers 200 for the Sync all owner-enable refusal",
+        "web/lib/strict-routes.ts",
+        " || result.reason === STRICT_BATCH_AUTOMATIC_REQUIRED",
+        "",
+        web("lib/strict-cron-golive.strict.test.ts"),
+    ),
     # PES HEVY2GARMIN-F04: the config file holds the Hevy key and Garmin credentials
     (
         "P01 config written with default file rights",

@@ -14,7 +14,7 @@ import { authEnabled, productionRuntime, SESSION_COOKIE, verifySession } from ".
 import { bearerMatches } from "./bearer";
 import { getDb } from "./db";
 import { getSessionEpoch } from "./session-epoch";
-import { runStrictSync, STRICT_START_DATE_REQUIRED, type StrictRouteOptions } from "./strict-sync";
+import { runStrictSync, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_START_DATE_REQUIRED, type StrictRouteOptions } from "./strict-sync";
 
 type Sql = ReturnType<typeof getDb>;
 
@@ -238,7 +238,7 @@ export async function strictAutomaticRoute(request: Request, trigger: "cron" | "
     const { result, passedOver } = await runStrictNext(sql, { dryRun: false, trigger });
     // Locked until the go-live order allows it: the owner's flag, a first verified
     // manual sync and a sync start date.
-    if (result.status === "blocked" && (/owner activates/.test(result.reason ?? "") || result.reason === STRICT_FIRST_SYNC_REQUIRED || result.reason === STRICT_START_DATE_REQUIRED)) {
+    if (result.status === "blocked" && (/owner activates/.test(result.reason ?? "") || result.reason === STRICT_FIRST_SYNC_REQUIRED || result.reason === STRICT_START_DATE_REQUIRED || result.reason === STRICT_BATCH_AUTOMATIC_REQUIRED)) {
       return NextResponse.json({ ok: false, mode: "strict_locked", strict: true, reason: result.reason }, { status: 423 });
     }
     return NextResponse.json({
