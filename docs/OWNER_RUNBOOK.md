@@ -66,7 +66,7 @@ names it. The approval covers:
 | 1 | you | Vercel → hevy2garmin → Settings → Environment Variables. Add two variables, Production only, Sensitive. `H2G_PASSWORD`: a new dashboard password. `H2G_CREDENTIALS_KEY`: in your password manager, generate a password of **43 characters, letters and digits only**, and add `=` at the end (44 characters in total). Keep both in your password manager. You set the secrets so that they never pass through Claude. If the key were ever lost, you would only connect Hevy and Garmin again |
 | 2 | you | PR #11: comment `GO Inbetriebnahme <commit>`, with the commit Claude named. That authorizes exactly steps 3–5 |
 | 3 | Claude | Merges PR #11 with a merge commit (upstream history and attribution stay). If GitHub asks for your approval, it shows it on the PR: click it, then merge. Merging deploys nothing, because Git deployments are off |
-| 4 | Claude | Vercel → hevy2garmin. Settings: framework Next.js, Root Directory `web` (files outside it included), Node 22.x. Variables without secrets: `H2G_PRODUCTION_CUTOVER=approved-by-owner`, `H2G_DIRECT_GARMIN_LOGIN=1`, `H2G_UPDATE_CHECK=off`. `H2G_STRICT_AUTOMATIC` stays unset. Then the production deployment of the merge commit. Checked read-only: the build was allowed by the cutover; `/api/version` reports the merge commit; the runtime log shows the Garmin firewall installed |
+| 4 | Claude | Vercel → hevy2garmin. Settings: framework Next.js, Root Directory `web` (files outside it included), Node 22.x. Variables without secrets: `H2G_PRODUCTION_CUTOVER=approved-by-owner`, `H2G_DIRECT_GARMIN_LOGIN=1`, `H2G_UPDATE_CHECK=off`. `H2G_STRICT_AUTOMATIC` stays unset. It deletes `HEVY_API_KEY` from the project: that variable would win over the key you save in Setup, and it sits outside the dashboard's vault. Then the production deployment of the merge commit. Checked read-only: the build was allowed by the cutover; `/api/version` reports the merge commit; the runtime log shows the Garmin firewall installed |
 | 5 | Claude | Deletes the legacy deployment `dpl_4HByTtU3rQTNzMYgQCvnWkieSJe5`, so no rollback to the uploading app remains, and reports "live" with the URL |
 
 **B2, your one real manual activity.**
@@ -74,10 +74,10 @@ names it. The approval covers:
 | # | Who | What |
 | --- | --- | --- |
 | 6 | you | Open the URL and sign in. The strict panel must show: firewall on, schema ready, automatic sync locked. If it reports stored plaintext credentials, click **Encrypt stored credentials** |
-| 7 | you | Setup: connect **Hevy** and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
+| 7 | you | Setup: connect **Hevy** (your current API key from Hevy's settings) and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
 | 8 | you | Workouts: pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it and check the activity, set count, timing and name. Then **Sync** it and expect "synced" |
 | 9 | you | Strict panel → Recent merges → **Evidence**: expect "verdict OK (merged)". In Garmin Connect, heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
-| 10 | you | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude |
+| 10 | you | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude. A restored workout stays marked for review and is not merged again; block C then needs a verified merge of another workout |
 | 11 | you | PR #11: comment `Erste Synchronisierung: OK` (or what you saw). From then on you can sync single workouts by hand |
 
 Until block C, the code itself refuses every live "Sync all", cron and webhook
