@@ -7,6 +7,8 @@
  *  - A Vercel PRODUCTION deployment runs only after the owner's go-live
  *    approval (gate G): H2G_PRODUCTION_CUTOVER=approved-by-owner. The same
  *    value lets the build run (scripts/vercel-ignore.mjs, next.config.ts).
+ *    Production is strict in-place only: with H2G_SYNC_MODE or
+ *    H2G_LEGACY_UPSTREAM_ACK set at all (any non-empty value) it does not serve.
  *  - A Vercel PREVIEW runs only as synthetic staging (H2G_STAGING=synthetic).
  *  - Synthetic staging refuses to run with any real-credential variable set.
  */
@@ -14,6 +16,9 @@
 type Env = Record<string, string | undefined>;
 
 export const PRODUCTION_CUTOVER_ACK = "approved-by-owner";
+
+/** Variables of the upstream (uploads and deletes) mode; production refuses them at any value. */
+export const LEGACY_MODE_ENV = ["H2G_SYNC_MODE", "H2G_LEGACY_UPSTREAM_ACK"] as const;
 
 export const STAGING_FORBIDDEN_ENV = [
   "HEVY_API_KEY",
@@ -46,6 +51,8 @@ export function quarantineViolation(env: Env = process.env): string | null {
   const staging = (env.H2G_STAGING ?? "").trim() === "synthetic";
   if (vercelEnv === "production") {
     if (staging) return "synthetic staging must never run as a Vercel production deployment";
+    const legacy = LEGACY_MODE_ENV.filter((k) => (env[k] ?? "").trim() !== "");
+    if (legacy.length) return `a production deployment runs strict in-place only: unset ${legacy.join(", ")}`;
     if ((env.H2G_PRODUCTION_CUTOVER ?? "").trim() !== PRODUCTION_CUTOVER_ACK) {
       return "this deployment is quarantined: a production deployment needs the owner's go-live cutover (H2G_PRODUCTION_CUTOVER=approved-by-owner)";
     }

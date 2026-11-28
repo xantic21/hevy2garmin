@@ -63,7 +63,14 @@ function check(name, ok, detail) {
 }
 
 const strictOf = (r) => r.data?.strict ?? {};
-const sync = async (hevyId, live) => strictOf(await call("POST", `/api/sync/${hevyId}`, live ? { live: true } : {}));
+const preview = async (hevyId) => strictOf(await call("POST", `/api/sync/${hevyId}`, {}));
+// As the dashboard does it: a live sync confirms the plan its preview showed (no plan, no hash).
+async function sync(hevyId, live) {
+  const p = await preview(hevyId);
+  if (!live) return p;
+  return strictOf(await call("POST", `/api/sync/${hevyId}`, { live: true, ...(p.plan?.planSha256 ? { planSha256: p.plan.planSha256 } : {}) }));
+}
+const MANUAL_PLAN = "a live manual sync needs the plan from its preview: preview the workout, then confirm it";
 
 // The go-live path (the reasons are the dashboard's own, lib/strict-sync.ts and the engine).
 const FIRST_SYNC = "automatic and batch syncs start only after a first verified manual sync";
@@ -72,8 +79,8 @@ const syncAll = () => call("POST", "/api/sync", { live: true });
 const syncAllReason = (r) => r.data?.runs?.[0]?.strict?.reason ?? null;
 const startDate = (d) => call("POST", "/api/settings", { sync_window: { start_date: d } });
 const evidence = async (journalId) => (await call("POST", "/api/strict/evidence", { journalId })).data ?? {};
-async function cron() {
-  const res = await fetch(`${base}/api/cron/sync`, { method: "GET", headers: headers({ authorization: `Bearer ${cronSecret}` }), redirect: "manual" });
+async function cron(path = "/api/cron/sync", method = "GET") {
+  const res = await fetch(`${base}${path}`, { method, headers: headers({ authorization: `Bearer ${cronSecret}` }), redirect: "manual" });
   const text = await res.text();
   let data = null;
   try {
@@ -122,7 +129,13 @@ async function main() {
   const all0 = await syncAll();
   check("go-live 1: live \"Sync all\" before a verified manual sync → refused, nothing written", all0.status === 200 && syncAllReason(all0) === FIRST_SYNC && all0.data?.totalSynced === 0, all0);
   const cron0 = await cron();
-  check("go-live 1: cron with the correct bearer → 423 locked", cron0.status === 423 && cron0.data?.mode === "strict_locked", cron0);
+  check("go-live 1: cron with the correct bearer → 423 locked (owner's flag)", cron0.status === 423 && cron0.data?.mode === "strict_locked" && /owner activates/.test(cron0.data?.reason ?? ""), cron0);
+  const hook0 = await cron("/api/cron/webhook", "POST");
+  check("go-live 1: webhook with the correct bearer → 423 locked (owner's flag)", hook0.status === 423 && hook0.data?.mode === "strict_locked" && /owner activates/.test(hook0.data?.reason ?? ""), hook0);
+  const one0 = await call("POST", "/api/sync-one?live=1&batch=1", { live: true, batch: true });
+  check("go-live 1: live sync-one?batch=1 before a verified manual sync → refused, nothing written", one0.status === 200 && one0.data?.strict?.reason === FIRST_SYNC && one0.data?.strict?.writes === 0, one0);
+  const one1 = await call("POST", "/api/sync-one?live=1", { live: true });
+  check("go-live 1: live sync-one without a workout id → refused, nothing written", one1.status === 200 && /names its workout/.test(one1.data?.strict?.reason ?? "") && one1.data?.strict?.writes === 0, one1);
 
   // 3. Scenarios (go-live 2: the first manual sync is the clean scenario, preview first).
   const prev = await sync("syn-legs", false);
@@ -147,11 +160,16 @@ async function main() {
   check("go-live 4: restore original with the typed confirmation → restored", undo.data?.result?.status === "restored", undo);
   const ev2 = await evidence(merge?.journalId);
   check("go-live 4: evidence verdict OK (original)", ev2.bundle?.verdict?.ok === true && ev2.bundle?.verdict?.expected === "original", ev2.bundle?.verdict ?? ev2);
-  check("ambiguous → needs review, nothing written", (await sync("syn-ambiguous", true)).writes === 0);
-  const missing = await sync("syn-missing", true);
-  check("missing recording → waits, nothing written", missing.status === "pending" && missing.writes === 0, missing);
-  const legacy = await sync("syn-legacy", true);
-  check("legacy workout → needs review, nothing written", legacy.status === "needs_review" && legacy.writes === 0, legacy);
+  // No plan to confirm: the preview classifies them, a live call without a plan is refused.
+  const amb = await preview("syn-ambiguous");
+  const ambLive = await sync("syn-ambiguous", true);
+  check("ambiguous → needs review, nothing written", amb.status === "needs_review" && ambLive.reason === MANUAL_PLAN && ambLive.writes === 0, { amb, ambLive });
+  const missing = await preview("syn-missing");
+  const missingLive = await sync("syn-missing", true);
+  check("missing recording → waits, nothing written", missing.status === "pending" && missingLive.reason === MANUAL_PLAN && missingLive.writes === 0, { missing, missingLive });
+  const legacy = await preview("syn-legacy");
+  const legacyLive = await sync("syn-legacy", true);
+  check("legacy workout → needs review, nothing written", legacy.status === "needs_review" && legacyLive.reason === MANUAL_PLAN && legacyLive.writes === 0, { legacy, legacyLive });
   const reject = await sync("syn-reject", true);
   check("rejected write → not synced", reject.status !== "synced", reject);
   const pull = await sync("syn-pull", true);
@@ -165,16 +183,23 @@ async function main() {
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   const set = await startDate(tomorrow);
   const all5b = await syncAll();
+  const runs5b = all5b.data?.runs ?? [];
   check(
     "go-live 5: start date set in Settings → \"Sync all\" runs (nothing in the window yet)",
-    set.status === 200 && all5b.status === 200 && ![FIRST_SYNC, START_DATE].includes(syncAllReason(all5b)) && all5b.data?.totalSynced === 0 && all5b.data?.totalError === 0,
+    set.status === 200 &&
+      all5b.status === 200 &&
+      Array.isArray(all5b.data?.runs) &&
+      // Past the gates, and nothing refused or written for any other reason.
+      runs5b.every((r) => r.strict?.status !== "blocked" && r.strict?.writes === 0) &&
+      all5b.data?.totalSynced === 0 &&
+      all5b.data?.totalError === 0,
     { set: set.status, all5b },
   );
   await startDate("");
 
   // Go-live 6: automatic runs stay locked without the owner's flag.
   const cron6 = await cron();
-  check("go-live 6: cron still 423 without H2G_STRICT_AUTOMATIC", cron6.status === 423 && cron6.data?.mode === "strict_locked", cron6);
+  check("go-live 6: cron still 423 without H2G_STRICT_AUTOMATIC", cron6.status === 423 && cron6.data?.mode === "strict_locked" && /owner activates/.test(cron6.data?.reason ?? ""), cron6);
   const hinge = await sync("syn-hinge", true);
   check("lost response + outage → uncertain", hinge.status === "uncertain" && hinge.journalIds?.length === 1, hinge);
   const blocked = await sync("syn-core", true);

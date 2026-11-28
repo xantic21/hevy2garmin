@@ -5,14 +5,16 @@ import type { NextConfig } from "next";
 //    lib/staging-mode.ts), which can hold no credential and reaches no external
 //    service, or
 //  - a PRODUCTION build after the owner's go-live cutover
-//    (H2G_PRODUCTION_CUTOVER=approved-by-owner, never with the staging flag).
+//    (H2G_PRODUCTION_CUTOVER=approved-by-owner, never with the staging flag, and
+//    never with a legacy-mode variable set at all: production is strict only).
 // scripts/vercel-ignore.mjs decides the same before the build, and
 // lib/deploy-quarantine.ts again at runtime.
 {
   const vercelEnv = (process.env.VERCEL_ENV ?? "").trim();
   const staging = (process.env.H2G_STAGING ?? "").trim() === "synthetic";
   const cutover = (process.env.H2G_PRODUCTION_CUTOVER ?? "").trim() === "approved-by-owner";
-  const allowed = (vercelEnv === "preview" && staging) || (vercelEnv === "production" && cutover && !staging);
+  const legacy = ["H2G_SYNC_MODE", "H2G_LEGACY_UPSTREAM_ACK"].some((k) => (process.env[k] ?? "").trim() !== "");
+  const allowed = (vercelEnv === "preview" && staging) || (vercelEnv === "production" && cutover && !staging && !legacy);
   if (vercelEnv && !allowed) {
     throw new Error("This Vercel build is not approved: only a synthetic-staging preview, or production after the owner's go-live cutover (H2G_PRODUCTION_CUTOVER)");
   }

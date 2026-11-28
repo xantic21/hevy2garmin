@@ -78,6 +78,8 @@ export function strictView(r: StrictSyncResult, remaining = 0) {
     fitStats: null,
     existingGarminActivityId: r.activityId,
     garminActivityId: r.activityId,
+    // What a confirm sends back: a live manual sync writes only this previewed plan.
+    planSha256: r.plan?.planSha256 ?? null,
     remaining,
     syncMethod: r.activityId ? "merge" : null,
     error: ["failed", "blocked", "uncertain", "needs_review"].includes(r.status) ? r.reason : null,
@@ -130,9 +132,17 @@ export async function strictSyncRoute(request: Request, target?: string): Promis
   const sql = db();
   if (sql instanceof NextResponse) return sql;
   const trigger: StrictTrigger = flag(request, body, "batch") ? "batch" : "manual";
+  // A live single-workout sync confirms its preview: the plan hash comes back with it.
+  const planSha256 = typeof body.planSha256 === "string" ? body.planSha256 : undefined;
   try {
     if (target) {
-      const r = await runStrictSync(sql, { dryRun: !live, trigger, targetHevyId: target, resync: flag(request, body, "resync") });
+      const r = await runStrictSync(sql, {
+        dryRun: !live,
+        trigger,
+        targetHevyId: target,
+        resync: flag(request, body, "resync"),
+        ...(live && planSha256 !== undefined ? { expectPlanSha256: planSha256 } : {}),
+      });
       return NextResponse.json(strictView(r));
     }
     const { result, passedOver } = await runStrictNext(sql, { dryRun: !live, trigger });

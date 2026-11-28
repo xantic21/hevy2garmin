@@ -30,6 +30,10 @@ describe("Vercel ignored build step (exit 1 = build)", () => {
     [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_STAGING: "synthetic" }, 0],
     [{ VERCEL_ENV: "preview", H2G_PRODUCTION_CUTOVER: "approved-by-owner" }, 0],
     [{ VERCEL_ENV: "development", H2G_PRODUCTION_CUTOVER: "approved-by-owner" }, 0],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_SYNC_MODE: "legacy_upstream" }, 0],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_SYNC_MODE: "strict_inplace" }, 0],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_LEGACY_UPSTREAM_ACK: "x" }, 0],
+    [{ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_SYNC_MODE: "   " }, 1],
     [{ VERCEL_ENV: "preview" }, 0],
     [{ VERCEL_ENV: "preview", H2G_STAGING: "Synthetic" }, 0],
     [{ VERCEL_ENV: "development", H2G_STAGING: "synthetic" }, 0],
@@ -45,7 +49,7 @@ describe("next.config.ts refuses every Vercel build but a synthetic-staging prev
     vi.resetModules();
   });
   const load = async (env: Record<string, string>) => {
-    for (const [k, v] of Object.entries({ VERCEL_ENV: "", H2G_STAGING: "", H2G_PRODUCTION_CUTOVER: "", ...env })) vi.stubEnv(k, v);
+    for (const [k, v] of Object.entries({ VERCEL_ENV: "", H2G_STAGING: "", H2G_PRODUCTION_CUTOVER: "", H2G_SYNC_MODE: "", H2G_LEGACY_UPSTREAM_ACK: "", ...env })) vi.stubEnv(k, v);
     vi.resetModules();
     return import("./next.config");
   };
@@ -59,6 +63,16 @@ describe("next.config.ts refuses every Vercel build but a synthetic-staging prev
   it("production after the cutover: allowed; with the staging flag as well: refused", async () => {
     await expect(load({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).resolves.toBeTruthy();
     await expect(load({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_STAGING: "synthetic" })).rejects.toThrow(/not approved/);
+  });
+  it("production with any legacy-mode variable set: refused, whatever its value", async () => {
+    const extras: Array<Record<string, string>> = [
+      { H2G_SYNC_MODE: "legacy_upstream", H2G_LEGACY_UPSTREAM_ACK: "uploads-and-deletes-allowed" },
+      { H2G_SYNC_MODE: "strict_inplace" },
+      { H2G_LEGACY_UPSTREAM_ACK: "no" },
+    ];
+    for (const extra of extras) {
+      await expect(load({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", ...extra }), JSON.stringify(extra)).rejects.toThrow(/not approved/);
+    }
   });
   it("the cutover value never lets a non-staging preview build", async () => {
     await expect(load({ VERCEL_ENV: "preview", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).rejects.toThrow(/not approved/);
@@ -96,6 +110,11 @@ describe("runtime quarantine (re-audit #2: the build gate alone can be bypassed 
     expect(quarantineViolation({ VERCEL_ENV: "production" })).toMatch(/cutover/);
     expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "yes" })).toMatch(/cutover/);
     expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).toBeNull();
+    // Production is strict only: a legacy-mode variable at any value stops it, the full legacy pair too.
+    for (const extra of [{ H2G_SYNC_MODE: "legacy_upstream", H2G_LEGACY_UPSTREAM_ACK: "uploads-and-deletes-allowed" }, { H2G_SYNC_MODE: "x" }, { H2G_LEGACY_UPSTREAM_ACK: "x" }]) {
+      expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", ...extra }), JSON.stringify(extra)).toMatch(/strict in-place only/);
+    }
+    expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_SYNC_MODE: " " })).toBeNull();
     expect(quarantineViolation({ VERCEL_ENV: "production", H2G_STAGING: "synthetic", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).toMatch(/never run as a Vercel production/);
     expect(quarantineViolation({ VERCEL_ENV: "preview" })).toMatch(/synthetic staging/);
     expect(quarantineViolation({ VERCEL_ENV: "preview", H2G_STAGING: "synthetic" })).toBeNull();

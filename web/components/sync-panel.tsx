@@ -23,6 +23,8 @@ interface SyncResult {
   remaining: number;
   syncMethod: "upload" | "match" | null;
   error: string | null;
+  /** Strict mode: the previewed plan; a live sync confirms exactly this plan for this workout. */
+  planSha256?: string | null;
 }
 
 const DECISION_LABEL: Record<string, string> = {
@@ -69,14 +71,18 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
   const [error, setError] = useState<string | null>(null);
   const [confirmLive, setConfirmLive] = useState(false);
 
+  // Strict mode: "Sync now" confirms the previewed workout and plan, nothing else.
+  const previewed = strict && result?.status === "dry_run" && result.workout?.hevy_id && result.planSha256 ? { hevyId: result.workout.hevy_id, planSha256: result.planSha256 } : null;
+
   async function run(live: boolean) {
     setBusy(live ? "live" : "preview");
     setError(null);
     try {
-      const res = await fetch(withBasePath(`/api/sync-one${live ? "?live=1" : ""}`), {
+      const url = live && strict && previewed ? `/api/sync/${encodeURIComponent(previewed.hevyId)}?live=1` : `/api/sync-one${live ? "?live=1" : ""}`;
+      const res = await fetch(withBasePath(url), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(live ? { live: 1 } : {}),
+        body: JSON.stringify(live ? (strict && previewed ? { live: 1, planSha256: previewed.planSha256 } : { live: 1 }) : {}),
       });
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
@@ -117,8 +123,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
             <button
               type="button"
               onClick={() => setConfirmLive(true)}
-              disabled={busy !== null || !ready}
-              title={ready ? undefined : "Connect Hevy and Garmin first"}
+              disabled={busy !== null || !ready || (strict && !previewed)}
+              title={!ready ? "Connect Hevy and Garmin first" : strict && !previewed ? "Preview first: Sync now confirms exactly the previewed workout" : undefined}
               className="rounded-lg bg-teal/20 px-3 py-1.5 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
             >
               Sync now

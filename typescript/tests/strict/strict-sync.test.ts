@@ -103,6 +103,7 @@ describe("gates that stop before any Garmin IO", () => {
     for (const trigger of ["cron", "webhook"] as const) {
       const r = await t.run({ dryRun: false, trigger });
       expect(r.status).toBe("blocked");
+      expect(r.reason).toMatch(/owner activates/);
     }
     expect(t.garminBuilt()).toBe(0);
     // Activated, but still no verified manual sync: the go-live order holds it back.
@@ -813,5 +814,38 @@ describe("the previewed plan binds the live run", () => {
     expect(t.garmin.writes()).toBe(0);
     const ok = await t.run({ dryRun: false, targetHevyId: "hevy-1", expectPlanSha256: preview.plan?.planSha256 });
     expect(ok.status).toBe("synced");
+  });
+});
+
+describe("the owner's flag holds automatic runs even after a verified manual sync", () => {
+  it("cron and webhook stay blocked without automaticEnabled, before any Hevy or Garmin IO", async () => {
+    const t = setup({
+      workouts: [hevyWorkout(), hevyWorkout({ id: "hevy-2", start_time: "2026-03-09T17:02:00+00:00", end_time: "2026-03-09T17:58:00+00:00" })],
+      activities: [nativeActivity(), nativeActivity({ activityId: 9002, startTimeGMT: "2026-03-09 17:00:00" })],
+    });
+    expect((await t.run({ dryRun: false, trigger: "manual", targetHevyId: "hevy-1" })).status).toBe("synced");
+    const built = t.garminBuilt();
+    for (const trigger of ["cron", "webhook"] as const) {
+      const r = await t.run({ dryRun: false, trigger });
+      expect(r).toMatchObject({ status: "blocked", writes: 0 });
+      expect(r.reason).toMatch(/owner activates/);
+    }
+    expect(t.garminBuilt()).toBe(built);
+  });
+});
+
+describe("an unverified write anywhere stops every live sync", () => {
+  it.each(["put_sent", "uncertain"] as const)("a %s journal entry on another activity blocks the next live sync", async (phase) => {
+    const t = setup();
+    const { sha256Canonical } = await import("../../src/strict");
+    const payload = { activityId: 9999, exerciseSets: [], activityName: "Other", description: null, preservedMetrics: {} };
+    const backup = await t.ledger.saveBackup({ garminActivityId: 9999, hevyId: "hevy-other", kind: "pre_write", payload, sha256: sha256Canonical(payload) });
+    const entry = await t.ledger.openJournal({ hevyId: "hevy-other", garminActivityId: 9999, step: "exercise_sets", owner: "other", intendedSha256: "x", intended: { activityId: 9999, exerciseSets: [] }, backupId: backup.id });
+    await t.ledger.advanceJournal(entry.id, ["intent"], "put_sent");
+    if (phase === "uncertain") await t.ledger.advanceJournal(entry.id, ["put_sent"], "uncertain");
+    const r = await t.run({ dryRun: false });
+    expect(r.status).toBe("blocked");
+    expect(r.reason).toMatch(/must be reconciled first/);
+    expect(t.garmin.writes()).toBe(0);
   });
 });

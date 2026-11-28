@@ -265,10 +265,15 @@ export function WorkoutRow({
     setActing(true);
     setResyncResult(null);
     try {
-      const res = await fetch(withBasePath(`/api/sync/${encodeURIComponent(item.hevy_id)}`), {
+      const url = withBasePath(`/api/sync/${encodeURIComponent(item.hevy_id)}`);
+      // The live resync writes exactly the plan this preview computed (strict mode refuses it otherwise).
+      const preview = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resync: true }) });
+      const p = (await preview.json().catch(() => ({}))) as { planSha256?: unknown };
+      const planSha256 = typeof p.planSha256 === "string" ? p.planSha256 : undefined;
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ live: true, resync: true }),
+        body: JSON.stringify({ live: true, resync: true, ...(planSha256 ? { planSha256 } : {}) }),
       });
       const d = (await res.json().catch(() => ({}))) as { status?: unknown; error?: unknown };
       const outcome = resyncOutcome(res.ok, d);

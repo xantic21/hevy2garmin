@@ -17,6 +17,8 @@ interface SyncResult {
   dedupDecision: string;
   garminActivityId: number | null;
   error: string | null;
+  /** Strict mode: the previewed plan; the confirm sends it back. */
+  planSha256?: string | null;
 }
 
 const DECISION_LABEL: Record<string, string> = {
@@ -44,19 +46,21 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
 
-  async function run(live: boolean) {
+  /** True when the request answered; false on an error (shown in the row). */
+  async function run(live: boolean): Promise<boolean> {
     setBusy(live ? "live" : "preview");
     setError(null);
     try {
       const res = await fetch(withBasePath(`/api/sync/${encodeURIComponent(c.hevy_id)}${live ? "?live=1" : ""}`), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(live ? { live: 1 } : {}),
+        // A live sync confirms the plan its preview showed (strict mode refuses it otherwise).
+        body: JSON.stringify(live ? { live: 1, ...(result?.planSha256 ? { planSha256: result.planSha256 } : {}) } : {}),
       });
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
         setError(d.error ?? `Request failed (${res.status}).`);
-        return;
+        return false;
       }
       setResult(d);
       setConfirm(false);
@@ -64,8 +68,10 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
         onSynced(c.hevy_id);
         router.refresh();
       }
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setBusy(null);
     }
@@ -85,7 +91,11 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
           {!confirm ? (
             <button
               type="button"
-              onClick={() => setConfirm(true)}
+              onClick={async () => {
+                // Preview first, so the confirm carries the plan it showed.
+                if (!result?.planSha256 && (await run(false)) === false) return;
+                setConfirm(true);
+              }}
               disabled={busy !== null}
               className="rounded-lg bg-teal/20 px-2.5 py-1 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
             >

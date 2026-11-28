@@ -24,7 +24,8 @@ import type { Sql } from "./pending-store";
 import { postgresStrictLedger } from "./strict-ledger-store";
 import { ensureStrictFirewall } from "./strict-sync";
 
-const DONE = ["verified", "needs_review", "restored"];
+/** Phases after which nothing is pending: the write was verified, or an operator restore was. */
+const SETTLED = new Set(["verified", "restored"]);
 
 export async function strictEvidence(sql: Sql, journalId: string, garminClientFactory?: () => Promise<GarminClient>) {
   const ledger = postgresStrictLedger(sql);
@@ -33,14 +34,27 @@ export async function strictEvidence(sql: Sql, journalId: string, garminClientFa
   const activityId = entry.garminActivityId;
   const hevyId = entry.hevyId;
   const original = await ledger.getOriginalBackup(activityId);
-  const journal = (await ledger.listJournalForActivity(activityId)).filter((e) => e.hevyId === hevyId || e.step === "restore");
+  const binding = await ledger.getBindingByHevy(hevyId);
+  // This workout's entries on this activity, oldest first (the journal id is a sequence).
+  const journal = (await ledger.listJournalForActivity(activityId)).filter((e) => e.hevyId === hevyId);
+  // The LATEST entry of each step, whatever its phase: a newer resync that is
+  // still open, not applied or aborted is never hidden behind an older verified one.
   const latest = (step: string) => [...journal].reverse().find((e) => e.step === step) ?? null;
-  const setsEntry = [...journal].reverse().find((e) => e.step === "exercise_sets" && DONE.includes(e.phase)) ?? null;
-  const metaEntry = [...journal].reverse().find((e) => e.step === "metadata" && DONE.includes(e.phase)) ?? null;
+  const setsEntry = latest("exercise_sets");
+  const metaEntry = latest("metadata");
   const restoreEntry = latest("restore");
-  const restoredToOriginal = restoreEntry?.phase === "verified" && restoreEntry.detail?.source === "original";
-  const merged = !restoredToOriginal && setsEntry?.phase === "verified" && (metaEntry === null || metaEntry.phase === "verified");
-  const expected: "merged" | "original" | "untouched" | "review" = restoredToOriginal ? "original" : merged ? "merged" : journal.length === 0 ? "untouched" : "review";
+  const lastVerified = journal.map((e) => e.phase as string).lastIndexOf("verified");
+  // Anything after the last verified entry that is not settled (open, not applied, aborted, resolved).
+  const unsettled = journal.slice(lastVerified + 1).filter((e) => !SETTLED.has(e.phase));
+  const restoreIsLatest = restoreEntry !== null && journal.indexOf(restoreEntry) === journal.length - 1;
+  const restoredToOriginal = restoreIsLatest && restoreEntry?.phase === "verified" && restoreEntry.detail?.source === "original";
+  const merged =
+    !restoredToOriginal &&
+    setsEntry?.phase === "verified" &&
+    (metaEntry === null || metaEntry.phase === "verified") &&
+    binding?.state === "verified";
+  const expected: "merged" | "original" | "untouched" | "review" =
+    journal.length === 0 ? "untouched" : unsettled.length > 0 ? "review" : restoredToOriginal ? "original" : merged ? "merged" : "review";
 
   let after: { detail: Record<string, unknown> | null; sets: Record<string, unknown> | null; error: string | null } = { detail: null, sets: null, error: null };
   try {
@@ -79,11 +93,13 @@ export async function strictEvidence(sql: Sql, journalId: string, garminClientFa
       metaIntended && after.detail
         ? [
             ...("activityName" in metaIntended ? field("activityName", metaIntended.activityName, nameNow) : []),
-            ...("description" in metaIntended ? field("description", metaIntended.description, descriptionNow) : []),
+            ...("description" in metaIntended ? field("description", metaIntended.description ?? "", descriptionNow ?? "") : []),
           ]
         : null,
-    // Name and description against the original backup.
-    metadataAgainstOriginal: before && after.detail ? [...field("activityName", before.activityName ?? null, nameNow), ...field("description", before.description ?? null, descriptionNow)] : null,
+    // Name and description against the original backup. A missing description
+    // and an empty one are the same, as in the engine's own read-back.
+    metadataAgainstOriginal:
+      before && after.detail ? [...field("activityName", before.activityName ?? null, nameNow), ...field("description", before.description ?? "", descriptionNow ?? "")] : null,
     nameNow,
     descriptionNow,
   };
@@ -95,6 +111,7 @@ export async function strictEvidence(sql: Sql, journalId: string, garminClientFa
   };
   const checks = Object.fromEntries(
     required[expected]
+      // The name/description check is dropped only when this merge never wrote them.
       .filter((k) => !(k === "metadataAgainstIntended" && metaEntry === null))
       .map((k) => {
         const v = comparisons[k];
@@ -106,6 +123,9 @@ export async function strictEvidence(sql: Sql, journalId: string, garminClientFa
     ok: after.error === null && (expected === "merged" || expected === "original") && Object.values(checks).every((c) => c === "passed"),
     checks,
     readError: after.error,
+    // Why it is a review case, when it is one.
+    unsettled: unsettled.map((e) => ({ journalId: e.id, step: e.step, phase: e.phase })),
+    binding: binding ? binding.state : null,
   };
   const bundle = {
     generatedAt: new Date().toISOString(),

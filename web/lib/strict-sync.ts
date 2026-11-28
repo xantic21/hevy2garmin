@@ -69,7 +69,11 @@ export interface StrictRouteOptions {
   timing?: { verifyDelayMs?: number; rateLimit?: RateLimitOptions };
 }
 
-function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminClientFactory" | "resync" | "timing" | "dryRun">) {
+/**
+ * `start`: the parsed sync start date when the caller already read it (one read
+ * per run); undefined = read it here, for callers without a go-live check.
+ */
+function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminClientFactory" | "resync" | "timing" | "dryRun">, start?: Date | null) {
   const clientFactory = o.garminClientFactory ?? (() => getGarminClient());
   // A dry run reads Hevy without recording the key's status: no sync bookkeeping.
   const fetch = o.fetchWorkouts ?? (() => (o.dryRun ? fetchAllWorkoutsReadOnly() : fetchAllWorkouts()));
@@ -83,8 +87,8 @@ function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminCli
     fetchWorkouts: async () => {
       const all = await fetch();
       // The sync window chooses candidates; a resync addresses a workout by id.
-      const start = o.resync ? null : parseStartDate(await loadSyncStartDate(sql).catch(() => null));
-      return withinSyncWindow(all, start) as never;
+      const window = o.resync ? null : start !== undefined ? start : await configuredStartDate(sql);
+      return withinSyncWindow(all, window) as never;
     },
   };
 }
@@ -128,12 +132,29 @@ function blockedResult(o: StrictRouteOptions, reason: string): StrictSyncResult 
 /** Live triggers that never run without an explicit sync start date. */
 const START_DATE_GATED: ReadonlySet<StrictTrigger> = new Set(["batch", "cron", "webhook"]);
 export const STRICT_START_DATE_REQUIRED = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
+export const STRICT_MANUAL_TARGET_REQUIRED = "a live manual sync names its workout: preview that workout, then confirm it";
+export const STRICT_MANUAL_PLAN_REQUIRED = "a live manual sync needs the plan from its preview: preview the workout, then confirm it";
+const PLAN_SHA256 = /^[0-9a-f]{64}$/;
+
+/** The configured sync start date, parsed; null when none or unparseable. */
+async function configuredStartDate(sql: Sql): Promise<Date | null> {
+  return parseStartDate(await loadSyncStartDate(sql).catch(() => null));
+}
 
 export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<StrictSyncResult> {
   ensureStrictFirewall();
   if (!o.dryRun && strictEnvStop()) {
     return blockedResult(o, "H2G_STRICT_STOP is set: live strict writes are stopped for this deployment");
   }
+  // A live manual sync writes exactly what its preview showed: one named workout
+  // and the preview's plan hash (the engine refuses a different plan, G26).
+  // Checked before any IO. "Sync all", cron and webhook have their own gates.
+  if (!o.dryRun && o.trigger === "manual") {
+    if (!o.targetHevyId) return blockedResult(o, STRICT_MANUAL_TARGET_REQUIRED);
+    if (!PLAN_SHA256.test(o.expectPlanSha256 ?? "")) return blockedResult(o, STRICT_MANUAL_PLAN_REQUIRED);
+  }
+  // Read once per run: the go-live check and the sync window use the same value.
+  const startDate = await configuredStartDate(sql);
   // Go-live order for a live "Sync all" or automatic run: first a manual sync
   // merged and verified (the engine checks this again), then a deliberately
   // chosen start date, so it never sweeps the whole Hevy history. An automatic
@@ -141,8 +162,7 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
   const automaticOff = (o.trigger === "cron" || o.trigger === "webhook") && !strictAutomaticEnabled();
   if (!o.dryRun && START_DATE_GATED.has(o.trigger) && !automaticOff) {
     if (!(await strictFirstSyncVerified(postgresStrictLedger(sql)).catch(() => false))) return blockedResult(o, STRICT_FIRST_SYNC_REQUIRED);
-    const start = parseStartDate(await loadSyncStartDate(sql).catch(() => null));
-    if (!start) return blockedResult(o, STRICT_START_DATE_REQUIRED);
+    if (!startDate) return blockedResult(o, STRICT_START_DATE_REQUIRED);
   }
   if (!o.dryRun) {
     const schema = await strictSchemaReady(sql);
@@ -162,7 +182,7 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
       };
     }
   }
-  return strictInPlaceSync(deps(sql, o), {
+  return strictInPlaceSync(deps(sql, o, startDate), {
     ...(await strictOptions(sql)),
     dryRun: o.dryRun,
     trigger: o.trigger,

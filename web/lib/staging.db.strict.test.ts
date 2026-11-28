@@ -155,10 +155,19 @@ describe.skipIf(!url)("synthetic staging rehearsal (real runtime, simulated Hevy
   });
 
   const sql = () => m.db.getDb();
-  const live = (hevyId: string) =>
-    m.sync.runStrictSync(sql(), { dryRun: false, trigger: "manual", targetHevyId: hevyId, timing: { verifyDelayMs: 0, rateLimit: FAST } });
   const preview = (hevyId: string) =>
     m.sync.runStrictSync(sql(), { dryRun: true, trigger: "manual", targetHevyId: hevyId, timing: { verifyDelayMs: 0, rateLimit: FAST } });
+  /** As the dashboard does it: a live sync confirms the plan of its preview. */
+  const live = async (hevyId: string) => {
+    const plan = (await preview(hevyId)).plan?.planSha256;
+    return m.sync.runStrictSync(sql(), {
+      dryRun: false,
+      trigger: "manual",
+      targetHevyId: hevyId,
+      timing: { verifyDelayMs: 0, rateLimit: FAST },
+      ...(plan ? { expectPlanSha256: plan } : {}),
+    });
+  };
   const activity = async (id: number) =>
     (await raw`SELECT detail, sets FROM staging_garmin_activities WHERE activity_id = ${id}`)[0] as { detail: Record<string, unknown>; sets: Array<Record<string, unknown>> };
 
@@ -195,16 +204,19 @@ describe.skipIf(!url)("synthetic staging rehearsal (real runtime, simulated Hevy
 
   it("ambiguous and missing recordings: nothing is written", async () => {
     const w = await putCount();
-    expect(await live("syn-ambiguous")).toMatchObject({ status: "needs_review", reason: "ambiguous activity candidates", writes: 0 });
-    expect(await live("syn-missing")).toMatchObject({ status: "pending", writes: 0 });
+    // The preview classifies them; with no plan to confirm, a live call is refused before any IO.
+    expect(await preview("syn-ambiguous")).toMatchObject({ status: "needs_review", reason: "ambiguous activity candidates", writes: 0 });
+    expect(await preview("syn-missing")).toMatchObject({ status: "pending", writes: 0 });
+    for (const id of ["syn-ambiguous", "syn-missing"]) expect(await live(id), id).toMatchObject({ status: "blocked", writes: 0 });
     expect(await putCount()).toBe(w);
   });
 
   it("the legacy-duplicate workout is not rewritten by strict sync", async () => {
     const w = await putCount();
-    const r = await live("syn-legacy");
+    const r = await preview("syn-legacy");
     expect(r).toMatchObject({ status: "needs_review", writes: 0 });
     expect(r.reason).toMatch(/legacy ledger/);
+    expect(await live("syn-legacy")).toMatchObject({ status: "blocked", writes: 0 });
     expect(await putCount()).toBe(w);
   });
 
@@ -278,7 +290,10 @@ describe.skipIf(!url)("synthetic staging rehearsal (real runtime, simulated Hevy
     const [r0, j0] = [await requests(), await journal()];
     vi.stubEnv("H2G_STRICT_STOP", "1");
     try {
-      expect((await live("syn-core")).status).toBe("blocked");
+      // Straight to the live call (no preview), so the count measures the hard stop alone.
+      const r = await m.sync.runStrictSync(sql(), { dryRun: false, trigger: "manual", targetHevyId: "syn-core", expectPlanSha256: "0".repeat(64), timing: { verifyDelayMs: 0, rateLimit: FAST } });
+      expect(r.status).toBe("blocked");
+      expect(r.reason).toMatch(/H2G_STRICT_STOP/);
     } finally {
       vi.stubEnv("H2G_STRICT_STOP", "");
     }
