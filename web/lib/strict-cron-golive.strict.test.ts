@@ -50,20 +50,21 @@ describe("strict cron route: locked until the go-live order allows it", () => {
     expect((await res.json()).status).toBeTruthy();
   });
 
-  it("a wrong bearer never reaches the engine", async () => {
+  it("a wrong bearer never reaches the database or the engine", async () => {
     const res = await strictAutomaticRoute(new Request("http://h/api/cron/sync", { headers: { authorization: "Bearer nope" } }), "cron");
     expect(res.status).toBe(401);
+    expect(getDb).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
 });
 
 describe("strict cron and webhook routes without CRON_SECRET (governance P3-1)", () => {
   it.each([
-    ["cron", undefined],
-    ["cron", ""],
-    ["webhook", undefined],
-    ["webhook", ""],
-  ] as const)("%s with CRON_SECRET %s → 503 before the database and the engine", async (trigger, value) => {
+    ["cron", "unset", undefined],
+    ["cron", "(empty)", ""],
+    ["webhook", "unset", undefined],
+    ["webhook", "(empty)", ""],
+  ] as const)("%s with CRON_SECRET %s → 503 before the database and the engine", async (trigger, _label, value) => {
     if (value === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = value;
     // Even a request that carries a bearer is refused: an unset secret never matches anything.

@@ -9,11 +9,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const legacy = vi.hoisted(() => ({ syncOneWorkout: vi.fn(), listCandidates: vi.fn() }));
 const github = vi.hoisted(() => ({ triggerViaActions: vi.fn(), setupGithubActions: vi.fn(), disableGithubActions: vi.fn() }));
 const strict = vi.hoisted(() => ({ runStrictSync: vi.fn() }));
+const db = vi.hoisted(() => ({ getDb: vi.fn(() => Object.assign(async () => [], { json: (v: unknown) => v })) }));
 
 vi.mock("@/lib/sync-one", async (orig) => ({ ...(await orig<object>()), syncOneWorkout: legacy.syncOneWorkout }));
 vi.mock("@/lib/github", async (orig) => ({ ...(await orig<object>()), ...github, getGithubPat: async () => "ghp_test", getGithubRepo: () => "o/r" }));
 vi.mock("@/lib/strict-sync", async (orig) => ({ ...(await orig<object>()), runStrictSync: strict.runStrictSync }));
-vi.mock("@/lib/db", () => ({ getDb: () => Object.assign(async () => [], { json: (v: unknown) => v }) }));
+vi.mock("@/lib/db", () => ({ getDb: (...a: unknown[]) => db.getDb(...a) }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 const strictResult = (over: Record<string, unknown> = {}) => ({
@@ -166,10 +167,44 @@ describe("authorization fails closed", () => {
 describe("automatic paths", () => {
   const bearer = { Authorization: "Bearer cron-secret-for-tests" };
 
-  it("cron and webhook need the bearer secret", async () => {
+  it("cron and webhook need the bearer secret, before the database", async () => {
     const cron = await import("./cron/sync/route");
-    const res = await cron.GET(new Request("http://x/api/cron/sync", { headers: { Authorization: "Bearer wrong" } }));
-    expect(res.status).toBe(401);
+    const webhook = await import("./cron/webhook/route");
+    const wrong = { Authorization: "Bearer wrong" };
+    expect((await cron.GET(new Request("http://x/api/cron/sync", { headers: wrong }))).status).toBe(401);
+    expect((await webhook.POST(post("http://x/api/cron/webhook", { id: "w" }, wrong))).status).toBe(401);
+    expect(db.getDb).not.toHaveBeenCalled();
+    expect(strict.runStrictSync).not.toHaveBeenCalled();
+  });
+
+  // Governance P3-a: the route modules themselves, not only the shared handler.
+  it.each([["unset", undefined], ["(empty)", ""]] as const)(
+    "with CRON_SECRET %s, cron GET and webhook POST answer 503 before the database and the engine",
+    async (_label, value) => {
+      if (value === undefined) delete process.env.CRON_SECRET;
+      else vi.stubEnv("CRON_SECRET", value);
+      const cron = await import("./cron/sync/route");
+      const webhook = await import("./cron/webhook/route");
+      // The strict handler answers (its own message), not a legacy branch in front of it.
+      for (const res of [await cron.GET(new Request("http://x/api/cron/sync", { headers: bearer })), await webhook.POST(post("http://x/api/cron/webhook", { id: "w" }, bearer))]) {
+        expect(res.status).toBe(503);
+        expect((await res.json()).error).toBe("CRON_SECRET is unset.");
+      }
+      expect(db.getDb).not.toHaveBeenCalled();
+      expect(strict.runStrictSync).not.toHaveBeenCalled();
+    },
+  );
+
+  // Governance P3-b: a whitespace-only secret is not a secret; it fails closed.
+  it("with a whitespace-only CRON_SECRET, cron and webhook fail closed before the database and the engine", async () => {
+    vi.stubEnv("CRON_SECRET", "   ");
+    const cron = await import("./cron/sync/route");
+    const webhook = await import("./cron/webhook/route");
+    for (const headers of [bearer, { Authorization: "Bearer    " }, {}]) {
+      expect((await cron.GET(new Request("http://x/api/cron/sync", { headers }))).status).toBeGreaterThanOrEqual(400);
+      expect((await webhook.POST(post("http://x/api/cron/webhook", { id: "w" }, headers))).status).toBeGreaterThanOrEqual(400);
+    }
+    expect(db.getDb).not.toHaveBeenCalled();
     expect(strict.runStrictSync).not.toHaveBeenCalled();
   });
 

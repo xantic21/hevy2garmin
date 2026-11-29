@@ -797,6 +797,35 @@ M = [
         "",
         web("lib/strict-cron-golive.strict.test.ts"),
     ),
+    # governance D5 nits on P3-1 (P3-a, P3-b, P3-c)
+    (
+        "N35 the cron route opens the database before it delegates",
+        "web/app/api/cron/sync/route.ts",
+        '  if (strictModeActive()) return strictAutomaticRoute(request, "cron");\n',
+        '  getDb();\n  if (strictModeActive()) return strictAutomaticRoute(request, "cron");\n',
+        web("app/api/strict-route-matrix.strict.test.ts"),
+    ),
+    (
+        "N36 the legacy webhook secret check answers before the strict handler",
+        "web/app/api/cron/webhook/route.ts",
+        '  if (strictModeActive()) return strictAutomaticRoute(request, "webhook");\n',
+        '  if (!process.env.CRON_SECRET) return NextResponse.json({ error: "Webhook not configured: CRON_SECRET is unset." }, { status: 503 });\n  if (strictModeActive()) return strictAutomaticRoute(request, "webhook");\n',
+        web("app/api/strict-route-matrix.strict.test.ts"),
+    ),
+    (
+        "N37 the automatic route opens the database before the bearer check",
+        "web/lib/strict-routes.ts",
+        '  if (!bearerMatches(request.headers.get("authorization"), secret)) {\n    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });\n  }\n  const sql = db();\n',
+        '  const sql = db();\n  if (!bearerMatches(request.headers.get("authorization"), secret)) {\n    return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });\n  }\n',
+        web("lib/strict-cron-golive.strict.test.ts"),
+    ),
+    (
+        "N38 a whitespace-only CRON_SECRET skips the bearer check",
+        "web/lib/strict-routes.ts",
+        '  if (!bearerMatches(request.headers.get("authorization"), secret)) {\n',
+        '  if (secret.trim() && !bearerMatches(request.headers.get("authorization"), secret)) {\n',
+        web("app/api/strict-route-matrix.strict.test.ts"),
+    ),
     # PES HEVY2GARMIN-F04: the config file holds the Hevy key and Garmin credentials
     (
         "P01 config written with default file rights",
