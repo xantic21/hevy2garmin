@@ -16,6 +16,11 @@ venv/
 .env.*
 !.env.example
 
+# Local Garmin workout dumps from scripts/dump_garmin_workout.py (personal data)
+manual.json
+sync.json
+*.workout.json
+
 # IDE
 .idea/
 .vscode/
@@ -44,5 +49,8 @@ fit_output/
 worker/.wrangler/
 worker-di/.wrangler/
 
-# Claude Code local instructions (never committed)
+# Claude Code local instructions (never committed). The root CLAUDE.md only
+# points to AGENTS.md (the repository's governance contract) and is committed.
 CLAUDE.md
+CLAUDE.local.md
+!/CLAUDE.md
