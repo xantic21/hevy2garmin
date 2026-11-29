@@ -53,4 +53,4 @@ The upstream project is licensed under the [MIT License](LICENSE) (copyright Kon
 
 ---
 
-<sub>Upstream attribution and original licensing remain authoritative. This is a quarantined migration candidate, not an official upstream release.</sub>
+<sub>Upstream attribution and original licensing remain authoritative. This fork's strict in-place migration runs in the owner's own production. It is not an official upstream release.</sub>
