@@ -196,13 +196,18 @@ describe("automatic paths", () => {
   );
 
   // Governance P3-b: a whitespace-only secret is not a secret; it fails closed.
-  it("with a whitespace-only CRON_SECRET, cron and webhook fail closed before the database and the engine", async () => {
+  // It is non-empty, so it passes the 503 "unset" check and fails the bearer check (401).
+  // "Bearer    " cannot match it: the Fetch Headers API (like HTTP's own parsing)
+  // strips trailing whitespace from header values, so the check sees "Bearer" with
+  // no token. Even unstripped, `^Bearer\s+(.+)$` would capture a single space.
+  it("with a whitespace-only CRON_SECRET, cron and webhook answer 401 before the database and the engine", async () => {
     vi.stubEnv("CRON_SECRET", "   ");
     const cron = await import("./cron/sync/route");
     const webhook = await import("./cron/webhook/route");
+    expect(new Headers({ Authorization: "Bearer    " }).get("authorization")).toBe("Bearer");
     for (const headers of [bearer, { Authorization: "Bearer    " }, {}]) {
-      expect((await cron.GET(new Request("http://x/api/cron/sync", { headers }))).status).toBeGreaterThanOrEqual(400);
-      expect((await webhook.POST(post("http://x/api/cron/webhook", { id: "w" }, headers))).status).toBeGreaterThanOrEqual(400);
+      expect((await cron.GET(new Request("http://x/api/cron/sync", { headers }))).status).toBe(401);
+      expect((await webhook.POST(post("http://x/api/cron/webhook", { id: "w" }, headers))).status).toBe(401);
     }
     expect(db.getDb).not.toHaveBeenCalled();
     expect(strict.runStrictSync).not.toHaveBeenCalled();
