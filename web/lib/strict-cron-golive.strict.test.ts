@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { STRICT_FIRST_SYNC_REQUIRED } from "hevy2garmin";
 
 const run = vi.fn();
-vi.mock("./db", () => ({ getDb: () => ({}) }));
+const getDb = vi.fn(() => ({}));
+vi.mock("./db", () => ({ getDb: () => getDb() }));
 vi.mock("./strict-sync", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   runStrictSync: (...a: unknown[]) => run(...a),
@@ -22,6 +23,7 @@ const call = () => strictAutomaticRoute(new Request("http://h/api/cron/sync", { 
 
 beforeEach(() => {
   run.mockReset();
+  getDb.mockClear();
   process.env.CRON_SECRET = "s3cret-cron";
 });
 afterEach(() => {
@@ -51,6 +53,24 @@ describe("strict cron route: locked until the go-live order allows it", () => {
   it("a wrong bearer never reaches the engine", async () => {
     const res = await strictAutomaticRoute(new Request("http://h/api/cron/sync", { headers: { authorization: "Bearer nope" } }), "cron");
     expect(res.status).toBe(401);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("strict cron and webhook routes without CRON_SECRET (governance P3-1)", () => {
+  it.each([
+    ["cron", undefined],
+    ["cron", ""],
+    ["webhook", undefined],
+    ["webhook", ""],
+  ] as const)("%s with CRON_SECRET %s → 503 before the database and the engine", async (trigger, value) => {
+    if (value === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = value;
+    // Even a request that carries a bearer is refused: an unset secret never matches anything.
+    const res = await strictAutomaticRoute(new Request(`http://h/api/cron/${trigger === "cron" ? "sync" : "webhook"}`, { headers: { authorization: "Bearer s3cret-cron" } }), trigger);
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("CRON_SECRET is unset.");
+    expect(getDb).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
 });
