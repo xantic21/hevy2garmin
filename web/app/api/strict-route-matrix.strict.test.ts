@@ -14,7 +14,7 @@ const db = vi.hoisted(() => ({ getDb: vi.fn(() => Object.assign(async () => [], 
 vi.mock("@/lib/sync-one", async (orig) => ({ ...(await orig<object>()), syncOneWorkout: legacy.syncOneWorkout }));
 vi.mock("@/lib/github", async (orig) => ({ ...(await orig<object>()), ...github, getGithubPat: async () => "ghp_test", getGithubRepo: () => "o/r" }));
 vi.mock("@/lib/strict-sync", async (orig) => ({ ...(await orig<object>()), runStrictSync: strict.runStrictSync }));
-vi.mock("@/lib/db", () => ({ getDb: (...a: unknown[]) => db.getDb(...a) }));
+vi.mock("@/lib/db", () => ({ getDb: () => db.getDb() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 
 const strictResult = (over: Record<string, unknown> = {}) => ({
