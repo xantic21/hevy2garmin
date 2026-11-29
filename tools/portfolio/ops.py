@@ -97,8 +97,16 @@ def api(repository, path, method="GET", payload=None):
     token = os.environ.get("GH_TOKEN")
     if not token:
         raise RuntimeError("Missing job-scoped GITHUB_TOKEN")
+    # The repository resource itself has no trailing slash: GitHub answers
+    # ".../repos/{owner}/{repo}/" with 404, which broke readiness() and, silently,
+    # issue_sync() (first Sunday release-readiness run, 29.11.2026).
+    url = (
+        "https://api.github.com/repos/"
+        + repository
+        + ("/" + path.lstrip("/") if path.strip("/") else "")
+    )
     request = urllib.request.Request(
-        "https://api.github.com/repos/" + repository + "/" + path.lstrip("/"),
+        url,
         method=method,
         headers={
             "Authorization": "Bearer " + token,
@@ -155,16 +163,28 @@ def issue_sync(repository, blockers, now):
     repo_meta = api(repository, "")
     if not repo_meta.get("has_issues", False):
         return ["Issues disabled; no issue mutation (" + repository + ")"]
-    issues = api(repository, "issues?state=all&per_page=100")
+    # The job's own issues (all states) and every open issue: the unfiltered first page of
+    # state=all is mostly pull requests and loses older blockers, and the open scan keeps
+    # duplicates out even if the creator login ever differs.
+    own = api(repository, "issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")
+    open_page = api(repository, "issues?state=open&per_page=100")
+    truncated = len(open_page) >= 100
+
+    def marked(items, marker):
+        return [i for i in items if marker in (i.get("body") or "") and "pull_request" not in i]
+
     logs = []
     for key, is_bad in blockers.items():
         if is_bad is None:
             continue  # An ambiguous/single-failure result never closes an existing blocker.
         marker = "<!-- portfolio-ops:" + key + " -->"
-        matches = [i for i in issues if marker in (i.get("body") or "") and "pull_request" not in i]
-        issue = max(matches, key=lambda x: x["number"]) if matches else None
+        # Only the job's own issues are ever reopened or closed; any open marked issue (own or
+        # not) only prevents a duplicate. A person's issue that happens to carry the marker is
+        # never closed automatically.
+        own_matches = marked(own, marker)
+        issue = max(own_matches, key=lambda x: x["number"]) if own_matches else None
         if is_bad:
-            if issue and issue.get("state") == "open":
+            if any(i.get("state") == "open" for i in own_matches + marked(open_page, marker)):
                 continue
             title = BLOCKER_PREFIX + " " + key + " requires investigation"
             body = (
@@ -178,6 +198,10 @@ def issue_sync(repository, blockers, now):
             if issue:
                 api(repository, "issues/" + str(issue["number"]), "PATCH", {"state": "open"})
                 logs.append("Reopened #" + str(issue["number"]) + " for " + key)
+            elif truncated:
+                logs.append(
+                    "Open-issue scan truncated; no new issue for " + key + " (" + repository + ")"
+                )
             else:
                 created = api(repository, "issues", "POST", {"title": title, "body": body})
                 logs.append("Opened #" + str(created["number"]) + " for " + key)
@@ -192,7 +216,21 @@ def readiness(repository, policy):
     metadata = api(repository, "")
     branch = api(repository, "branches/main")
     current_sha = branch["commit"]["sha"]
-    prs = api(repository, "pulls?state=open&per_page=100")
+    try:
+        prs = api(repository, "pulls?state=open&per_page=100")
+        pr_note = None
+    except urllib.error.HTTPError as exc:
+        # The job token holds contents/actions/issues read only. Only "not permitted" (403/404,
+        # not a rate limit) is reported as an unknown count, never as 0; any other status (5xx,
+        # 429, 401, rate limit) fails the job.
+        headers = exc.headers or {}
+        limited = exc.code == 403 and (
+            headers.get("X-RateLimit-Remaining") == "0" or headers.get("Retry-After") is not None
+        )
+        if exc.code not in (403, 404) or limited:
+            raise
+        prs = []
+        pr_note = "unknown (HTTP " + str(exc.code) + "; this job's token cannot list pull requests)"
     releases = api(repository, "releases?per_page=5")
     artifacts = api(repository, "actions/artifacts?per_page=1")
     lines = [
@@ -201,9 +239,14 @@ def readiness(repository, policy):
         "**Evidence-only. NOT a production, signing or deployment authorization.**",
         "",
         "- Main SHA: `" + current_sha + "`",
-        "- Open pull requests: " + str(len(prs)),
+        "- Open pull requests: " + (pr_note or str(len(prs))),
         "- Dependabot PRs: "
-        + str(sum("dependabot" in ((p.get("user") or {}).get("login") or "").lower() for p in prs)),
+        + (
+            pr_note
+            or str(
+                sum("dependabot" in ((p.get("user") or {}).get("login") or "").lower() for p in prs)
+            )
+        ),
         "- Latest published release: "
         + next((r.get("tag_name", "unknown") for r in releases if not r.get("draft")), "none"),
         "- Actions artifacts (repository total, not billing): "
