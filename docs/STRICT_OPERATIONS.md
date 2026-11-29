@@ -54,7 +54,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
 | F one owner-accepted real activity | **retired** by owner decision (28.11.2026): no separate local phase; its first real write is the first manual sync of G | audit record `docs/STRICT_GATE_F.md`; §8 |
-| G production go-live | **ready for the owner** after production hardening (§14, done) | step 1 cutover with manual sync only, step 2 automatic sync after a verified manual merge and a separate GO (§8; `docs/OWNER_RUNBOOK.md` B and C) |
+| G production go-live | **done, 29.11.2026.** Step 1: merge `7f90810`, deployment `dpl_DBkmyCnqCBtiE3z9Ky4AxtvZiBxV`, first manual merge accepted by the owner (B2 7/7). Step 2: `H2G_STRICT_AUTOMATIC` set, deployment `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ` on `f408c5f` (the runtime is identical to `7f90810`; only a test and a negative control were added) | PR #11 comments 7255069066 and 7256137060. Vercel Cron Jobs: re-enabled by the owner on 29.11.2026 (owner attestation; the project's settings changed at 13:27:58 UTC, after the step-2 deployment). Open: the evidence digest of the first merge (governance EES F-H2G-04); the read-back of the first scheduled run on 30.11 at 04:17 UTC |
 
 ## 4. Deployment path (cost-neutral; production quarantined until the cutover)
 
@@ -281,7 +281,7 @@ Gate G has two steps, never merged into one:
 | --- | --- | --- |
 | Owner act | one commissioning approval (`H2G_PASSWORD`, `H2G_CREDENTIALS_KEY`, `GO Inbetriebnahme <commit>`), then one real manual activity and its confirmation | sync start date, `CRON_SECRET`, `GO Auto-Sync`, only after a verified read-back |
 | Switch | `H2G_PRODUCTION_CUTOVER=approved-by-owner` lifts the build gate (`web/scripts/vercel-ignore.mjs`, `web/next.config.ts`) and the runtime quarantine for the Vercel production deployment | `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
-| What may write | single workouts, by hand: a live run names the workout and carries the plan hash of its preview, otherwise it is refused before any read or write | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
+| What may write | single workouts, by hand: a live run names the workout and carries the plan hash of its preview. Without either, it is refused before any read. With a plan that no longer matches the preview, it is refused after the reads and before any write | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
 | Enforced in code | live "Sync all", cron and webhook runs are refused until the ledger holds a verified merge (engine), a sync start date is set (dashboard) and the owner flag is set; until step 2 only single workouts can be merged | same checks on every run |
 | Check after a merge | strict panel → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
 | Undo | strict panel → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
@@ -334,21 +334,24 @@ The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C
   when `COLLECTOR_URL` and `COLLECTOR_TOKEN` are both set.
 - No live credentials in CI: every secret there is a synthetic placeholder.
 
-## 10. Dependencies (npm audit / pip-audit, re-run 2026-11-27 on the gate F candidate, the dashboard again on 2026-11-28)
+## 10. Dependencies (npm audit / pip-audit, re-run 2026-11-27 on the gate F candidate, the dashboard again on 2026-11-28, `universal/` on 2026-11-29 on main `f09a4af`)
 
 | Package set | Production | All | Note |
 | --- | --- | --- | --- |
 | `typescript/` engine | 0 | 0 | vitest 5.0.5 |
 | `web/` dashboard | 0 | 0 | vitest 4.1.12; axe-core 4.13.0 (development, accessibility gate); soma-style removed (it pulled react-native/metro/image-size) |
 | Python (`requirements.txt`) | 0 | — | pip-audit |
-| `universal/` Expo app | 7 (4 high) | — | needs an Expo SDK major; not deployed, GET-only, never built or published by CI |
+| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.9 outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
 
-The one open GitHub Dependabot alert (#1, critical: vitest < 3.2.6, the Vitest
-UI server can read and execute files) is on **main**, where
-`typescript/package.json` still pins `vitest ^2.0.0`. This branch resolves
-vitest 5.0.5 (engine) and 4.1.12 (dashboard); the alert closes when the branch
-reaches main. It is a test-only dependency that never ships or runs the UI
-server in CI.
+GitHub Dependabot, 29.11.2026:
+
+- Alert #1 (critical, vitest < 3.2.6) closed when #11 reached main.
+- Alerts #3 and #4 (image-size) and #6 (minimatch) closed with #15.
+- Open: #5 (high) and #2 (medium), both decode-uri-component in `universal/`.
+  They are RELEASE_CYCLE: they stay open and visible, are not dismissed, and
+  are fixed by the compatible Expo SDK 58 upgrade, as in the table above. That
+  upgrade also removes the minimatch override. `universal/` is not deployed and
+  is never built or published by CI.
 
 ## 11. Upstream cutover blockers
 

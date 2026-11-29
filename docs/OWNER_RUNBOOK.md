@@ -16,8 +16,8 @@ database. Every strict safeguard stays in place.
 | Block | What | Your time | Unlocks |
 | --- | --- | --- | --- |
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
-| B | Go-live: B1 one commissioning approval, B2 one real manual activity | about 30 min | C |
-| C | Automatic sync: your separate enable | about 5 min, after B2 | — |
+| B | Go-live: B1 one commissioning approval, B2 one real manual activity | **done** (29.11.2026; B2 7/7 accepted) | C |
+| C | Automatic sync: your separate enable | **done** (29.11.2026, `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ`). Vercel Cron Jobs re-enabled by you on 29.11.2026. Still open: the evidence digest (governance EES F-H2G-04); Claude reads back the first scheduled run on 30.11 at 04:17 UTC | — |
 
 ## A — Production hardening (done)
 
@@ -95,7 +95,7 @@ Older workouts are never touched automatically.
 
 | # | Who | What |
 | --- | --- | --- |
-| 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync. In Vercel, add `CRON_SECRET` (Production, Sensitive): a random password of at least 32 characters. Vercel's daily cron sends it |
+| 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync. In Vercel, add `CRON_SECRET` (Production, Sensitive): a random password of at least 32 characters. Vercel's daily cron sends it. If block A step 1 disabled them, re-enable Settings → Cron Jobs (done 29.11.2026) |
 | 2 | you | PR #11: comment `GO Auto-Sync` |
 | 3 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports |
 
