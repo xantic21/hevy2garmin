@@ -789,6 +789,14 @@ M = [
         "",
         web("lib/strict-cron-golive.strict.test.ts"),
     ),
+    # governance P3-1 before block C: no CRON_SECRET, no automatic run
+    (
+        "N34 the automatic route goes on without CRON_SECRET",
+        "web/lib/strict-routes.ts",
+        '  if (!secret) return NextResponse.json({ ok: false, error: "CRON_SECRET is unset." }, { status: 503 });\n',
+        "",
+        web("lib/strict-cron-golive.strict.test.ts"),
+    ),
     # PES HEVY2GARMIN-F04: the config file holds the Hevy key and Garmin credentials
     (
         "P01 config written with default file rights",
