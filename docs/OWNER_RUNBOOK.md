@@ -97,7 +97,7 @@ Older workouts are never touched automatically.
 | --- | --- | --- |
 | 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync. In Vercel, add `CRON_SECRET` (Production, Sensitive): a random password of at least 32 characters. Vercel's daily cron sends it. If block A step 1 disabled them, re-enable Settings → Cron Jobs (done 29.11.2026) |
 | 2 | you | PR #11: comment `GO Auto-Sync` |
-| 3 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports. The first run was on 30.11.2026 at 04:51 UTC |
+| 3 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports. The first run was on 30.11.2026 at 04:51 UTC. Once IIOA-HEVY2GARMIN-01 is deployed, every run also shows in the dashboard's Sync log as `cron · <outcome>`, and you can read it there instead of in Vercel |
 
 ## Stop and roll back (any time)
 

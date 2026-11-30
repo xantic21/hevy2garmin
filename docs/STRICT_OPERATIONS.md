@@ -49,7 +49,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Gate | State | Evidence / what remains |
 | --- | --- | --- |
 | A snapshot and quarantine | done | `vercel.json` (both roots) deployment off, `next.config.ts` refuses Vercel builds, no publish path, `typescript/` private with `prepublishOnly` refusal |
-| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1036 tests incl. real Postgres, e2e through firewall + Postgres, 113 negative controls: the 108 of the go-live candidate (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8) plus N34–N38 from #13 and #14, each caught; the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
+| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1036 tests incl. real Postgres, e2e through firewall + Postgres, 119 negative controls: the 108 of the go-live candidate (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8) plus N34–N38 from #13 and #14 and N39–N44 for the automatic-run record (IIOA-HEVY2GARMIN-01), each caught; the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
 | C synthetic migration and full CI | done | `web/lib/db-qualification.db.test.ts` (fresh DB, previous fork-main schema, pg_dump/restore); all CI jobs |
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
@@ -285,6 +285,18 @@ Gate G has two steps, never merged into one:
 | Enforced in code | live "Sync all", cron and webhook runs are refused until the ledger holds a verified merge (engine), a sync start date is set (dashboard) and the owner flag is set; until step 2 only single workouts can be merged | same checks on every run |
 | Check after a merge | strict panel → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
 | Undo | strict panel → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
+
+**Automatic run record** (IIOA-HEVY2GARMIN-01).
+
+- **What is recorded.** Every authorised cron or webhook run writes one row to the dashboard's Sync log and one log line with the same fields:
+  - the label `cron · <outcome>` (or `webhook · <outcome>`);
+  - the outcome is one of: locked, merged, nothing to do, waiting, needs review, refused, failed or unknown;
+  - its synced, skipped and failed counts.
+- **What is never recorded.** Neither the row nor the line carries a workout id, title, activity or Garmin value. An engine status the code does not know reads "unknown" and counts as failed.
+- **Unauthorised requests.** A request without `CRON_SECRET` or with a wrong bearer writes nothing, because it never opens the database.
+- **Failures.** A failed record never changes the answer.
+- **Why.** Before this, a run that merged nothing left no trace once Vercel Hobby's one-hour runtime logs had expired (first scheduled run, 30.11.2026).
+- **When it applies.** It takes effect in production with the next deployment.
 
 **Migration.** The production database is the one the legacy app used. The
 first request of the new deployment runs the additive bootstrap (§5): new

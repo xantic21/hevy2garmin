@@ -826,6 +826,49 @@ M = [
         '  if (secret.trim() && !bearerMatches(request.headers.get("authorization"), secret)) {\n',
         web("app/api/strict-route-matrix.strict.test.ts"),
     ),
+    # IIOA-HEVY2GARMIN-01: every authorised automatic run leaves a record, never workout data
+    (
+        "N39 a completed automatic run is not recorded",
+        "web/lib/strict-routes.ts",
+        "    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n",
+        "",
+        web("lib/strict-automatic-record.strict.test.ts"),
+    ),
+    (
+        "N40 the go-live lock is not recorded",
+        "web/lib/strict-routes.ts",
+        '      await recordAutomaticRun(sql, trigger, "locked", passedOver.length);\n',
+        "",
+        web("lib/strict-automatic-record.strict.test.ts"),
+    ),
+    (
+        "N41 an engine exception is not recorded",
+        "web/lib/strict-routes.ts",
+        '    await recordAutomaticRun(sql, trigger, "failed", 0);\n',
+        "",
+        web("lib/strict-automatic-record.strict.test.ts"),
+    ),
+    (
+        "N42 the log line carries the workout title",
+        "web/lib/strict-routes.ts",
+        "    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n",
+        '    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n    console.info(`[strict] automatic run: ${result.title ?? ""}`);\n',
+        web("lib/strict-automatic-record.strict.test.ts"),
+    ),
+    (
+        "N43 an unexpected engine status reads as fine",
+        "web/lib/strict-routes.ts",
+        '  return Object.hasOwn(AUTOMATIC_OUTCOME, status) ? AUTOMATIC_OUTCOME[status as StrictSyncResult["status"]] : "unknown";\n',
+        '  return Object.hasOwn(AUTOMATIC_OUTCOME, status) ? AUTOMATIC_OUTCOME[status as StrictSyncResult["status"]] : "nothing to do";\n',
+        web("lib/strict-automatic-record.strict.test.ts"),
+    ),
+    (
+        "N44 merged is counted as nothing to do",
+        "web/lib/strict-routes.ts",
+        '  synced: "merged",\n',
+        '  synced: "nothing to do",\n',
+        web("lib/strict-automatic-record.strict.test.ts"),
+    ),
     # PES HEVY2GARMIN-F04: the config file holds the Hevy key and Garmin credentials
     (
         "P01 config written with default file rights",
