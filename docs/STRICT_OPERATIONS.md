@@ -49,7 +49,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Gate | State | Evidence / what remains |
 | --- | --- | --- |
 | A snapshot and quarantine | done | `vercel.json` (both roots) deployment off, `next.config.ts` refuses Vercel builds, no publish path, `typescript/` private with `prepublishOnly` refusal |
-| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1036 tests incl. real Postgres, e2e through firewall + Postgres, 119 negative controls: the 108 of the go-live candidate (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8) plus N34–N38 from #13 and #14 and N39–N44 for the automatic-run record (IIOA-HEVY2GARMIN-01), each caught; the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
+| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1059 tests incl. real Postgres, e2e through firewall + Postgres, 119 negative controls: the 108 of the go-live candidate (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8) plus N34–N38 from #13 and #14 and N39–N44 for the automatic-run record (IIOA-HEVY2GARMIN-01), each caught; the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
 | C synthetic migration and full CI | done | `web/lib/db-qualification.db.test.ts` (fresh DB, previous fork-main schema, pg_dump/restore); all CI jobs |
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
@@ -63,7 +63,7 @@ already exists:
 
 | Part | Where | Cost | Notes |
 | --- | --- | --- | --- |
-| Dashboard + API | **Vercel Hobby**, Root Directory `web`, "Include files outside the Root Directory" on. Two projects: production (`hevy2garmin`, quarantined until the cutover; today still framework FastAPI at the repository root for the legacy app, switched to Next.js at Root Directory `web` and Node 22.x at the cutover) and staging (`hevy2garmin-staging`, synthetic previews only, §7a) | free (personal use) | `web/vercel.json` installs and builds the engine first (`installCommand`), automatic Git deployments off (each production deployment is created explicitly), one daily Vercel Cron |
+| Dashboard + API | **Vercel Hobby**, Root Directory `web`, "Include files outside the Root Directory" on. Two projects: production (`hevy2garmin`, quarantined until the cutover; today still framework FastAPI at the repository root for the legacy app, switched to Next.js at Root Directory `web` and Node 22.x at the cutover) and staging (`hevy2garmin-staging`, synthetic previews only, §7a) | free (personal use) | `web/vercel.json` installs and builds the engine first (`installCommand`), automatic Git deployments off (each production deployment is created explicitly, after the owner's `GO Deploy <sha>` and with a fixed read-back: OWNER_RUNBOOK.md block D), one daily Vercel Cron |
 | Database | **Neon free plan**: production = the existing database; staging = a **separate Neon project** (`green-smoke-61642188`), connected only to the staging project, Preview only | free | never a branch of production (it would copy credentials; the staging guard refuses it anyway) |
 | Garmin sign-in (production only) | `H2G_DIRECT_GARMIN_LOGIN=1`: the sign-in runs in the dashboard's own function, with the manual ticket sign-in as fallback. An own Cloudflare Worker (`GARMIN_LOGIN_WORKER_URL`) only if Garmin refuses both from Vercel | free | credentials never go to the shared upstream Worker; staging needs neither |
 | Scheduler | **Vercel Cron** (`web/vercel.json`): `GET /api/cron/sync` daily at 04:17 UTC with `Authorization: Bearer $CRON_SECRET` | free (Hobby: daily) | answered 423 until gate G step 2 (§8); more frequent runs would need an outside scheduler, which is not set up |
@@ -288,7 +288,7 @@ Gate G has two steps, never merged into one:
 
 **Automatic run record** (IIOA-HEVY2GARMIN-01).
 
-- **What is recorded.** Every authorised cron or webhook run writes one row to the dashboard's Sync log and one log line with the same fields:
+- **What is recorded.** Every authorised cron or webhook run that reaches the database writes one row to the dashboard's Sync log and one log line with the same fields (a run whose database is unreachable answers 503 and writes no row; a row whose write fails is logged as not written):
   - the label `cron · <outcome>` (or `webhook · <outcome>`);
   - the outcome is one of: locked, merged, nothing to do, waiting, needs review, refused, failed or unknown;
   - its synced, skipped and failed counts.

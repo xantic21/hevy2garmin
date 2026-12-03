@@ -82,6 +82,16 @@ describe("automatic run record: one sync_log row per authorised run", () => {
     expect(syncLogRows()).toEqual([[1, 2, 0, "cron · merged"]]);
   });
 
+  it.each([
+    ["pending", "cron · waiting"],
+    ["needs_review", "cron · needs review"],
+  ] as const)("a final %s result (no further candidate) counts itself as skipped too", async (status, label) => {
+    // A result without a workout id ends the candidate loop, so it is the final answer.
+    run.mockResolvedValueOnce({ ...result("pending"), hevyId: "a" }).mockResolvedValueOnce({ ...result(status, "x"), hevyId: null });
+    await call();
+    expect(syncLogRows()).toEqual([[0, 2, 0, label]]);
+  });
+
   it("an engine exception (500) is recorded as failed", async () => {
     run.mockRejectedValue(new Error("boom"));
     const res = await call();
@@ -121,6 +131,22 @@ describe("automatic run record: no workout data", () => {
     const written = JSON.stringify([syncLogRows(), info.mock.calls, error.mock.calls]);
     for (const value of Object.values(SECRET)) expect(written).not.toContain(String(value));
     expect(info).toHaveBeenCalledWith('[strict] automatic run: trigger=cron outcome="merged" synced=1 skipped=0 failed=0');
+  });
+
+  it("no log line or row carries CRON_SECRET, the bearer or the engine's reason, on any path", async () => {
+    const reason = "reason-with-private-detail-42";
+    for (const [status, why] of [["blocked", reason], ["failed", reason], ["blocked", "automatic strict sync is off until the owner activates it"]] as const) {
+      run.mockResolvedValueOnce(result(status, why));
+      await call();
+    }
+    run.mockRejectedValueOnce(new Error(reason));
+    await call();
+    failInsert = true;
+    run.mockResolvedValueOnce(result("failed", reason));
+    await call();
+    const logged = JSON.stringify([info.mock.calls, error.mock.calls, syncLogRows()]);
+    for (const secret of ["s3cret-cron", "Bearer s3cret-cron", reason, "owner activates"]) expect(logged).not.toContain(secret);
+    expect(info).toHaveBeenCalledTimes(5);
   });
 });
 

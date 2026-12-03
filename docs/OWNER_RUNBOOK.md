@@ -18,6 +18,7 @@ database. Every strict safeguard stays in place.
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
 | B | Go-live: B1 one commissioning approval, B2 one real manual activity | **done** (29.11.2026; B2 7/7 accepted) | C |
 | C | Automatic sync: your separate enable | **done** (29.11.2026, `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ`). Vercel Cron Jobs re-enabled by you on 29.11.2026. Evidence digest supplied by you (PR #11 comment 7256599798; F-H2G-04 closed). First scheduled run: invoked 30.11.2026 at 04:51 UTC, no warning or error logged (PR #11 comment 7269527254). Its HTTP status shows in Vercel → hevy2garmin → Logs | — |
+| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release | — |
 
 ## A — Production hardening (done)
 
@@ -98,6 +99,20 @@ Older workouts are never touched automatically.
 | 1 | you | Dashboard → Settings → **Sync start date**: from when on workouts are merged automatically, for example the day of your first sync. In Vercel, add `CRON_SECRET` (Production, Sensitive): a random password of at least 32 characters. Vercel's daily cron sends it. If block A step 1 disabled them, re-enable Settings → Cron Jobs (done 29.11.2026) |
 | 2 | you | PR #11: comment `GO Auto-Sync` |
 | 3 | Claude | Sets `H2G_STRICT_AUTOMATIC=enabled-by-owner` and redeploys. After the next daily run (04:17 UTC) it checks the runtime log read-only and reports. The first run was on 30.11.2026 at 04:51 UTC. Once IIOA-HEVY2GARMIN-01 is deployed, every run also shows in the dashboard's Sync log as `cron · <outcome>`, and you can read it there instead of in Vercel |
+
+## D — Releasing a runtime change: one step
+
+A merge to `main` changes no production deployment, because Vercel's Git deployments are off (`web/vercel.json`). A change reaches production only through this step (IIOA-HEVY2GARMIN-04).
+
+| # | Who | What |
+| --- | --- | --- |
+| 1 | you | Comment `GO Deploy <sha>` on the merged pull request, with the full 40-character merge commit on `main`. You can also give it in the Claude session. For a code-only release nothing else is needed. If a release also needs a variable, secret or setting change, its pull request names it, and that change stays a separate step of yours |
+| 2 | Claude | **Before** the deployment, it refuses if any of these fails: `<sha>` is on `main` and every job of main CI on it is green; the production variables, read by name only, are as you left them (the cutover set, no legacy-mode variable, `H2G_STRICT_STOP` unchanged); the current production deployment is recorded as the rollback candidate |
+| 3 | Claude | One production deployment of exactly `<sha>` |
+| 4 | Claude | **Fixed read-back**, read-only. A failure means stop and report, with no further step: (1) the deployment is READY, on `<sha>`, target production, and the production URL points to it; (2) the build log shows the build allowed by the cutover; (3) `GET /api/version` reports `<sha>`; (4) the runtime log shows `[strict] Garmin network firewall installed`; (5) `GET /api/cron/sync` without a bearer answers 401, so no sync is triggered |
+| 5 | Claude | One comment on the pull request with the deployment id, the five results and the rollback candidate |
+
+Rolling back works as described in the next section: in Vercel, promote the recorded rollback candidate.
 
 ## Stop and roll back (any time)
 
