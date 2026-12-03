@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import os
 import urllib.error
 import urllib.parse
@@ -18,10 +19,9 @@ POLICY = {
         "qa": ["quality.yml"],
         "schedules": {"safe-branch-cleanup.yml": 7, "nfl-data-vintages.yml": 1},
     },
-    "henning-hub": {
-        "qa": ["hacc-quality.yml"],
-        "schedules": {"safe-branch-cleanup.yml": 7, "hacc-maintenance.yml": 7},
-    },
+    # henning-hub no longer expects hacc-maintenance.yml: IIOA-GATEVECTOR-08 retires that weekly
+    # audit (T-02, 30.11.2026); coffee-lab keeps its own copy.
+    "henning-hub": {"qa": ["hacc-quality.yml"], "schedules": {"safe-branch-cleanup.yml": 7}},
     "stride": {"qa": ["stride-ci.yml"], "schedules": {"safe-branch-cleanup.yml": 7}},
     "garmin-chatgpt-cockpit": {
         "qa": ["offline-tests.yml"],
@@ -289,6 +289,226 @@ def readiness(repository, policy):
     return lines
 
 
+# At most 500 runs per day and repository; more is reported as truncated, never dropped silently.
+LEDGER_MAX_PAGES = 5
+# Seconds; when spent, no further jobs are read and the rest is reported as truncated.
+LEDGER_TIME_BUDGET = 150
+
+
+def job_minutes(job):
+    """Runner minutes of one job: duration rounded up per job, as ees_metrics.py (EES-08) counts
+    it; 0 for a skipped or zero-length job and, beyond ees_metrics.py, for a job that never got a
+    runner (identical on the observed data); None when the timestamps are missing (reported as
+    unknown, never 0)."""
+    if job.get("conclusion") == "skipped":
+        return 0
+    start, end = parse_date(job.get("started_at")), parse_date(job.get("completed_at"))
+    if start is None or end is None or end < start:
+        return None
+    if "runner_name" in job and not job["runner_name"]:
+        return 0  # the job never got a runner
+    return math.ceil((end - start).total_seconds() / 60)
+
+
+def _ledger_runs(repository, start):
+    """The day's runs (at most LEDGER_MAX_PAGES pages) and GitHub's total_count (None if absent)."""
+    end = start + timedelta(days=1, seconds=-1)
+    window = urllib.parse.quote(
+        start.strftime("%Y-%m-%dT%H:%M:%SZ") + ".." + end.strftime("%Y-%m-%dT%H:%M:%SZ")
+    )
+    runs, total = [], None
+    for page in range(1, LEDGER_MAX_PAGES + 1):
+        data = api(repository, "actions/runs?created=" + window + "&per_page=100&page=" + str(page))
+        if total is None:
+            # None when GitHub sends no count: reported as unknown, never as complete.
+            total = data.get("total_count")
+        batch = data.get("workflow_runs", [])
+        runs.extend(batch)
+        if len(batch) < 100 or (total is not None and len(runs) >= total):
+            break
+    return runs, total
+
+
+def _ledger_add_run(repository, run, rows, notes):
+    """Read one completed run's jobs and add it to its (workflow, event) row."""
+    data = api(repository, "actions/runs/" + str(run["id"]) + "/jobs?filter=all&per_page=100")
+    jobs = data.get("jobs", [])
+    if data.get("total_count", len(jobs)) > len(jobs):
+        notes["truncated_job_lists"] += 1
+    attempt = run.get("run_attempt") or 1
+    latest = [j for j in jobs if (j.get("run_attempt") or 1) == attempt]
+    all_minutes = [job_minutes(j) for j in jobs]
+    latest_minutes = [job_minutes(j) for j in latest]
+    skipped = sum(1 for j in latest if j.get("conclusion") == "skipped")
+    key = (run.get("path") or "?", run.get("event") or "?")
+    row = rows.setdefault(
+        key,
+        {
+            "runs": 0,
+            "reruns": 0,
+            "jobs_run": 0,
+            "jobs_skipped": 0,
+            "minutes": 0,
+            "minutes_all_attempts": 0,
+            "profile": {},
+        },
+    )
+    row["runs"] += 1
+    row["reruns"] += attempt - 1
+    row["jobs_run"] += len(latest) - skipped
+    row["jobs_skipped"] += skipped
+    row["minutes"] += sum(m for m in latest_minutes if m)
+    row["minutes_all_attempts"] += sum(m for m in all_minutes if m)
+    row["profile"][len(latest) - skipped] = row["profile"].get(len(latest) - skipped, 0) + 1
+    notes["unknown_jobs"] += sum(1 for m in all_minutes if m is None)
+
+
+def _ledger_gaps(notes, runs, total):
+    """Everything the ledger could not count, so a partial day is never read as complete."""
+    gaps = []
+    if notes["unknown_jobs"]:
+        gaps.append(str(notes["unknown_jobs"]) + " job(s) without timestamps (not counted)")
+    if notes["incomplete_runs"]:
+        gaps.append(str(notes["incomplete_runs"]) + " run(s) not completed yet (not counted)")
+    if notes["undated_runs"]:
+        gaps.append(
+            str(notes["undated_runs"]) + " run(s) without a readable creation time (not counted)"
+        )
+    if notes["truncated_job_lists"]:
+        gaps.append(
+            "**truncated**: "
+            + str(notes["truncated_job_lists"])
+            + " run(s) with more than 100 jobs, the rest not read"
+        )
+    if notes["budget_skipped_runs"]:
+        gaps.append(
+            "**truncated by the time budget** ("
+            + str(LEDGER_TIME_BUDGET)
+            + " s): "
+            + str(notes["budget_skipped_runs"])
+            + " run(s) not read"
+        )
+    if total is None:
+        gaps.append(
+            "**run count unknown**: the API sent no total_count; " + str(len(runs)) + " runs listed"
+        )
+    elif len(runs) < total:
+        gaps.append("**truncated**: " + str(len(runs)) + " of " + str(total) + " runs listed")
+    return gaps
+
+
+def ledger(repository, now, clock=None):
+    """Runner-minutes ledger for the previous full UTC day (IIOA-PORTFOLIO-16), per workflow and
+    event.
+
+    Minutes use the EES-08 method (latest attempt, each job rounded up), so they compare with
+    ees_metrics.py; minutes of all attempts (re-runs included) are shown beside them. The jobs-run
+    profile ('2x3, 1x1': two runs ran 3 jobs, one ran 1) counts the latest attempt only, so a
+    classified short path stays visible even after a re-run. Run and job metadata only, never logs
+    or names chosen at run time. A lower bound: runs still open at collection time and later
+    re-runs are not counted on any day."""
+    clock = clock or (lambda: datetime.now(timezone.utc))
+    deadline = clock() + timedelta(seconds=LEDGER_TIME_BUDGET)
+    day = (now - timedelta(days=1)).date()
+    start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+    runs, total = _ledger_runs(repository, start)
+    rows = {}
+    notes = {
+        "unknown_jobs": 0,
+        "incomplete_runs": 0,
+        "undated_runs": 0,
+        "truncated_job_lists": 0,
+        "budget_skipped_runs": 0,
+    }
+    for run in runs:
+        created = parse_date(run.get("created_at"))
+        if created is None:
+            notes["undated_runs"] += 1
+            continue
+        if not start <= created < start + timedelta(days=1):
+            continue
+        if run.get("status") != "completed":
+            notes["incomplete_runs"] += 1
+            continue
+        if clock() >= deadline:
+            notes["budget_skipped_runs"] += 1
+            continue
+        _ledger_add_run(repository, run, rows, notes)
+    lines = [
+        "",
+        "### Runner-minutes ledger " + day.isoformat() + " (UTC)",
+        "",
+        (
+            "Estimate from job timestamps by the EES-08 method (latest attempt, each job rounded up to "
+            "a whole minute); all attempts beside it. Runner minutes, not billing: no OS multiplier, "
+            "and public repositories are not billed. A lower bound: runs open at collection time and "
+            "later re-runs are not counted. Jobs-run profile: runs x jobs run in the latest attempt."
+        ),
+        "",
+        (
+            "| Workflow | Event | Runs | Re-runs | Jobs run | Jobs skipped | Jobs-run profile "
+            "| Minutes | Minutes, all attempts |"
+        ),
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for (wf, event), r in sorted(
+        rows.items(), key=lambda kv: (-kv[1]["minutes_all_attempts"], kv[0])
+    ):
+        profile = ", ".join(
+            str(c) + "x" + str(j) for j, c in sorted(r["profile"].items(), reverse=True)
+        )
+        cells = [
+            wf.split("/")[-1],
+            event,
+            str(r["runs"]),
+            str(r["reruns"]),
+            str(r["jobs_run"]),
+            str(r["jobs_skipped"]),
+            profile,
+            str(r["minutes"]),
+            str(r["minutes_all_attempts"]),
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
+    if not rows:
+        lines.append("| none | - | 0 | 0 | 0 | 0 | - | 0 | 0 |")
+    gaps = _ledger_gaps(notes, runs, total)
+    minutes = sum(r["minutes"] for r in rows.values())
+    minutes_all = sum(r["minutes_all_attempts"] for r in rows.values())
+    lines.append("")
+    lines.append(
+        "**Total:** "
+        + str(sum(r["runs"] for r in rows.values()))
+        + " completed runs, "
+        + str(minutes)
+        + " minutes ("
+        + str(minutes_all)
+        + " with all attempts)"
+        + ("; " + "; ".join(gaps) if gaps else "")
+        + "."
+    )
+    record = {
+        "day": day.isoformat(),
+        "repository": repository,
+        "method": "EES-08 (latest attempt, per-job ceiling); all attempts beside",
+        "minutes": minutes,
+        "minutes_all_attempts": minutes_all,
+        "rows": [
+            dict(
+                workflow=k[0],
+                event=k[1],
+                **{**v, "profile": {str(j): c for j, c in sorted(v["profile"].items())}},
+            )
+            for k, v in sorted(rows.items())
+        ],
+        "runs_listed": len(runs),
+        "runs_total": total,
+        **notes,
+    }
+    lines.append("")
+    lines.append("LEDGER-JSON " + json.dumps(record, sort_keys=True, separators=(",", ":")))
+    return lines
+
+
 def summarize(lines):
     output = "\n".join(lines) + "\n"
     print(output)
@@ -331,7 +551,14 @@ def main():
             )
         except API_ERRORS as exc:
             output.append("Issue synchronisation unavailable: " + type(exc).__name__)
+    # The health result is written before the ledger starts, so a slow ledger cannot lose it.
     summarize(output)
+    try:
+        summarize(ledger(repository, now))
+    except API_ERRORS as exc:
+        # The ledger is informational and never changes the health result; any other exception
+        # is a defect and fails the job loudly, as everywhere in this file.
+        summarize(["", "Runner-minutes ledger unavailable: " + type(exc).__name__])
 
 
 if __name__ == "__main__":

@@ -11,8 +11,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "..");
-const SCROLLABLE = /overflow-(?:x-|y-)?auto/;
-const SCROLLABLE_ALL = /overflow-(?:x-|y-)?auto/g;
+const SCROLLABLE = /overflow-(?:x-|y-)?(?:auto|scroll)/;
+const SCROLLABLE_ALL = /overflow-(?:x-|y-)?(?:auto|scroll)/g;
+// An inline style that makes an element scrollable: this check cannot read it, so it fails.
+const STYLE_SCROLL = /overflow[XY]?\s*:\s*["'`]?(?:auto|scroll)/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -42,9 +44,10 @@ describe("scrollable regions are keyboard-focusable and named", () => {
 
   it.each(files.map((f) => [path.relative(ROOT, f), f]))("%s", (_rel, file) => {
     const text = readFileSync(file, "utf8");
-    // Fail closed: every overflow-*auto in the file must sit in a className="…" this check
-    // parses. A form it cannot read (a template string, cn(), a style object) fails here
-    // instead of passing unchecked.
+    // Fail closed: every overflow-*auto/scroll class in the file must sit in a className="…"
+    // this check parses. A form it cannot read (a template string, cn()) fails the count
+    // instead of passing unchecked, and a scrollable inline style fails outright.
+    expect(text).not.toMatch(STYLE_SCROLL);
     const parsed = scrollableTags(text).reduce((n, tag) => n + (tag.match(SCROLLABLE_ALL)?.length ?? 0), 0);
     expect(parsed).toBe(text.match(SCROLLABLE_ALL)?.length ?? 0);
     for (const tag of scrollableTags(text)) {
@@ -63,5 +66,8 @@ describe("scrollable regions are keyboard-focusable and named", () => {
     const unparsed = "<div className={`overflow-x-auto ${x}`}>";
     expect(scrollableTags(unparsed)).toHaveLength(0);
     expect(unparsed.match(SCROLLABLE_ALL)).toHaveLength(1);
+    expect(scrollableTags('<div className="overflow-y-scroll">')).toHaveLength(1);
+    for (const style of ['style={{ overflow: "auto" }}', "style={{overflowX:'scroll'}}"]) expect(style).toMatch(STYLE_SCROLL);
+    expect('style={{ overflow: "hidden" }}').not.toMatch(STYLE_SCROLL);
   });
 });
