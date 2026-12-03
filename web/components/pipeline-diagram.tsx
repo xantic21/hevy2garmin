@@ -43,7 +43,7 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
         <span className="text-xs text-text-muted">— how a workout reaches Garmin</span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pipeline diagram">
         <svg
           viewBox="0 0 852 352"
           role="img"

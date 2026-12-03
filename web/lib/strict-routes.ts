@@ -223,11 +223,6 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
 }
 
 /**
- * GET /api/cron/sync and POST /api/cron/webhook in strict mode. Bearer
- * CRON_SECRET only (constant-time). Locked (423) until the owner gate is set,
- * and then never more than the strict engine allows.
- */
-/**
  * IIOA-HEVY2GARMIN-01: what one automatic run (cron, webhook) did, as a fixed
  * category. It is all that is recorded about the run, with three counts: never a
  * workout id, title, activity or Garmin value. Every engine status maps to one
@@ -281,6 +276,11 @@ async function recordAutomaticRun(sql: Sql, trigger: "cron" | "webhook", outcome
   }
 }
 
+/**
+ * GET /api/cron/sync and POST /api/cron/webhook in strict mode. Bearer
+ * CRON_SECRET only (constant-time). Locked (423) until the owner gate is set,
+ * and then never more than the strict engine allows.
+ */
 export async function strictAutomaticRoute(request: Request, trigger: "cron" | "webhook"): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET ?? "";
   if (!secret) return NextResponse.json({ ok: false, error: "CRON_SECRET is unset." }, { status: 503 });
