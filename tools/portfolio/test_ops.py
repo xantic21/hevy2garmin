@@ -1,5 +1,6 @@
 """Network-free tests for the portfolio GitHub-only monitoring control plane."""
 
+import http.client
 import io
 import json
 import os
@@ -92,7 +93,7 @@ class SafetyTests(unittest.TestCase):
             RuntimeError("Missing job-scoped GITHUB_TOKEN"),
             KeyError("workflow_runs"),
             # A truncated response (Content-Length or chunked): an HTTPException, not an OSError.
-            ops.http.client.IncompleteRead(b"{", 10),
+            http.client.IncompleteRead(b"{", 10),
         ):
             with self.subTest(error=type(error).__name__):
                 with patch.object(ops, "api", side_effect=error):
@@ -538,7 +539,7 @@ class LedgerTests(unittest.TestCase):
         text, _ = self.health_main("health-audit", RuntimeError("boom"))
         self.assertIn("**QA stride-ci.yml**: BLOCKER", text)
         # A truncated response while the ledger reads is an API failure, not a defect.
-        text, _ = self.health_main("health", ops.http.client.IncompleteRead(b"", 5))
+        text, _ = self.health_main("health", http.client.IncompleteRead(b"", 5))
         self.assertIn("Runner-minutes ledger unavailable: IncompleteRead", text)
 
     def test_a_ledger_defect_fails_loudly_after_the_health_result(self):
