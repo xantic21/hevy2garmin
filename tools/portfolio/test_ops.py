@@ -1,6 +1,7 @@
 """Network-free tests for the portfolio GitHub-only monitoring control plane."""
 
 import io
+import json
 import os
 import unittest
 import urllib.error
@@ -321,6 +322,245 @@ class IssueSyncScopeTests(unittest.TestCase):
         logs, mocked = self.sync([{"has_issues": False}], True)
         self.assertEqual(logs, ["Issues disabled; no issue mutation (xantic21/coffee-lab)"])
         self.assertEqual(mocked.call_count, 1)
+
+
+class LedgerTests(unittest.TestCase):
+    """IIOA-PORTFOLIO-16: daily runner-minutes ledger from run and job metadata (network-free)."""
+
+    DAY = datetime(2026, 12, 19, tzinfo=timezone.utc)
+
+    def job(self, seconds, conclusion="success", attempt=1, runner="GitHub Actions 1"):
+        start = self.DAY + timedelta(hours=10)
+        return {
+            "conclusion": conclusion,
+            "run_attempt": attempt,
+            "runner_name": runner,
+            "started_at": start.isoformat(),
+            "completed_at": (start + timedelta(seconds=seconds)).isoformat(),
+        }
+
+    def run_row(
+        self,
+        rid,
+        at=None,
+        status="completed",
+        path=".github/workflows/ci.yml",
+        event="push",
+        attempt=1,
+    ):
+        return {
+            "id": rid,
+            "status": status,
+            "path": path,
+            "event": event,
+            "run_attempt": attempt,
+            "name": "Title from run-name",
+            "created_at": (at or self.DAY + timedelta(hours=10)).isoformat(),
+        }
+
+    def fake(self, runs, jobs, total=None, job_totals=None):
+        calls = []
+
+        def answer(repository, path, method="GET", payload=None):
+            calls.append(path)
+            self.assertEqual(method, "GET")
+            if path.startswith("actions/runs?"):
+                page = int(path.rsplit("page=", 1)[1])
+                return {
+                    "total_count": len(runs) if total is None else total,
+                    "workflow_runs": runs[(page - 1) * 100 : page * 100],
+                }
+            rid = int(path.split("/")[2])
+            return {"total_count": (job_totals or {}).get(rid, len(jobs[rid])), "jobs": jobs[rid]}
+
+        return answer, calls
+
+    def ledger(self, runs, jobs, clock=None, **kw):
+        answer, calls = self.fake(runs, jobs, **kw)
+        with patch.object(ops, "api", side_effect=answer):
+            lines = ops.ledger("xantic21/stride", NOW, clock=clock)
+        line = next(x for x in lines if x.startswith("LEDGER-JSON "))
+        return lines, json.loads(line.split(" ", 1)[1]), calls
+
+    def test_job_minutes_follow_the_ees08_method(self):
+        self.assertEqual(ops.job_minutes(self.job(61)), 2)
+        self.assertEqual(ops.job_minutes(self.job(0)), 0)  # zero length: 0, as ees_metrics.py
+        self.assertEqual(ops.job_minutes(self.job(600, "skipped")), 0)
+        self.assertEqual(ops.job_minutes(self.job(600, runner=None)), 0)  # never got a runner
+        self.assertIsNone(
+            ops.job_minutes({"conclusion": "success", "started_at": None, "completed_at": None})
+        )
+
+    def test_window_boundaries_query_and_single_page(self):
+        runs = [
+            self.run_row(1, self.DAY),
+            self.run_row(2, self.DAY + timedelta(hours=23, minutes=59, seconds=59)),
+            self.run_row(3, self.DAY + timedelta(days=1)),
+            self.run_row(4, self.DAY - timedelta(seconds=1)),
+        ]
+        jobs = {i: [self.job(30)] for i in (1, 2, 3, 4)}
+        _, record, calls = self.ledger(runs, jobs)
+        self.assertEqual(record["minutes"], 2)  # runs 1 and 2 only
+        self.assertFalse(any(c.startswith(("actions/runs/3/", "actions/runs/4/")) for c in calls))
+        self.assertEqual(
+            calls[0],
+            "actions/runs?created=2026-12-19T00%3A00%3A00Z..2026-12-19T23%3A59%3A59Z"
+            "&per_page=100&page=1",
+        )
+        self.assertEqual(sum(1 for c in calls if c.startswith("actions/runs?")), 1)
+        self.assertTrue(all(c.endswith("/jobs?filter=all&per_page=100") for c in calls[1:]))
+
+    def test_reruns_count_in_all_attempts_but_not_in_the_profile(self):
+        runs = [self.run_row(1, attempt=3), self.run_row(2)]
+        jobs = {
+            1: [
+                self.job(90, attempt=1),
+                self.job(90, attempt=1),
+                self.job(90, attempt=2),
+                self.job(90, attempt=2),
+                self.job(30, attempt=3),
+                self.job(5, "skipped", attempt=3),
+            ],
+            2: [self.job(30), self.job(30), self.job(5, "skipped")],
+        }
+        lines, record, _ = self.ledger(runs, jobs)
+        row = record["rows"][0]
+        self.assertEqual(
+            (row["runs"], row["reruns"], row["jobs_run"], row["jobs_skipped"]), (2, 2, 3, 2)
+        )
+        self.assertEqual(row["profile"], {"1": 1, "2": 1})  # latest attempts: 1 and 2 jobs run
+        self.assertEqual((row["minutes"], row["minutes_all_attempts"]), (3, 11))
+        self.assertIn("| ci.yml | push | 2 | 2 | 3 | 2 | 1x2, 1x1 | 3 | 11 |", lines)
+        self.assertNotIn("Title from run-name", "\n".join(lines))  # no run-time names
+
+    def test_gaps_are_reported_not_hidden(self):
+        runs = [
+            self.run_row(1),
+            self.run_row(2, status="in_progress"),
+            {**self.run_row(3), "created_at": "garbage"},
+            self.run_row(4),
+        ]
+        jobs = {
+            1: [
+                {
+                    "conclusion": "success",
+                    "run_attempt": 1,
+                    "started_at": None,
+                    "completed_at": None,
+                }
+            ],
+            4: [self.job(30)] * 100,
+        }
+        text = "\n".join(self.ledger(runs, jobs, job_totals={4: 150})[0])
+        for gap in (
+            "1 job(s) without timestamps",
+            "1 run(s) not completed yet",
+            "1 run(s) without a readable creation time",
+            "**truncated**: 1 run(s) with more than 100 jobs",
+        ):
+            self.assertIn(gap, text)
+
+    def test_a_missing_total_count_is_reported_not_taken_as_complete(self):
+        answer, _ = self.fake([self.run_row(1)], {1: [self.job(30)]})
+
+        def no_count(repository, path, method="GET", payload=None):
+            data = answer(repository, path, method, payload)
+            if path.startswith("actions/runs?"):
+                data = {k: v for k, v in data.items() if k != "total_count"}
+            return data
+
+        with patch.object(ops, "api", side_effect=no_count):
+            text = "\n".join(ops.ledger("xantic21/stride", NOW))
+        self.assertIn("**run count unknown**", text)
+
+    def test_listing_cap_and_time_budget_truncate_visibly(self):
+        runs = [self.run_row(i) for i in range(1, 501)]
+        jobs = {i: [self.job(30)] for i in range(1, 501)}
+        ticks = iter(range(10000))
+
+        def clock():  # one second per call
+            return self.DAY + timedelta(seconds=next(ticks))
+
+        lines, record, calls = self.ledger(runs, jobs, clock=clock, total=650)
+        self.assertEqual(
+            sum(1 for c in calls if c.startswith("actions/runs?")), ops.LEDGER_MAX_PAGES
+        )
+        self.assertGreater(record["budget_skipped_runs"], 0)
+        self.assertLess(sum(1 for c in calls if "/jobs?" in c), 500)
+        text = "\n".join(lines)
+        self.assertIn("truncated by the time budget", text)
+        self.assertIn("**truncated**: 500 of 650 runs listed", text)
+
+    def health_main(self, mode, ledger_effect):
+        env = {
+            "GITHUB_REPOSITORY": "xantic21/stride",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_EVENT_NAME": "schedule" if mode == "health" else "workflow_dispatch",
+        }
+        out = io.StringIO()
+        blocker = ({"qa:stride-ci.yml": True}, [("QA stride-ci.yml", "BLOCKER")])
+        with (
+            patch.dict(os.environ, env),
+            patch("sys.argv", ["ops.py", "--mode", mode]),
+            patch.object(ops, "checks", return_value=blocker),
+            patch.object(
+                ops, "issue_sync", return_value=["Opened #7 for qa:stride-ci.yml"]
+            ) as sync,
+            patch.object(
+                ops, "ledger", side_effect=self.after_health(out, ledger_effect, mode == "health")
+            ),
+            patch("sys.stdout", out),
+        ):
+            ops.main()
+        return out.getvalue(), sync
+
+    def after_health(self, out, effect, transitions):
+        """The ledger may start only after the health block, and in health mode the issue
+        transitions, are written."""
+
+        def ledger(repository, now):
+            self.assertIn("**QA stride-ci.yml**: BLOCKER", out.getvalue())
+            if transitions:
+                self.assertIn("Opened #7 for qa:stride-ci.yml", out.getvalue())
+            raise effect
+
+        return ledger
+
+    def test_a_ledger_failure_never_changes_the_health_result_or_issue_transitions(self):
+        text, sync = self.health_main("health", RuntimeError("boom"))
+        sync.assert_called_once()
+        self.assertIn("Opened #7 for qa:stride-ci.yml", text)
+        self.assertIn("Runner-minutes ledger unavailable: RuntimeError", text)
+        # The health result is written before the ledger.
+        self.assertLess(text.index("Opened #7"), text.index("ledger unavailable"))
+        text, _ = self.health_main("health-audit", RuntimeError("boom"))
+        self.assertIn("**QA stride-ci.yml**: BLOCKER", text)
+
+    def test_a_ledger_defect_fails_loudly_after_the_health_result(self):
+        # This fork's API_ERRORS semantics: an exception outside the expected API failures is a
+        # defect and is not swallowed, but the health result and transitions are already out.
+        out = io.StringIO()
+        with patch("sys.stdout", out), self.assertRaises(ZeroDivisionError):
+            env = {
+                "GITHUB_REPOSITORY": "xantic21/stride",
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule",
+            }
+            blocker = ({"qa:stride-ci.yml": True}, [("QA stride-ci.yml", "BLOCKER")])
+            with (
+                patch.dict(os.environ, env),
+                patch("sys.argv", ["ops.py", "--mode", "health"]),
+                patch.object(ops, "checks", return_value=blocker),
+                patch.object(ops, "issue_sync", return_value=["Opened #7 for qa:stride-ci.yml"]),
+                patch.object(ops, "ledger", side_effect=ZeroDivisionError()),
+            ):
+                ops.main()
+        self.assertIn("Opened #7 for qa:stride-ci.yml", out.getvalue())
+
+    def test_hub_no_longer_expects_its_retired_maintenance_audit(self):
+        # IIOA-GATEVECTOR-08, T-02; coffee-lab keeps its own copy.
+        self.assertNotIn("hacc-maintenance.yml", ops.POLICY["henning-hub"]["schedules"])
+        self.assertIn("hacc-maintenance.yml", ops.POLICY["coffee-lab"]["schedules"])
 
 
 if __name__ == "__main__":
