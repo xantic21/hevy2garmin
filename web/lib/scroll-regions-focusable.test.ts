@@ -17,6 +17,10 @@ const SCROLLABLE_ALL = /overflow-(?:x-|y-)?(?:auto|scroll)/g;
 // or line end. Only a literal non-scrolling value is readable; anything else fails.
 const STYLE_OVERFLOW_ALL = /overflow[XY]?\s*:\s*([^,}\n]+)/g;
 const NON_SCROLLING = /^(["'`])(?:hidden|visible|clip)\1$/;
+// The shorthand property `{ overflow }` or `{ overflowX, … }` takes its value from a variable,
+// which this check cannot read, so it fails too. A style spread from another module stays a
+// per-file limit; gate E's axe scan covers that case at runtime.
+const STYLE_OVERFLOW_SHORTHAND_ALL = /[{,]\s*overflow[XY]?\s*(?=[,}])/g;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -52,6 +56,9 @@ export function violations(text: string): string[] {
   if (parsed !== raw) out.push(`unparsed scrollable class (${raw - parsed} of ${raw})`);
   for (const m of text.matchAll(STYLE_OVERFLOW_ALL)) {
     if (!NON_SCROLLING.test(m[1].trim())) out.push(`inline overflow style: ${m[0].trim()}`);
+  }
+  for (const m of text.matchAll(STYLE_OVERFLOW_SHORTHAND_ALL)) {
+    out.push(`inline overflow shorthand: ${m[0].replace(/^[{,]\s*/, "").trim()}`);
   }
   for (const tag of tags) {
     if (!tag.includes("tabIndex={0}")) out.push(`no tabIndex={0}: ${tag}`);
@@ -111,6 +118,9 @@ describe("the rule itself (positive and negative cases)", () => {
       'style={{ overflowY: "overlay" }}',
       'style={{ overflow: wide ? "auto" : "hidden" }}',
       "style={{ overflow: mode }}",
+      "style={{ overflow }}",
+      "style={{ color, overflowX }}",
+      "style={{ overflowY, color }}",
     ]) {
       expect(violations(style)).toHaveLength(1);
     }
