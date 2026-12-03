@@ -13,8 +13,10 @@ import { describe, expect, it } from "vitest";
 const ROOT = path.resolve(__dirname, "..");
 const SCROLLABLE = /overflow-(?:x-|y-)?(?:auto|scroll)/;
 const SCROLLABLE_ALL = /overflow-(?:x-|y-)?(?:auto|scroll)/g;
-// An inline style that makes an element scrollable: this check cannot read it, so it fails.
-const STYLE_SCROLL = /overflow[XY]?\s*:\s*["'`]?(?:auto|scroll)/;
+// Every inline overflow, overflowX or overflowY property and its value, up to a comma, brace
+// or line end. Only a literal non-scrolling value is readable; anything else fails.
+const STYLE_OVERFLOW_ALL = /overflow[XY]?\s*:\s*([^,}\n]+)/g;
+const NON_SCROLLING = /^(["'`])(?:hidden|visible|clip)\1$/;
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -24,7 +26,7 @@ function sources(dir: string): string[] {
   });
 }
 
-/** The JSX opening tags whose className makes them scrollable. */
+/** The JSX opening tags whose className="…" makes them scrollable. */
 function scrollableTags(text: string): string[] {
   const tags: string[] = [];
   for (const m of text.matchAll(/<[A-Za-z][^<>]*?className="[^"]*"[^<>]*>/g)) {
@@ -32,6 +34,31 @@ function scrollableTags(text: string): string[] {
     if (SCROLLABLE.test(className)) tags.push(m[0]);
   }
   return tags;
+}
+
+/**
+ * Everything in one source file that breaks the rule, fail-closed:
+ * - an overflow-*auto/scroll class outside a className="…" this check parses
+ *   (a template string, cn(), clsx()) cannot be checked, so it is a violation;
+ * - an inline overflow style whose value is not a literal hidden, visible or clip
+ *   (auto, scroll, overlay, a ternary, a variable) is a violation;
+ * - a parsed scrollable tag needs tabIndex={0}, role="region" and an aria-label.
+ */
+export function violations(text: string): string[] {
+  const out: string[] = [];
+  const tags = scrollableTags(text);
+  const parsed = tags.reduce((n, tag) => n + (tag.match(SCROLLABLE_ALL)?.length ?? 0), 0);
+  const raw = text.match(SCROLLABLE_ALL)?.length ?? 0;
+  if (parsed !== raw) out.push(`unparsed scrollable class (${raw - parsed} of ${raw})`);
+  for (const m of text.matchAll(STYLE_OVERFLOW_ALL)) {
+    if (!NON_SCROLLING.test(m[1].trim())) out.push(`inline overflow style: ${m[0].trim()}`);
+  }
+  for (const tag of tags) {
+    if (!tag.includes("tabIndex={0}")) out.push(`no tabIndex={0}: ${tag}`);
+    if (!tag.includes('role="region"')) out.push(`no role="region": ${tag}`);
+    if (!/aria-label="[^"]+"/.test(tag)) out.push(`no aria-label: ${tag}`);
+  }
+  return out;
 }
 
 describe("scrollable regions are keyboard-focusable and named", () => {
@@ -43,31 +70,49 @@ describe("scrollable regions are keyboard-focusable and named", () => {
   });
 
   it.each(files.map((f) => [path.relative(ROOT, f), f]))("%s", (_rel, file) => {
-    const text = readFileSync(file, "utf8");
-    // Fail closed: every overflow-*auto/scroll class in the file must sit in a className="…"
-    // this check parses. A form it cannot read (a template string, cn()) fails the count
-    // instead of passing unchecked, and a scrollable inline style fails outright.
-    expect(text).not.toMatch(STYLE_SCROLL);
-    const parsed = scrollableTags(text).reduce((n, tag) => n + (tag.match(SCROLLABLE_ALL)?.length ?? 0), 0);
-    expect(parsed).toBe(text.match(SCROLLABLE_ALL)?.length ?? 0);
-    for (const tag of scrollableTags(text)) {
-      expect(tag).toContain("tabIndex={0}");
-      expect(tag).toContain('role="region"');
-      expect(tag).toMatch(/aria-label="[^"]+"/);
+    expect(violations(readFileSync(file, "utf8"))).toEqual([]);
+  });
+});
+
+describe("the rule itself (positive and negative cases)", () => {
+  const ok = '<div className="overflow-x-auto rounded" tabIndex={0} role="region" aria-label="Log">';
+
+  it("accepts a focusable, named wrapper and a non-scrolling style", () => {
+    expect(violations(ok)).toEqual([]);
+    expect(violations('<div className="overflow-y-scroll" tabIndex={0} role="region" aria-label="X">')).toEqual([]);
+    for (const style of ['style={{ overflow: "hidden" }}', "style={{overflowX:'visible'}}", "style={{ overflowY: `clip` }}"]) {
+      expect(violations(style)).toEqual([]);
+    }
+    expect(violations('<div className="overflow-hidden rounded">')).toEqual([]);
+  });
+
+  it("flags a wrapper without focus, role or name", () => {
+    expect(violations('<div className="overflow-x-auto rounded">')).toHaveLength(3);
+    expect(violations('<div className="overflow-x-auto" tabIndex={0} role="region">')).toEqual([
+      'no aria-label: <div className="overflow-x-auto" tabIndex={0} role="region">',
+    ]);
+  });
+
+  it("flags scrollable classes it cannot parse", () => {
+    for (const form of [
+      "<div className={`overflow-x-auto ${x}`}>",
+      '<div className={cn("overflow-y-scroll", x)}>',
+      '<div className={clsx("rounded", "overflow-auto")}>',
+    ]) {
+      expect(form.match(SCROLLABLE_ALL)).toHaveLength(1);
+      expect(violations(form)).toEqual(["unparsed scrollable class (1 of 1)"]);
     }
   });
 
-  it("flags a wrapper without focus", () => {
-    expect(scrollableTags('<div className="overflow-x-auto rounded">')).toHaveLength(1);
-    expect(scrollableTags('<div className="rounded">')).toHaveLength(0);
-  });
-
-  it("does not parse other forms, so they fail the per-file count instead of passing unchecked", () => {
-    const unparsed = "<div className={`overflow-x-auto ${x}`}>";
-    expect(scrollableTags(unparsed)).toHaveLength(0);
-    expect(unparsed.match(SCROLLABLE_ALL)).toHaveLength(1);
-    expect(scrollableTags('<div className="overflow-y-scroll">')).toHaveLength(1);
-    for (const style of ['style={{ overflow: "auto" }}', "style={{overflowX:'scroll'}}"]) expect(style).toMatch(STYLE_SCROLL);
-    expect('style={{ overflow: "hidden" }}').not.toMatch(STYLE_SCROLL);
+  it("flags every inline overflow style that is not a literal hidden, visible or clip", () => {
+    for (const style of [
+      'style={{ overflow: "auto" }}',
+      "style={{overflowX:'scroll'}}",
+      'style={{ overflowY: "overlay" }}',
+      'style={{ overflow: wide ? "auto" : "hidden" }}',
+      "style={{ overflow: mode }}",
+    ]) {
+      expect(violations(style)).toHaveLength(1);
+    }
   });
 });

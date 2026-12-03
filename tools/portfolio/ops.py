@@ -2,6 +2,7 @@
 """Read-only portfolio health/release intelligence; optionally dedupe CI blocker issues."""
 
 import argparse
+import http.client
 import json
 import math
 import os
@@ -39,10 +40,19 @@ FIRST_RUN_GRACE_END = datetime(2026, 12, 8, tzinfo=timezone.utc)
 BLOCKER_PREFIX = "[Portfolio CI]"
 REQUEST_TIMEOUT = 20
 # Failures a read-only GitHub check can meet: transport/HTTP (URLError and HTTPError are
-# OSError), undecodable JSON (ValueError), a missing token (RuntimeError) and an unexpected
+# OSError; a truncated body raises http.client.IncompleteRead, an HTTPException that is not
+# an OSError), undecodable JSON (ValueError), a missing token (RuntimeError) and an unexpected
 # response shape. They are reported as "unknown", which never opens or closes an issue; any
 # other exception is a defect and fails the job loudly instead of being swallowed.
-API_ERRORS = (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError)
+API_ERRORS = (
+    OSError,
+    http.client.HTTPException,
+    ValueError,
+    RuntimeError,
+    KeyError,
+    TypeError,
+    AttributeError,
+)
 
 
 def parse_date(raw):
