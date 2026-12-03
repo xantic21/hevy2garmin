@@ -91,6 +91,8 @@ class SafetyTests(unittest.TestCase):
             ValueError("bad json"),
             RuntimeError("Missing job-scoped GITHUB_TOKEN"),
             KeyError("workflow_runs"),
+            # A truncated response (Content-Length or chunked): an HTTPException, not an OSError.
+            ops.http.client.IncompleteRead(b"{", 10),
         ):
             with self.subTest(error=type(error).__name__):
                 with patch.object(ops, "api", side_effect=error):
@@ -535,6 +537,9 @@ class LedgerTests(unittest.TestCase):
         self.assertLess(text.index("Opened #7"), text.index("ledger unavailable"))
         text, _ = self.health_main("health-audit", RuntimeError("boom"))
         self.assertIn("**QA stride-ci.yml**: BLOCKER", text)
+        # A truncated response while the ledger reads is an API failure, not a defect.
+        text, _ = self.health_main("health", ops.http.client.IncompleteRead(b"", 5))
+        self.assertIn("Runner-minutes ledger unavailable: IncompleteRead", text)
 
     def test_a_ledger_defect_fails_loudly_after_the_health_result(self):
         # This fork's API_ERRORS semantics: an exception outside the expected API failures is a
