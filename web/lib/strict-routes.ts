@@ -9,12 +9,13 @@
  */
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { STRICT_FIRST_SYNC_REQUIRED, type StrictSyncResult, type StrictTrigger } from "hevy2garmin";
+import { recordSyncRun, STRICT_FIRST_SYNC_REQUIRED, type StrictSyncResult, type StrictTrigger } from "hevy2garmin";
 import { authEnabled, productionRuntime, SESSION_COOKIE, verifySession } from "./auth";
 import { bearerMatches } from "./bearer";
 import { getDb } from "./db";
 import { getSessionEpoch } from "./session-epoch";
 import { runStrictSync, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_START_DATE_REQUIRED, type StrictRouteOptions } from "./strict-sync";
+import { postgresSyncStore } from "./sync-store";
 
 type Sql = ReturnType<typeof getDb>;
 
@@ -226,6 +227,60 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
  * CRON_SECRET only (constant-time). Locked (423) until the owner gate is set,
  * and then never more than the strict engine allows.
  */
+/**
+ * IIOA-HEVY2GARMIN-01: what one automatic run (cron, webhook) did, as a fixed
+ * category. It is all that is recorded about the run, with three counts: never a
+ * workout id, title, activity or Garmin value. Every engine status maps to one
+ * category (the Record type makes a new status a compile error); anything else
+ * reads "unknown" and counts as failed, so a surprise is never shown as fine.
+ */
+export type AutomaticOutcome = "locked" | "merged" | "nothing to do" | "waiting" | "needs review" | "refused" | "failed" | "unknown";
+
+const AUTOMATIC_OUTCOME: Record<StrictSyncResult["status"], AutomaticOutcome> = {
+  synced: "merged",
+  already_synced: "nothing to do",
+  none: "nothing to do",
+  pending: "waiting",
+  needs_review: "needs review",
+  blocked: "refused",
+  failed: "failed",
+  uncertain: "failed",
+  dry_run: "unknown", // an automatic run is always live; a dry run here is a defect
+};
+
+export function automaticOutcome(status: string): AutomaticOutcome {
+  return Object.hasOwn(AUTOMATIC_OUTCOME, status) ? AUTOMATIC_OUTCOME[status as StrictSyncResult["status"]] : "unknown";
+}
+
+/** The sync_log counts of one automatic run; workouts passed over are skipped. */
+export function automaticTally(outcome: AutomaticOutcome, passedOver: number): { synced: number; skipped: number; failed: number } {
+  return {
+    synced: outcome === "merged" ? 1 : 0,
+    skipped: passedOver + (outcome === "waiting" || outcome === "needs review" ? 1 : 0),
+    failed: outcome === "failed" || outcome === "unknown" ? 1 : 0,
+  };
+}
+
+/**
+ * One sync_log row ("cron · merged" and its counts), which the dashboard's Sync
+ * log shows, and one log line with the same fields. Before this, a strict
+ * automatic run that merged nothing left no trace once the platform's runtime
+ * logs had expired (first scheduled run, 30.11.2026). Only an authorised run is
+ * recorded: a missing secret or a wrong bearer never opens the database. The
+ * record is an audit trail, not the job, so it can never change the answer.
+ */
+async function recordAutomaticRun(sql: Sql, trigger: "cron" | "webhook", outcome: AutomaticOutcome, passedOver: number): Promise<void> {
+  try {
+    const tally = automaticTally(outcome, passedOver);
+    console.info(`[strict] automatic run: trigger=${trigger} outcome="${outcome}" synced=${tally.synced} skipped=${tally.skipped} failed=${tally.failed}`);
+    if (!(await recordSyncRun(postgresSyncStore(sql), tally, `${trigger} · ${outcome}`))) {
+      console.error(`[strict] automatic run: sync_log row not written (trigger=${trigger})`);
+    }
+  } catch {
+    console.error(`[strict] automatic run: sync_log row not written (trigger=${trigger})`);
+  }
+}
+
 export async function strictAutomaticRoute(request: Request, trigger: "cron" | "webhook"): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET ?? "";
   if (!secret) return NextResponse.json({ ok: false, error: "CRON_SECRET is unset." }, { status: 503 });
@@ -239,8 +294,10 @@ export async function strictAutomaticRoute(request: Request, trigger: "cron" | "
     // Locked until the go-live order allows it: the owner's flag, a first verified
     // manual sync and a sync start date.
     if (result.status === "blocked" && (/owner activates/.test(result.reason ?? "") || result.reason === STRICT_FIRST_SYNC_REQUIRED || result.reason === STRICT_START_DATE_REQUIRED || result.reason === STRICT_BATCH_AUTOMATIC_REQUIRED)) {
+      await recordAutomaticRun(sql, trigger, "locked", passedOver.length);
       return NextResponse.json({ ok: false, mode: "strict_locked", strict: true, reason: result.reason }, { status: 423 });
     }
+    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);
     return NextResponse.json({
       ok: !["failed", "uncertain"].includes(result.status),
       mode: "strict",
@@ -249,6 +306,7 @@ export async function strictAutomaticRoute(request: Request, trigger: "cron" | "
       passedOver: passedOver.length,
     });
   } catch (err) {
+    await recordAutomaticRun(sql, trigger, "failed", 0);
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 500 });
   }
 }

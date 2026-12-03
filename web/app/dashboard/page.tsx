@@ -394,7 +394,9 @@ export default async function DashboardPage() {
             No sync runs recorded yet.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated">
+          // A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
+          // as in /history; it first showed when automatic runs started writing rows here.
+          <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
