@@ -40,6 +40,36 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `init` no longer reports a Garmin login it could not save. It checks the token folder can be written before asking for the password, and says so if the token file did not appear afterwards. In Docker on Linux a host folder that Docker created belongs to root, and the image runs as uid 999, so the login was lost and every later run failed with "No cached tokens" (#651, #653).
 - The Docker section of the README mounts both folders for `init`, recommends named volumes, explains uid 999 for host folders, and tells docker-compose users how to reuse their old volumes (#651, #652).
 
+## [0.18.0 (npm)] - 2026-12-04
+
+### Added
+
+- Not in this fork: upstream's `syncWorkoutPhotos` and the rest of `./photos` (Hevy photos uploaded to the Garmin activity). It is a new Garmin write class, excluded by the owner decision on the first upstream port (#237).
+- `unmappedExercises(workouts, custom)` lists the exercises that would reach Garmin as Unknown, most frequent first. A name with a user mapping is never listed, matched by its exact name, its case or its letters and digits, the way `lookupExercise` matches it (the web app's list matched only the lowercase name).
+- `EXERCISE_CATEGORY_NAMES`, `EXERCISE_CATEGORY_OPTIONS` and `exerciseCategoryName` give Garmin's exercise categories with readable names, for a mapping picker. A test checks each id against the FIT profile.
+
+## [0.17.0 (npm)] - 2026-12-04
+
+### Added
+
+- `findMergeMatch` takes `excludeActivityIds`, and `SyncStore` gains an optional `knownGarminActivityIds(exceptHevyId)`.
+
+### Fixed
+
+- Two workouts that start close together keep two Garmin activities. `syncOneWorkout` asks the store which activities the ledger gives to other workouts and passes them to the merge match, the in-place fallback merge, the start-time lookup and the upload's resolve, so the second of a back-to-back pair no longer takes the first one's activity or replaces its sets. A store without the method, or a failed read, behaves as before (#820).
+
+## [0.16.0 (npm)] - 2026-12-04
+
+### Fixed
+
+- A merge into a watch recording carries the values Garmin measured. `CandidateActivity` keeps `calories`, `averageHR` and `maxHR` from Garmin's activity list, `garminMeasured()` returns them rounded (null when missing or 0, and null altogether for our own uploads), and `mergeIntoWatchActivity`'s outcome carries them as `measured`. `generateDescription` takes them as an optional fourth argument, so a caller writes Garmin's calories and heart rate instead of the 90 bpm estimate a merge without heart-rate samples used to produce (#805).
+
+## [0.15.0 (npm)] - 2026-10-18
+
+### Fixed
+
+- A merge into a watch recording keeps the watch's own set and rest timing. Hevy's API sends no per-set time for strength sets, so the merge gave every set a made-up duration scaled to the activity, and every set came out the same length. `mergeIntoWatchActivity` now maps Hevy's sets onto the watch's active sets by position with `applyExistingTiming` and writes only the exercise names, reps and weights, keeping each set's start time and duration from the watch. When the two disagree on the number of sets, the made-up timing stands. The new option `preserveWatchTiming` (default `true`) turns it off (#748).
+
 ## [0.14.0 (npm)] - 2026-10-12
 
 ### Fixed

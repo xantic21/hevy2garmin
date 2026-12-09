@@ -5,4 +5,4 @@
  * Kept in step with package.json by tests/engine-identity.test.ts.
  */
 export const ENGINE_VARIANT = "xantform-strict-inplace" as const;
-export const ENGINE_PACKAGE_VERSION = "0.15.0-xantform.strict.1" as const;
+export const ENGINE_PACKAGE_VERSION = "0.18.0-xantform.strict.1" as const;

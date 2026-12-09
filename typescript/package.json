@@ -1,6 +1,6 @@
 {
   "name": "hevy2garmin",
-  "version": "0.15.0-xantform.strict.1",
+  "version": "0.18.0-xantform.strict.1",
   "private": true,
   "description": "Fork-local strict in-place engine (never published). Sync Hevy workouts to Garmin Connect (TypeScript).",
   "main": "./dist/index.js",
@@ -41,6 +41,14 @@
     "./sync": {
       "types": "./dist/sync/index.d.ts",
       "default": "./dist/sync/index.js"
+    },
+    "./unmapped": {
+      "types": "./dist/unmapped.d.ts",
+      "default": "./dist/unmapped.js"
+    },
+    "./exercise-categories": {
+      "types": "./dist/exercise-categories.d.ts",
+      "default": "./dist/exercise-categories.js"
     },
     "./strict": {
       "types": "./dist/strict/index.d.ts",
