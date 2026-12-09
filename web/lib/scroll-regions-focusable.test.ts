@@ -19,7 +19,8 @@ const STYLE_OVERFLOW_ALL = /overflow[XY]?\s*:\s*([^,}\n]+)/g;
 const NON_SCROLLING = /^(["'`])(?:hidden|visible|clip)\1$/;
 // The shorthand property `{ overflow }` or `{ overflowX, … }` takes its value from a variable,
 // which this check cannot read, so it fails too. A style spread from another module stays a
-// per-file limit; gate E's axe scan covers that case at runtime.
+// per-file limit; gate E's axe scan covers that case at runtime. The pattern also hits code
+// that is not a style, such as `const { overflow } = props`: rename that identifier.
 const STYLE_OVERFLOW_SHORTHAND_ALL = /[{,]\s*overflow[XY]?\s*(?=[,}])/g;
 
 function sources(dir: string): string[] {
