@@ -120,6 +120,8 @@ Every module is also a subpath (`hevy2garmin/muscle-groups`, `hevy2garmin/match`
 | `isUnsynced` / `filterUnsynced` / `pickNextUnsynced` / `summarizeDedup` | Pure dedup decisions over a workout list. |
 | `generateDescription` | The activity description text every upload path attaches. |
 | `matchHevyToGarmin` / `toUtcDate` | Pair Hevy workouts with activities Garmin already holds, by timestamp (exact, ±60 s, then closest within ±6 h), so they are never uploaded twice. |
+| `unmappedExercises` | The exercises across a list of workouts that would reach Garmin as Unknown, with how often each appears. Names with a user mapping are left out. |
+| `EXERCISE_CATEGORY_OPTIONS` / `exerciseCategoryName` | Garmin's exercise categories by id with readable names, for a mapping picker. |
 | `getExerciseMuscles` / `aggregateMuscleVolumes` / `MUSCLE_LABELS` / `MUSCLE_HEX` | Exercise to muscle-group mapping (primary and secondary targets) and the per-workout volume every body map draws from. |
 
 ## Develop

@@ -353,7 +353,7 @@ The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C
 | `typescript/` engine | 0 | 0 | vitest 5.0.5 |
 | `web/` dashboard | 0 | 0 | vitest 4.1.12; axe-core 4.13.0 (development, accessibility gate); soma-style removed (it pulled react-native/metro/image-size) |
 | Python (`requirements.txt`) | 0 | — | pip-audit |
-| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.9 outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
+| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.10 (raised from 11.0.9 for GHSA-3924-r96c-gp9w) outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
 
 GitHub Dependabot, 29.11.2026:
 
@@ -364,6 +364,15 @@ GitHub Dependabot, 29.11.2026:
   are fixed by the compatible Expo SDK 58 upgrade, as in the table above. That
   upgrade also removes the minimatch override. `universal/` is not deployed and
   is never built or published by CI.
+
+09.12.2026: Dependabot security PRs #27 to #31 merged one at a time, each after
+green CI on its head and on main (main `89be7a5`, CI green). They are lockfile
+only: in `web/` development tools only (minimatch, cross-spawn, unused optional
+peers of vite removed), so the deployed runtime is unchanged; in `universal/`
+ws, terser and cross-spawn, plus stray SDK 58 entries removed. Alerts #7 and
+#9 to #17 closed. Alert #8 (minimatch 11.0.9 in `universal/`, low) could not be
+updated by Dependabot because of the override above; the override and the
+hoisted copy move to 11.0.10. Open afterwards: only #5 and #2 (RELEASE_CYCLE).
 
 ## 11. Upstream cutover blockers
 
