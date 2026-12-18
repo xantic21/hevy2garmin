@@ -353,7 +353,7 @@ The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C
 | `typescript/` engine | 0 | 0 | vitest 5.0.5 |
 | `web/` dashboard | 0 | 0 | vitest 4.1.12; axe-core 4.13.0 (development, accessibility gate); soma-style removed (it pulled react-native/metro/image-size) |
 | Python (`requirements.txt`) | 0 | — | pip-audit |
-| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.10 (raised from 11.0.9 for GHSA-3924-r96c-gp9w) outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
+| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high); css-what added 18.12 (see below) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.10 (raised from 11.0.9 for GHSA-3924-r96c-gp9w) outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
 
 GitHub Dependabot, 29.11.2026:
 
@@ -373,6 +373,19 @@ ws, terser and cross-spawn, plus stray SDK 58 entries removed. Alerts #7 and
 #9 to #17 closed. Alert #8 (minimatch 11.0.9 in `universal/`, low) could not be
 updated by Dependabot because of the override above; the override and the
 hoisted copy move to 11.0.10. Open afterwards: only #5 and #2 (RELEASE_CYCLE).
+
+18.12.2026: alerts #18, #19 and #20 (css-what 6.2.2 in `universal/`, all
+medium; fixed only in 8.1.0) are RELEASE_CYCLE as well. The only path is
+`react-native-svg` 15.15.4 (pinned by Expo SDK 57) → `css-select` 5.2.2 →
+`css-what` 6.2.2. Every `react-native-svg` release up to 15.16.2, and its
+upstream `main`, still requires `css-select ^5.1.0`; `css-select` 5.x requires
+`css-what ^6.1.0`, and there is no patched 6.x. A fix would need an override
+outside a declared range, which is not done, so the Dependabot update fails.
+The vulnerable code is not reachable: `css-select` is loaded only by the
+`react-native-svg/css` entry (`SvgCss`), which neither the app nor
+`soma-style` imports, and `universal/` is not deployed. The alerts stay open
+and visible and are resolved by a compatible `react-native-svg` release on
+`css-select` ≥ 7 (re-checked at the Expo SDK 58 upgrade).
 
 ## 11. Upstream cutover blockers
 
