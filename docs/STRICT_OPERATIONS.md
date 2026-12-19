@@ -350,10 +350,10 @@ The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C
 
 | Package set | Production | All | Note |
 | --- | --- | --- | --- |
-| `typescript/` engine | 0 | 0 | vitest 5.0.5 |
+| `typescript/` engine | 0 | 0 | vitest 5.0.5; vite 8.4.4 (19.12, see below) |
 | `web/` dashboard | 0 | 0 | vitest 4.1.12; axe-core 4.13.0 (development, accessibility gate); soma-style removed (it pulled react-native/metro/image-size) |
 | Python (`requirements.txt`) | 0 | — | pip-audit |
-| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.10 (raised from 11.0.9 for GHSA-3924-r96c-gp9w) outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
+| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high); css-what added 18.12, vite fixed 19.12 (see below) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.10 (raised from 11.0.9 for GHSA-3924-r96c-gp9w) outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
 
 GitHub Dependabot, 29.11.2026:
 
@@ -373,6 +373,55 @@ ws, terser and cross-spawn, plus stray SDK 58 entries removed. Alerts #7 and
 #9 to #17 closed. Alert #8 (minimatch 11.0.9 in `universal/`, low) could not be
 updated by Dependabot because of the override above; the override and the
 hoisted copy move to 11.0.10. Open afterwards: only #5 and #2 (RELEASE_CYCLE).
+
+18.12.2026: alerts #18, #19 and #20 (css-what 6.2.2 in `universal/`, all
+medium; fixed only in 8.1.0) are RELEASE_CYCLE as well.
+
+- Why there is no compatible fix: the only path is `react-native-svg` 15.15.4
+  (pinned by Expo SDK 57) → `css-select` 5.2.2 → `css-what` 6.2.2.
+  - Every `react-native-svg` release up to 15.16.2, and its upstream `main`,
+    still requires `css-select ^5.1.0`.
+  - `css-select` 5.x requires `css-what ^6.1.0`, and there is no patched 6.x.
+  - `react-native-svg` cannot be dropped: `soma-style` draws `Sparkline`,
+    `Ring` and `TabBar` with it, and the app uses `Sparkline`.
+  - A fix would need an override outside a declared range, which is not done.
+- What Dependabot reports: the security update ends with
+  `security_update_not_possible` (run 50006207009, 17.12.2026; latest
+  installable 6.2.2). The conflicting dependencies are `react-native-svg@15.15.4`
+  and `soma-style@1.3.0` (its `react-native-svg` peer), both via
+  `css-select@5.2.2`.
+- Why the vulnerable code is not reachable:
+  - `css-select` is required only by `react-native-svg`'s `css` module
+    (`lib/module/css/css.js`, `lib/commonjs/css/css.js`; the `SvgCss` and
+    `SvgCssUri` components), which is published as the separate entry
+    `react-native-svg/css`.
+  - The package's main entry does not reference it, and no module outside
+    `css/` imports it. This holds for `lib/module/index.js`,
+    `lib/commonjs/index.js` and `src/index.ts`; Metro resolves the last one
+    through the `react-native` field.
+  - `soma-style` imports only the main entry (`Svg`, `Circle`, `Line`,
+    `Polyline`).
+  - No file in `universal/src` or `soma-style` imports `react-native-svg/css`,
+    `SvgCss`, `css-select` or `css-what`, so Metro never bundles it.
+  - `universal/` is not deployed.
+- Next step: the alerts stay open and visible, are not dismissed, and are
+  resolved by a compatible `react-native-svg` release on `css-select` ≥ 7
+  (re-checked at the Expo SDK 58 upgrade).
+
+19.12.2026: alerts #21 (`typescript/`) and #23 (`universal/`), both critical
+(GHSA-p4f5-76q4-ffq7, a network-exposed Vite development server permits remote
+code execution; vite ≥ 8.3.0 < 8.3.7), are fixed by a lockfile-only update.
+
+- vite 8.3.5 → 8.4.4 with its own dependencies (rolldown 1.5.1, postcss
+  8.5.35, @oxc-project/types 0.163.0, source-map-js 1.3.0, two new optional
+  development entries). These are the same versions `web/` already has since
+  #33 (alert #22).
+- The update stays inside vitest's declared `^6 || ^7 || ^8` range, with no
+  override and no `package.json` change.
+- vite is a development dependency of vitest only, so the deployed runtime and
+  `web/package-lock.json` are unchanged.
+- npm audit afterwards: `typescript/` 0. In `universal/`, only the
+  RELEASE_CYCLE chains above remain (decode-uri-component and css-what).
 
 ## 11. Upstream cutover blockers
 
