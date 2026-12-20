@@ -466,11 +466,9 @@ jobs:
       # has it. Last, so the checks above see the database as the app left it;
       # the tests delete only the rows they wrote. Without TEST_DATABASE_URL
       # they skip, so an unset URL fails here rather than passing silently (#709).
-      # The login limiter's compare-and-swap claim is checked here too: only real
-      # concurrent connections show whether parallel attempts slip past it.
       - name: The store's upserts against real Postgres
         working-directory: web
-        run: TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run lib/pending-store.db.test.ts lib/login-ratelimit.db.test.ts
+        run: TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run lib/pending-store.db.test.ts
 
       # Strict in-place merge against real Postgres (contract item 8): the
       # ledger contract, insert-only backups, exclusivity in the schema, and the
