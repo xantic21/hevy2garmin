@@ -955,6 +955,17 @@ M = [
         "",
         web("lib/route-limits.test.ts", project="upstream"),
     ),
+    (
+        "Q09 a read-only operator route relies on the proxy alone for its session",
+        "web/lib/strict-ops-route.ts",
+        "  if (!(await strictAuthorized(request, { allowCron: false }))) {\n",
+        "  if (opts.mutating && !(await strictAuthorized(request, { allowCron: false }))) {\n",
+        web(
+            "app/api/strict/status/route.strict.test.ts",
+            "app/api/strict/candidates/route.strict.test.ts",
+            "app/api/strict/duplicate-audit/route.strict.test.ts",
+        ),
+    ),
 ]
 
 

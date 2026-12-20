@@ -1,8 +1,8 @@
 /**
  * GET /api/strict/duplicate-audit?days=N: the read-only duplicate audit. It
- * reads Garmin and deletes nothing. The route itself has no session check
- * (mutating: false): the proxy's session gate keeps it private, so that is
- * tested here too, along with the one input, days.
+ * reads Garmin and deletes nothing. Both the proxy's session gate and the
+ * route's own session check refuse a request without a valid session; each is
+ * tested here, along with the one input, days.
  */
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,11 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@/lib/strict-sync", async (orig) => ({ ...(await orig<object>()), strictDuplicateAudit: h.audit }));
 
+vi.mock("next/headers", async () => {
+  const { cookieJar } = await import("@/lib/test-strict-route");
+  return { cookies: async () => ({ get: (n: string) => (n === "h2g_session" && cookieJar.value ? { value: cookieJar.value } : undefined) }) };
+});
+
 import { GET } from "./route";
 import { proxy } from "@/proxy";
 import { cookieJar, legacyMode, operatorGet, resetOperatorEnv, signIn, TEST_ORIGIN } from "@/lib/test-strict-route";
@@ -25,10 +30,12 @@ const viaProxy = (cookie?: string) =>
   proxy(new NextRequest(`${TEST_ORIGIN}${PATH}?days=30`, { headers: cookie ? { cookie: `h2g_session=${cookie}` } : {} }));
 const report = { deleted: 0, groups: [] };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks();
   h.dbDown = false;
   resetOperatorEnv();
+  // Signed in by default; the refusal tests sign out.
+  await signIn();
   h.audit.mockResolvedValue(report);
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ n: 0 }), { status: 200 })));
 });
@@ -40,6 +47,16 @@ describe("GET duplicate-audit", () => {
     expect((await viaProxy("v2.0.forged.signature")).status).toBe(401);
     await signIn();
     expect((await viaProxy(cookieJar.value)).headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("the route itself refuses it without a valid session (401), whatever the proxy did", async () => {
+    cookieJar.value = undefined;
+    const refused = await GET(operatorGet(PATH));
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({ ok: false, error: "Unauthorized." });
+    cookieJar.value = "v2.0.forged.signature";
+    expect((await GET(operatorGet(PATH))).status).toBe(401);
+    expect(h.audit).not.toHaveBeenCalled();
   });
 
   it("passes a numeric days value and returns the report", async () => {
