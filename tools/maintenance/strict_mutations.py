@@ -903,7 +903,7 @@ M = [
         "Q01 login next is not resolved the way a browser resolves it",
         "web/lib/safe-next.ts",
         "    return new URL(raw, PLACEHOLDER_ORIGIN).origin === PLACEHOLDER_ORIGIN ? raw : SAFE_NEXT_DEFAULT;",
-        "    return raw.startsWith(\"//\") ? SAFE_NEXT_DEFAULT : raw;",
+        '    return raw.startsWith("//") ? SAFE_NEXT_DEFAULT : raw;',
         web("lib/safe-next.test.ts", project="upstream"),
     ),
     (
