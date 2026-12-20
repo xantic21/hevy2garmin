@@ -156,6 +156,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
               className="h-full rounded-full bg-teal transition-all duration-300"
               style={{ width: `${pct}%` }}
               role="progressbar"
+              aria-label="Sync progress"
               aria-valuenow={pct}
               aria-valuemin={0}
               aria-valuemax={100}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 
 interface Routine {
@@ -32,6 +32,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
   const [recurring, setRecurring] = useState(false);
   const [weekday, setWeekday] = useState(1); // Mon
   const [weeks, setWeeks] = useState("4");
+  const dateId = useId();
 
   async function sync() {
     setBusy("sync");
@@ -115,8 +116,9 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
       {showSchedule && !readOnly && (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs text-text-muted">{recurring ? "Start date" : "Date"}</label>
+            <label htmlFor={dateId} className="text-xs text-text-muted">{recurring ? "Start date" : "Date"}</label>
             <input
+              id={dateId}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
@@ -129,7 +131,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
           </div>
           {recurring && (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs text-text-muted">on</label>
+              <span className="text-xs text-text-muted">on</span>
               <select
                 value={weekday}
                 onChange={(e) => setWeekday(Number.parseInt(e.target.value, 10))}
@@ -140,7 +142,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
                   <option key={d} value={i}>{d}</option>
                 ))}
               </select>
-              <label className="text-xs text-text-muted">for</label>
+              <span className="text-xs text-text-muted">for</span>
               <input
                 type="number"
                 min={1}
@@ -314,7 +316,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
       {bulk && (
         <div className="mb-3" aria-live="polite">
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
-            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
+            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label="Routine sync progress" aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
           </div>
           <p className="mt-1.5 text-xs text-text-secondary tabular-nums">
             {bulk.done ? "Done — " : "Syncing — "}
