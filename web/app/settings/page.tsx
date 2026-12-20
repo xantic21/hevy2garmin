@@ -9,6 +9,7 @@ import { DangerZone } from "@/components/danger-zone";
 import { SessionsCard } from "@/components/sessions-card";
 import { ScanDuplicates } from "@/components/scan-duplicates";
 import { serverSyncSchedule } from "@/lib/server-schedule";
+import { formatDate } from "@/lib/format-date";
 
 import { connection } from "next/server";
 
@@ -96,19 +97,6 @@ async function loadSettings(): Promise<SettingsData> {
   }
 }
 
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function titleCase(key: string): string {
   return key
     .split("_")
@@ -150,6 +138,9 @@ export default async function SettingsPage() {
   const timing = cfg("timing");
   const syncWindow = cfg("sync_window");
   const numOrNull = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
+  // Every date in the zone the user saved (the same profile row the form edits).
+  const timeZone = typeof profile.timezone === "string" ? profile.timezone : null;
+  const fmtDate = (value: string | null) => formatDate(value, timeZone, "dateTimeYear");
 
   return (
     <main className="oui-page max-w-5xl">

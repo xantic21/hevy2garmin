@@ -4,6 +4,7 @@ import { demoWorkouts } from "@/lib/demo-data";
 import { WorkoutList } from "@/components/workout-list";
 import { strictModeActive } from "@/lib/strict-mode";
 import { CandidatesList } from "@/components/candidates-list";
+import { loadUserTimeZone } from "@/lib/sync-settings";
 
 import { connection } from "next/server";
 
@@ -29,6 +30,8 @@ interface WorkoutItem {
 interface WorkoutsData {
   dbConfigured: boolean;
   items: WorkoutItem[];
+  /** The saved profile timezone every date is shown in (null: UTC). */
+  timeZone?: string | null;
 }
 
 const EMPTY: WorkoutsData = { dbConfigured: false, items: [] };
@@ -42,7 +45,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
     return EMPTY;
   }
 
-  const [terminal, pending] = await Promise.all([
+  const [terminal, pending, timeZone] = await Promise.all([
     sql`
       SELECT hevy_id, title, synced_at, resynced_at, garmin_activity_id,
              COALESCE(status, 'success') AS status
@@ -79,6 +82,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
           payload_title: string | null;
         }>,
     ),
+    loadUserTimeZone(sql),
   ]);
 
   const pendingItems: WorkoutItem[] = pending.map((p) => ({
@@ -109,7 +113,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
     }));
 
   // Pending first (they need attention), then terminal, each newest-first.
-  return { dbConfigured: true, items: [...pendingItems, ...terminalItems] };
+  return { dbConfigured: true, items: [...pendingItems, ...terminalItems], timeZone };
 }
 
 export default async function WorkoutsPage() {
@@ -131,7 +135,7 @@ export default async function WorkoutsPage() {
         to see its cached heart-rate.
       </div>
 
-      {data.dbConfigured && <CandidatesList />}
+      {data.dbConfigured && <CandidatesList timeZone={data.timeZone ?? null} />}
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
@@ -149,7 +153,7 @@ export default async function WorkoutsPage() {
           </p>
         </div>
       ) : (
-        <WorkoutList items={data.items} strict={strictModeActive()} />
+        <WorkoutList items={data.items} strict={strictModeActive()} timeZone={data.timeZone ?? null} />
       )}
     </main>
   );

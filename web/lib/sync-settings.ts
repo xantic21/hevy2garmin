@@ -65,6 +65,20 @@ async function readConfig(sql: Sql, key: string): Promise<Record<string, unknown
   return isObj(value) ? value : null;
 }
 
+/** `user_profile.timezone` as saved, trimmed, or null. */
+function savedTimeZone(profileCfg: Record<string, unknown> | null): string | null {
+  const tz = profileCfg?.timezone;
+  return typeof tz === "string" && tz.trim() ? tz.trim() : null;
+}
+
+/**
+ * The timezone the user saved, or null. The pages show every date in it
+ * (lib/format-date.ts); like every read here it never throws.
+ */
+export async function loadUserTimeZone(sql: Sql): Promise<string | null> {
+  return savedTimeZone(await readConfig(sql, "user_profile"));
+}
+
 function bool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
 }
@@ -119,8 +133,8 @@ export async function loadSyncSettings(sql: Sql): Promise<SyncSettings> {
     const n = Number(profileCfg?.[stored]);
     if (Number.isFinite(n) && n > 0) (profile as Record<string, unknown>)[engine] = n;
   }
-  const tz = profileCfg?.timezone;
-  if (typeof tz === "string" && tz.trim()) profile.timezone = tz.trim();
+  const tz = savedTimeZone(profileCfg);
+  if (tz) profile.timezone = tz;
   for (const [stored, engine] of TIMING_KEYS) {
     const n = Number(timingCfg?.[stored]);
     if (Number.isFinite(n) && n >= 0) (profile as Record<string, unknown>)[engine] = n;

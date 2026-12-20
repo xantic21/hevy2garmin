@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 import { WorkoutRow, type WorkoutItem } from "./workout-row";
+import { formatDate } from "@/lib/format-date";
 
 /**
  * The row's date line (#709). A resynced row keeps its original sync date and
@@ -20,7 +21,7 @@ const item = (over: Partial<WorkoutItem> = {}): WorkoutItem => ({
   state: "success",
   ...over,
 });
-const render = (i: WorkoutItem) => renderToStaticMarkup(<WorkoutRow item={i} />);
+const render = (i: WorkoutItem, timeZone: string | null = null) => renderToStaticMarkup(<WorkoutRow item={i} timeZone={timeZone} />);
 
 describe("WorkoutRow: resynced", () => {
   it("shows no resynced note on a row that was never resynced", () => {
@@ -31,12 +32,8 @@ describe("WorkoutRow: resynced", () => {
   it("shows the note, keeping the original date first", () => {
     const html = render(item({ resynced_at: "2026-10-09T14:52:00Z" }));
     expect(html).toMatch(/resynced/);
-    const original = new Date("2026-10-07T10:56:00Z").toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const original = formatDate("2026-10-07T10:56:00Z", null);
+    expect(original).toBe("Oct 7, 10:56 UTC");
     expect(html.indexOf(original)).toBeLessThan(html.indexOf("resynced"));
   });
 
@@ -44,5 +41,15 @@ describe("WorkoutRow: resynced", () => {
     const html = render(item({ resynced_at: "2026-10-09T14:52:00Z" }));
     expect(html).toMatch(/<span class="[^"]*\bhidden sm:inline\b[^"]*"> · <span class="whitespace-nowrap">resynced /);
     expect(html).toMatch(/<div class="[^"]*\bsm:hidden\b[^"]*"><span class="whitespace-nowrap">resynced /);
+  });
+});
+
+describe("WorkoutRow: dates in the saved timezone", () => {
+  it("writes the date in the zone the page passes, the same way the server does", () => {
+    // 23:30 UTC is already the next day in Berlin: the row follows the zone, not the host.
+    const late = item({ when: "2026-10-07T23:30:00Z" });
+    expect(render(late, "Europe/Berlin")).toContain("Oct 8, 01:30");
+    expect(render(late, "America/New_York")).toContain("Oct 7, 19:30");
+    expect(render(late)).toContain("Oct 7, 23:30 UTC");
   });
 });

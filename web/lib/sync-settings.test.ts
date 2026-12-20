@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { loadSyncSettings, loadCustomMappings, DEFAULT_SYNC_SETTINGS } from "./sync-settings";
+import { loadSyncSettings, loadCustomMappings, loadUserTimeZone, DEFAULT_SYNC_SETTINGS } from "./sync-settings";
 import type { Sql } from "./pending-store";
 
 /**
@@ -186,5 +186,17 @@ describe("the profile and timing settings", () => {
 
   it("is empty for a database with nothing saved", async () => {
     expect((await loadSyncSettings(fakeSql())).profile).toEqual({});
+  });
+});
+
+describe("loadUserTimeZone (the zone the pages show dates in)", () => {
+  it("is the saved profile timezone, trimmed", async () => {
+    expect(await loadUserTimeZone(fakeSql({ user_profile: { timezone: " Europe/Berlin " } }))).toBe("Europe/Berlin");
+  });
+
+  it("is null when none is saved, blank, or the read fails", async () => {
+    expect(await loadUserTimeZone(fakeSql())).toBeNull();
+    expect(await loadUserTimeZone(fakeSql({ user_profile: { timezone: "  " } }))).toBeNull();
+    expect(await loadUserTimeZone(brokenSql())).toBeNull();
   });
 });

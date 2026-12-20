@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { confirmablePlan, previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
+import { formatDate } from "@/lib/format-date";
 
 interface Candidate {
   hevy_id: string;
@@ -32,17 +33,10 @@ const DECISION_LABEL: Record<string, string> = {
   no_candidates: "No longer a candidate",
 };
 
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
-
 const btn =
   "rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50";
 
-function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) => void }) {
+function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<null | "preview" | "live">(null);
   const [result, setResult] = useState<SyncResult | null>(null);
@@ -85,7 +79,7 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-sm font-medium text-text">{c.title || "Untitled workout"}</div>
-          <div className="mt-0.5 text-xs text-text-muted">{fmtDate(c.start_time)}</div>
+          <div className="mt-0.5 text-xs text-text-muted">{formatDate(c.start_time, timeZone)}</div>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => run(false)} disabled={busy !== null} className={btn}>
@@ -146,7 +140,7 @@ function CandidateRow({ c, onSynced }: { c: Candidate; onSynced: (id: string) =>
  * Preview (dry-run) and gated Sync (live). Degrades quietly when Hevy is
  * unreachable or nothing is pending.
  */
-export function CandidatesList() {
+export function CandidatesList({ timeZone = null }: { timeZone?: string | null }) {
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -194,7 +188,7 @@ export function CandidatesList() {
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">
           {candidates.map((c) => (
-            <CandidateRow key={c.hevy_id} c={c} onSynced={onSynced} />
+            <CandidateRow key={c.hevy_id} c={c} onSynced={onSynced} timeZone={timeZone} />
           ))}
         </ul>
       )}

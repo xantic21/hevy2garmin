@@ -6,6 +6,7 @@ import { withBasePath } from "@/lib/base-path";
 import { canResync, resyncOutcome, type ResyncOutcome } from "@/lib/resync-row";
 import { confirmablePlan, type PreviewLike } from "@/lib/strict-preview";
 import { resyncedLabel } from "@/lib/resynced";
+import { formatDate } from "@/lib/format-date";
 
 export interface WorkoutItem {
   hevy_id: string;
@@ -17,13 +18,6 @@ export interface WorkoutItem {
   detail?: string | null;
   kind: "terminal" | "pending";
   state: string;
-}
-
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function StatusPill({ item }: { item: WorkoutItem }) {
@@ -98,12 +92,15 @@ export function WorkoutRow({
   edited = false,
   onResyncOutcome,
   strict = false,
+  timeZone = null,
 }: {
   item: WorkoutItem;
   edited?: boolean;
   onResyncOutcome?: (hevyId: string, outcome: ResyncOutcome) => void;
   /** Strict in-place mode: no unsync, and a legacy in-flight upload is quarantined, never replayed. */
   strict?: boolean;
+  /** The saved profile timezone (lib/format-date.ts); the server page passes it so both render the same text. */
+  timeZone?: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -121,6 +118,7 @@ export function WorkoutRow({
   const canResolve = item.kind === "pending";
   // Strict mode keeps every binding: unsync would let a workout be written twice.
   const canUnsync = !strict && (item.kind === "terminal");
+  const fmtDate = (value: string | null) => formatDate(value, timeZone);
   const resynced = resyncedLabel(item.resynced_at, fmtDate);
 
   async function toggle() {

@@ -7,6 +7,7 @@ import { ConnectHevy } from "@/components/connect-hevy";
 import { ConnectGarmin } from "@/components/connect-garmin";
 import { directGarminLogin } from "@/lib/direct-login-flag";
 import { SetupTimezone } from "@/components/setup-timezone";
+import { formatDate } from "@/lib/format-date";
 
 import { connection } from "next/server";
 
@@ -47,13 +48,6 @@ async function loadSetup(): Promise<SetupData> {
       ? ((raw as { timezone: string }).timezone.trim() || null)
       : null;
   return { dbConfigured: true, hevy, garmin, timezone: tz };
-}
-
-function fmtDate(value: string | null): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 /**
@@ -155,7 +149,7 @@ export default async function SetupPage() {
         </div>
         {hevyConnected && data.hevy.connectedAt && (
           <p className="mb-3 text-xs text-text-muted">
-            Connected {fmtDate(data.hevy.connectedAt)}.
+            Connected {formatDate(data.hevy.connectedAt, data.timezone, "date", "")}.
           </p>
         )}
         <ConnectHevy connected={hevyConnected} />
@@ -169,7 +163,7 @@ export default async function SetupPage() {
         </div>
         {garminConnected && data.garmin.connectedAt && (
           <p className="mb-3 text-xs text-text-muted">
-            Connected {fmtDate(data.garmin.connectedAt)}.
+            Connected {formatDate(data.garmin.connectedAt, data.timezone, "date", "")}.
           </p>
         )}
         <ConnectGarmin connected={garminConnected} directLogin={directGarminLogin()} />
