@@ -115,7 +115,7 @@ function UnmappedRow({
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}
           aria-label={`Category for ${item.name}`}
-          className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+          className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -129,7 +129,7 @@ function UnmappedRow({
           value={sub}
           onChange={(e) => setSub(e.target.value)}
           aria-label={`Sub ID for ${item.name}`}
-          className="w-16 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+          className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         />
         <button
           type="button"

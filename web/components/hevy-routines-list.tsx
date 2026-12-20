@@ -122,7 +122,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+              className="rounded-lg border border-border-input bg-surface px-3 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
             />
             <label className="flex items-center gap-1.5 text-xs text-text-secondary">
               <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-3.5 w-3.5 accent-teal" />
@@ -136,7 +136,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
                 value={weekday}
                 onChange={(e) => setWeekday(Number.parseInt(e.target.value, 10))}
                 aria-label="Weekday"
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+                className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
               >
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
                   <option key={d} value={i}>{d}</option>
@@ -150,7 +150,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
                 value={weeks}
                 onChange={(e) => setWeeks(e.target.value)}
                 aria-label="Weeks"
-                className="w-16 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+                className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
               />
               <span className="text-xs text-text-muted">weeks</span>
             </div>
@@ -279,7 +279,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search routines…"
               aria-label="Search routines"
-              className="w-full max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+              className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />
           )}
           {routines.length > 0 && !readOnly &&

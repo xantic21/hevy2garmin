@@ -181,7 +181,7 @@ export function ConnectGarmin({ connected, directLogin = false }: { connected: b
   }
 
   const inputCls =
-    "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
+    "w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
 
   // Mode 3: manual ticket-paste fallback
   if (manual) {

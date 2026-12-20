@@ -76,7 +76,7 @@ export function SetupTimezone({ current }: { current: string | null }) {
           defaultValue={current ?? ""}
           placeholder="e.g. Europe/Athens"
           aria-label="Timezone (IANA)"
-          className="min-w-[16rem] flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text"
+          className="min-w-[16rem] flex-1 rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
         />
         <button
           type="button"

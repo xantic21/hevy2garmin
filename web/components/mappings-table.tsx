@@ -64,7 +64,7 @@ export function MappingsTable({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search exercises…"
           aria-label="Search exercises"
-          className="w-full max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+          className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
         />
         <span className="text-xs text-text-muted tabular-nums">
           {filtered.length} of {entries.length}

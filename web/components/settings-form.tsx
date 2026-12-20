@@ -53,7 +53,7 @@ function fmtInterval(m: number): string {
 const cardCls = "rounded-xl border border-border bg-surface-elevated p-4";
 const labelCls = "mb-1 block text-xs text-text-muted";
 const controlCls =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
+  "w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
 
 function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
