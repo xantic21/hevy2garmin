@@ -135,6 +135,9 @@ function StatCard({ label, value }: { label: string; value: number }) {
 export default async function RoutinesPage() {
   const data = await loadRoutines();
   if (data.dbDown) return <DatabaseDownPage title="Routines" />;
+  // Strict mode refuses every routine write (sync, schedule, unschedule, remove; 423 in the
+  // proxy and in each route), so the page offers none of them: it lists, read-only.
+  const strict = strictModeActive();
 
   return (
     <main className="oui-page max-w-5xl">
@@ -145,21 +148,22 @@ export default async function RoutinesPage() {
         </p>
       </header>
 
-      {strictModeActive() && (
+      {strict ? (
         <div role="note" className="oui-card mb-6 border-warm-dim/60 bg-warm-bg text-sm text-text">
           Strict in-place mode: routines are listed, but nothing is created, scheduled or removed on Garmin from here.
           Routine writes are a separate path that is not qualified for this deployment.
         </div>
+      ) : (
+        <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
+          Sync a Hevy routine to Garmin as a planned workout and add it to a
+          calendar date. Synced routines are listed below.
+        </div>
       )}
-
-      <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        Sync a Hevy routine to Garmin as a planned workout and add it to a
-        calendar date. Synced routines are listed below.
-      </div>
 
       {data.dbConfigured && (
         <HevyRoutinesList
           syncedIds={data.rows.filter((r) => r.status !== "missing_on_garmin").map((r) => r.hevy_routine_id)}
+          readOnly={strict}
         />
       )}
 
@@ -180,8 +184,9 @@ export default async function RoutinesPage() {
             No routines synced yet.
           </p>
           <p className="mt-1 text-xs text-text-muted">
-            Routine → Garmin planned-workout sync runs from the pipeline; synced
-            routines will appear here.
+            {strict
+              ? "Routines synced to Garmin before strict mode would be listed here."
+              : "Routine → Garmin planned-workout sync runs from the pipeline; synced routines will appear here."}
           </p>
         </div>
       ) : (
@@ -196,7 +201,7 @@ export default async function RoutinesPage() {
                 <th className="px-4 py-2 font-medium">Synced</th>
                 {/* Labelled for screen readers without an sr-only span: that is absolutely
                     positioned, escapes the table's scroll box and widened the whole page. */}
-                <th className="px-4 py-2 font-medium" aria-label="Remove" />
+                {!strict && <th className="px-4 py-2 font-medium" aria-label="Remove" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -212,14 +217,16 @@ export default async function RoutinesPage() {
                     {r.garmin_workout_id || "—"}
                   </td>
                   <td className="px-4 py-2">
-                    <RoutineSchedules hevyRoutineId={r.hevy_routine_id} entries={r.schedules} />
+                    <RoutineSchedules hevyRoutineId={r.hevy_routine_id} entries={r.schedules} readOnly={strict} />
                   </td>
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-muted">
                     {formatDate(r.synced_at, data.timeZone, "dateTimeYear")}
                   </td>
-                  <td className="px-4 py-2 text-right">
-                    <RoutineRemove hevyRoutineId={r.hevy_routine_id} title={r.title || "this routine"} />
-                  </td>
+                  {!strict && (
+                    <td className="px-4 py-2 text-right">
+                      <RoutineRemove hevyRoutineId={r.hevy_routine_id} title={r.title || "this routine"} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

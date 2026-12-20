@@ -7,6 +7,7 @@ import { canResync, resyncOutcome, type ResyncOutcome } from "@/lib/resync-row";
 import { confirmablePlan, type PreviewLike } from "@/lib/strict-preview";
 import { resyncedLabel } from "@/lib/resynced";
 import { formatDate } from "@/lib/format-date";
+import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
 
 export interface WorkoutItem {
   hevy_id: string;
@@ -18,18 +19,17 @@ export interface WorkoutItem {
   detail?: string | null;
   kind: "terminal" | "pending";
   state: string;
+  /** A terminal row's sync_method: 'strict_inplace' is a merge into the watch activity, not an upload. */
+  sync_method?: string | null;
 }
 
 function StatusPill({ item }: { item: WorkoutItem }) {
-  const terminal: Record<string, { cls: string; label: string }> = {
-    success: { cls: "bg-success/15 text-success", label: "Uploaded" },
-    manual: { cls: "bg-warm/15 text-warm", label: "Marked as synced" },
-    skipped: { cls: "bg-surface-active text-text-muted", label: "Skipped" },
-    failed: { cls: "bg-danger/15 text-danger", label: "Failed" },
-  };
   if (item.kind === "terminal") {
-    const s = terminal[item.state] ?? { cls: "bg-surface-active text-text-secondary", label: item.state };
-    return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
+    return (
+      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(item.state)}`}>
+        {ledgerStatusLabel(item.state, item.sync_method)}
+      </span>
+    );
   }
   return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-teal">{item.state}</span>;
 }

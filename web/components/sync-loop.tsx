@@ -17,8 +17,9 @@ import { withBasePath } from "@/lib/base-path";
  * Start runs /api/sync-one?live=1 repeatedly, advancing a pure reducer
  * (lib/sync-loop) and showing a live progress bar + per-status counts until
  * nothing is left, an error, or Stop. Because each iteration performs a real
- * Garmin upload, Start is behind an inline confirmation and the server also
- * requires authorization for ?live=1.
+ * Garmin write (an upload, or in strict mode a merge into the watch activity),
+ * Start is behind an inline confirmation and the server also requires
+ * authorization for ?live=1.
  */
 /**
  * Append this pass to the dashboard's Sync log.
@@ -135,7 +136,9 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           </button>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-text-muted">Upload all pending to Garmin?</span>
+            <span className="text-xs text-text-muted">
+              {strict ? "Merge every unsynced workout into its watch activity?" : "Upload all pending to Garmin?"}
+            </span>
             <button type="button" onClick={runLoop} className="rounded-lg bg-teal px-3 py-1.5 text-xs font-medium text-on-accent">
               Start
             </button>

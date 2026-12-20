@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
+import { syncResultLabel } from "@/lib/status-labels";
 
 /** Mirrors the SyncOneResult shape returned by /api/sync-one. */
 interface SyncResult {
@@ -62,10 +63,11 @@ function fmtDuration(s: number): string {
  * next sync WOULD do (which workout, whether it would upload or match an
  * existing Garmin activity) without writing anything to Garmin or the DB.
  *
- * "Sync now" opts into a real upload (?live=1). Because a bad upload creates a
- * duplicate Garmin/Strava activity, it is guarded behind an explicit inline
- * confirmation, and the server independently requires authorization before it
- * will run live.
+ * "Sync now" opts into a real write (?live=1): an upload, or in strict mode a
+ * merge into the previewed workout's watch activity. Because a bad write can
+ * create a duplicate or change the watch activity, it is guarded behind an
+ * explicit inline confirmation, worded for the mode, and the server
+ * independently requires authorization before it will run live.
  */
 export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: boolean }) {
   const router = useRouter();
@@ -140,7 +142,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 disabled={busy !== null}
                 className="rounded-lg bg-teal/30 px-3 py-1.5 text-sm font-medium text-teal transition-colors hover:bg-teal/40 disabled:opacity-50"
               >
-                {busy === "live" ? "Syncing…" : "Confirm upload"}
+                {busy === "live" ? "Syncing…" : strict ? "Confirm merge" : "Confirm upload"}
               </button>
               <button
                 type="button"
@@ -157,8 +159,9 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
 
       {confirmLive && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
-          This uploads the next workout to Garmin Connect. It runs the same
-          duplicate-safety checks as the automatic sync, but it is a real upload.
+          {strict
+            ? "This merges the previewed workout's sets, name and description into its watch activity on Garmin Connect: a real write to that activity, after a verified backup and checked by read-back. Nothing is uploaded or deleted."
+            : "This uploads the next workout to Garmin Connect. It runs the same duplicate-safety checks as the automatic sync, but it is a real upload."}
         </p>
       )}
 
@@ -176,7 +179,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 STATUS_STYLE[result.status] ?? "bg-surface-active text-text-secondary"
               }`}
             >
-              {result.dryRun ? "Preview" : result.status}
+              {result.dryRun ? "Preview" : syncResultLabel(result.status, strict)}
             </span>
             <span className="text-sm text-text">
               {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}

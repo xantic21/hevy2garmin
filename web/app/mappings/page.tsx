@@ -84,7 +84,7 @@ export default async function MappingsPage() {
         <h1 className="oui-title">Exercise mappings</h1>
         <p className="mt-1 text-sm text-text-secondary">
           {data.builtin.length} Hevy exercises mapped to Garmin FIT categories.
-          When you upload a workout, each exercise is translated so it displays
+          When a workout syncs, each exercise is translated so it displays
           correctly in Garmin Connect.
         </p>
       </header>

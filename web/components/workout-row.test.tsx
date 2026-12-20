@@ -53,3 +53,12 @@ describe("WorkoutRow: dates in the saved timezone", () => {
     expect(render(late)).toContain("Oct 7, 23:30 UTC");
   });
 });
+
+describe("WorkoutRow: the status pill names how the workout reached Garmin", () => {
+  it("a strict in-place sync is a merge, not an upload", () => {
+    expect(render(item({ sync_method: "strict_inplace" }))).toContain(">Merged<");
+    expect(render(item({ sync_method: "strict_inplace" }))).not.toContain("Uploaded");
+    expect(render(item({ sync_method: "upload" }))).toContain(">Uploaded<");
+    expect(render(item({ state: "manual" }))).toContain(">Marked as synced<");
+  });
+});

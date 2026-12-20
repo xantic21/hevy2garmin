@@ -13,7 +13,7 @@ interface Routine {
 const btn =
   "rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50";
 
-function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
+function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<null | "sync" | "schedule">(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -96,21 +96,23 @@ function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
             {synced && <span className="text-success"> · on Garmin</span>}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={sync} disabled={busy !== null} className={btn}>
-            {busy === "sync" ? "Syncing…" : synced ? "Re-sync" : "Sync to Garmin"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSchedule((v) => !v)}
-            disabled={busy !== null}
-            className={btn}
-          >
-            {showSchedule ? "Cancel" : "Schedule"}
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={sync} disabled={busy !== null} className={btn}>
+              {busy === "sync" ? "Syncing…" : synced ? "Re-sync" : "Sync to Garmin"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSchedule((v) => !v)}
+              disabled={busy !== null}
+              className={btn}
+            >
+              {showSchedule ? "Cancel" : "Schedule"}
+            </button>
+          </div>
+        )}
       </div>
-      {showSchedule && (
+      {showSchedule && !readOnly && (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-xs text-text-muted">{recurring ? "Start date" : "Date"}</label>
@@ -187,8 +189,12 @@ interface BulkState {
   done: boolean;
 }
 
-/** `syncedIds`: Hevy ids of the routines the synced table has on Garmin. */
-export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
+/**
+ * `syncedIds`: Hevy ids of the routines the synced table has on Garmin.
+ * `readOnly`: strict mode refuses every routine write, so the list offers no
+ * Sync, Schedule or Sync all, and says why in one line.
+ */
+export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedIds?: string[]; readOnly?: boolean }) {
   const onGarmin = new Set(syncedIds);
   const router = useRouter();
   const [phase, setPhase] = useState<"loading" | "ready">("loading");
@@ -257,7 +263,12 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
   return (
     <section className="mb-8">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-text">Your Hevy routines</h2>
+        <div>
+          <h2 className="text-lg font-semibold text-text">Your Hevy routines</h2>
+          {readOnly && (
+            <p className="mt-0.5 text-xs text-text-muted">Read-only: strict in-place mode refuses routine syncs and schedules.</p>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {routines.length > 0 && (
             <input
@@ -269,7 +280,7 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
               className="w-full max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />
           )}
-          {routines.length > 0 &&
+          {routines.length > 0 && !readOnly &&
             (bulk?.running ? (
               <button
                 type="button"
@@ -334,7 +345,7 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
         <>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">
             {filtered.map((r) => (
-              <RoutineRow key={r.id} r={r} onGarmin={onGarmin.has(String(r.id))} />
+              <RoutineRow key={r.id} r={r} onGarmin={onGarmin.has(String(r.id))} readOnly={readOnly} />
             ))}
           </ul>
           <p className="mt-2 text-xs text-text-muted tabular-nums">

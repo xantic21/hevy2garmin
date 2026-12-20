@@ -12,14 +12,17 @@ interface Entry {
 /**
  * The scheduled calendar dates for a synced routine, each with an unschedule
  * (×) control that POSTs to /api/routines/[id]/unschedule (removes the Garmin
- * calendar entry + the local record).
+ * calendar entry + the local record). `readOnly` (strict mode, which refuses
+ * that route) lists the dates without the control.
  */
 export function RoutineSchedules({
   hevyRoutineId,
   entries,
+  readOnly = false,
 }: {
   hevyRoutineId: string;
   entries: Entry[];
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState(entries);
@@ -60,15 +63,18 @@ export function RoutineSchedules({
           className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-teal/15 px-2 py-0.5 text-xs font-medium text-teal"
         >
           {e.date}
-          <button
-            type="button"
-            onClick={() => unschedule(e.scheduleId)}
-            disabled={busy !== null}
-            title="Unschedule"
-            className="leading-none text-teal/70 transition-colors hover:text-danger disabled:opacity-50"
-          >
-            ×
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => unschedule(e.scheduleId)}
+              disabled={busy !== null}
+              title="Unschedule"
+              aria-label={`Unschedule ${e.date}`}
+              className="leading-none text-teal/70 transition-colors hover:text-danger disabled:opacity-50"
+            >
+              ×
+            </button>
+          )}
         </span>
       ))}
       {error && (

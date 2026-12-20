@@ -27,8 +27,10 @@ interface BatchResult {
  * "Preview all" runs /api/sync in dry-run and reports how many workouts would
  * sync. "Sync all" opts into a real batch (?live=1): on a deployed instance it
  * triggers the sync GitHub Action (repository_dispatch); locally it loops the
- * sync engine. Because a batch uploads many activities, it is guarded behind an
- * inline confirmation, and the server independently requires authorization.
+ * sync engine; in strict mode it merges each workout into its watch activity on
+ * this server instead. Because a batch writes many activities, it is guarded
+ * behind an inline confirmation, and the server independently requires
+ * authorization.
  */
 export function BatchSync({ ready, onServer = false, strict = false }: { ready: boolean; onServer?: boolean; strict?: boolean }) {
   const router = useRouter();
@@ -139,8 +141,9 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
 
       {confirm && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
-          This syncs every pending workout to Garmin Connect. Each upload runs the
-          same duplicate-safety checks as the automatic sync.
+          {strict
+            ? "This merges every unsynced workout into its watch activity on Garmin Connect, one at a time. Each merge is backed up first and checked by read-back, and the run stops at the first write that needs review. Nothing is uploaded or deleted."
+            : "This syncs every pending workout to Garmin Connect. Each upload runs the same duplicate-safety checks as the automatic sync."}
         </p>
       )}
 

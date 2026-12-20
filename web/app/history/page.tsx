@@ -7,6 +7,7 @@ import { demoHistory } from "@/lib/demo-data";
 import { resyncedLabel } from "@/lib/resynced";
 import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
+import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
 
 import { connection } from "next/server";
 
@@ -25,6 +26,8 @@ interface HistoryRow {
   avg_hr: number | null;
   garmin_activity_id: string | null;
   status: string;
+  /** How it reached Garmin: 'strict_inplace' (merged), 'upload', 'match', … */
+  sync_method?: string | null;
 }
 
 interface HistoryData {
@@ -54,7 +57,7 @@ async function loadHistory(): Promise<HistoryData> {
       sql`SELECT count(*)::int AS total FROM synced_workouts`.catch(ifNoTable([] as Array<{ total: number }>)),
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, calories, avg_hr,
-               garmin_activity_id, COALESCE(status, 'success') AS status
+               garmin_activity_id, COALESCE(status, 'success') AS status, sync_method
         FROM synced_workouts
         ORDER BY synced_at DESC
         LIMIT ${LIMIT}
@@ -75,6 +78,7 @@ async function loadHistory(): Promise<HistoryData> {
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
         status: r.status,
+        sync_method: r.sync_method ?? null,
       })),
     };
   } catch (error) {
@@ -89,22 +93,9 @@ function ResyncedNote({ at, timeZone }: { at: string | null; timeZone: string | 
   return label ? <div className="text-xs">{label}</div> : null;
 }
 
-function statusLabel(status: string): string {
-  if (status === "manual") return "Marked as synced";
-  if (status === "skipped") return "Skipped";
-  return "Uploaded";
-}
-
-function StatusPill({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    success: "bg-success/15 text-success",
-    manual: "bg-warm/15 text-warm",
-    skipped: "bg-surface-active text-text-muted",
-    failed: "bg-danger/15 text-danger",
-  };
-  const cls = styles[status] ?? "bg-surface-active text-text-secondary";
+function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
       <svg
         width="11"
         height="11"
@@ -118,7 +109,7 @@ function StatusPill({ status }: { status: string }) {
       >
         <polyline points="20 6 9 17 4 12" />
       </svg>
-      {statusLabel(status)}
+      {ledgerStatusLabel(status, syncMethod)}
     </span>
   );
 }
@@ -205,7 +196,7 @@ export default async function HistoryPage() {
                     {r.garmin_activity_id ?? "—"}
                   </td>
                   <td className="px-4 py-2">
-                    <StatusPill status={r.status} />
+                    <StatusPill status={r.status} syncMethod={r.sync_method} />
                   </td>
                 </tr>
               ))}

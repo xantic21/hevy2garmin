@@ -27,6 +27,8 @@ interface WorkoutItem {
   // Set when a resync rewrote the row; `when` stays the original sync (#709).
   resynced_at: string | null;
   kind: "terminal" | "pending";
+  /** A terminal row's sync_method: 'strict_inplace' reads "Merged", not "Uploaded". */
+  sync_method?: string | null;
 }
 
 interface WorkoutsData {
@@ -47,6 +49,7 @@ type TerminalRow = {
   resynced_at: string | null;
   garmin_activity_id: string | null;
   status: string;
+  sync_method: string | null;
 };
 
 type PendingRow = {
@@ -77,7 +80,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
     [terminal, pending, timeZone] = await Promise.all([
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, garmin_activity_id,
-               COALESCE(status, 'success') AS status
+               COALESCE(status, 'success') AS status, sync_method
         FROM synced_workouts
         ORDER BY synced_at DESC
         LIMIT 100
@@ -122,6 +125,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
       garmin_activity_id: t.garmin_activity_id ?? null,
       resynced_at: t.resynced_at ?? null,
       kind: "terminal",
+      sync_method: t.sync_method ?? null,
     }));
 
   // Pending first (they need attention), then terminal, each newest-first.
