@@ -5,7 +5,7 @@
  * the explicit "database is not answering" state, and a fresh install whose
  * tables do not exist yet still shows its empty state.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const db = vi.hoisted(() => ({ fail: null as null | { code: string; message: string } }));
@@ -56,6 +56,16 @@ describe.each([
 });
 
 describe("Setup", () => {
+  // As deployed: a Vercel runtime with a dashboard password (synthetic). Without the
+  // password a production runtime shows "Set a password first" instead; pinned here so
+  // the result does not depend on whether the runner sets VERCEL (CI's web job does).
+  beforeEach(() => {
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("H2G_PASSWORD", "synthetic-setup-password");
+    vi.stubEnv("DEMO_MODE", "");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
   it("says the database is not answering instead of crashing", async () => {
     db.fail = OUTAGE;
     const html = renderToStaticMarkup(await SetupPage());
