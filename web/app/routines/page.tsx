@@ -5,6 +5,8 @@ import { RoutineSchedules } from "@/components/routine-schedules";
 import { RoutineRemove } from "@/components/routine-remove";
 import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
+import { DatabaseDownPage } from "@/components/database-down";
+import { ifNoTable } from "@/lib/missing-table";
 
 // Queries the live hevy2garmin Postgres per request — never at build time.
 export const dynamic = "force-dynamic";
@@ -21,6 +23,8 @@ interface RoutineRow {
 }
 
 interface RoutinesData {
+  /** The database did not answer, as opposed to answering with nothing (#765). */
+  dbDown?: boolean;
   dbConfigured: boolean;
   total: number;
   scheduled: number;
@@ -28,6 +32,17 @@ interface RoutinesData {
   /** The saved profile timezone every date is shown in (null: UTC). */
   timeZone?: string | null;
 }
+
+type SyncedRoutineRow = {
+  hevy_routine_id: string;
+  title: string | null;
+  status: string;
+  garmin_workout_id: string | null;
+  scheduled_date: string | null;
+  synced_at: string | null;
+};
+
+type ScheduleRow = { hevy_routine_id: string; schedule_id: string; scheduled_date: string | null };
 
 const EMPTY: RoutinesData = { dbConfigured: false, total: 0, scheduled: 0, rows: [] };
 const LIMIT = 100;
@@ -40,33 +55,31 @@ async function loadRoutines(): Promise<RoutinesData> {
     return EMPTY;
   }
 
-  const [rows, scheduleEntries, timeZone] = await Promise.all([
-    sql`
-      SELECT hevy_routine_id, title, COALESCE(status, 'success') AS status,
-             garmin_workout_id, scheduled_date, synced_at
-      FROM synced_routines
-      ORDER BY synced_at DESC NULLS LAST
-      LIMIT ${LIMIT}
-    `.catch(
-      () =>
-        [] as Array<{
-          hevy_routine_id: string;
-          title: string | null;
-          status: string;
-          garmin_workout_id: string | null;
-          scheduled_date: string | null;
-          synced_at: string | null;
-        }>,
-    ),
-    sql`
-      SELECT hevy_routine_id, schedule_id, scheduled_date
-      FROM routine_schedules
-      ORDER BY scheduled_date ASC
-    `.catch(
-      () => [] as Array<{ hevy_routine_id: string; schedule_id: string; scheduled_date: string | null }>,
-    ),
-    loadUserTimeZone(sql),
-  ]);
+  let rows: SyncedRoutineRow[];
+  let scheduleEntries: ScheduleRow[];
+  let timeZone: string | null;
+  try {
+    // A missing table is a fresh install and reads as empty. Anything else means the database did
+    // not answer, and the page says so instead of showing "No routines synced yet" (#765).
+    [rows, scheduleEntries, timeZone] = await Promise.all([
+      sql`
+        SELECT hevy_routine_id, title, COALESCE(status, 'success') AS status,
+               garmin_workout_id, scheduled_date, synced_at
+        FROM synced_routines
+        ORDER BY synced_at DESC NULLS LAST
+        LIMIT ${LIMIT}
+      `.catch(ifNoTable([] as SyncedRoutineRow[])),
+      sql`
+        SELECT hevy_routine_id, schedule_id, scheduled_date
+        FROM routine_schedules
+        ORDER BY scheduled_date ASC
+      `.catch(ifNoTable([] as ScheduleRow[])),
+      loadUserTimeZone(sql),
+    ]);
+  } catch (error) {
+    console.error("[loadRoutines] the database did not answer:", (error as Error)?.message ?? error);
+    return { ...EMPTY, dbConfigured: true, dbDown: true };
+  }
 
   const schedules = new Map<string, Array<{ scheduleId: string; date: string }>>();
   for (const e of scheduleEntries) {
@@ -121,6 +134,7 @@ function StatCard({ label, value }: { label: string; value: number }) {
 
 export default async function RoutinesPage() {
   const data = await loadRoutines();
+  if (data.dbDown) return <DatabaseDownPage title="Routines" />;
 
   return (
     <main className="oui-page max-w-5xl">
