@@ -1,5 +1,9 @@
 # PES 1.0 evidence for the fork's own code (prepared for the re-baseline)
 
+> **Historical record.** The re-baseline it prepared has happened: the
+> register now audits the go-live code `7f90810`. The present-tense statements
+> below describe the state before that.
+
 This pack prepares the governance lane's re-baseline of
 [`products/hevy2garmin.json`](https://github.com/xantic21/henning-hub/blob/main/docs/governance/pes/products/hevy2garmin.json)
 once PR #11 is merged. Today that record audits `main` at `5e36566`. There, every

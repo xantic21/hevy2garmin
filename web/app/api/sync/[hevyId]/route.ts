@@ -16,6 +16,9 @@ import { bearerMatches } from "@/lib/bearer";
 // Reads live Hevy + Postgres (and, on the live path, Garmin) at request time.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+// A live run writes to Garmin: the same explicit limit as every other sync route,
+// which the request budget and the rate-limit cap (lib/strict-sync.ts) are sized for.
+export const maxDuration = 60;
 
 /**
  * POST /api/sync/[hevyId]  —  sync ONE specific workout. DRY-RUN BY DEFAULT.

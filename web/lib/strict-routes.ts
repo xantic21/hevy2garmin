@@ -14,7 +14,7 @@ import { authEnabled, productionRuntime, SESSION_COOKIE, verifySession } from ".
 import { bearerMatches } from "./bearer";
 import { getDb } from "./db";
 import { getSessionEpoch } from "./session-epoch";
-import { runStrictSync, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_START_DATE_REQUIRED, type StrictRouteOptions } from "./strict-sync";
+import { hevyWorkoutsOnce, runStrictSync, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_START_DATE_REQUIRED, type StrictRouteOptions } from "./strict-sync";
 import { postgresSyncStore } from "./sync-store";
 
 type Sql = ReturnType<typeof getDb>;
@@ -104,14 +104,28 @@ export async function runStrictNext(
 ): Promise<{ result: StrictSyncResult; passedOver: StrictSyncResult[] }> {
   const tried: string[] = [];
   const passedOver: StrictSyncResult[] = [];
+  // One Hevy read for every candidate of this request, and no new candidate
+  // once the budget is spent (the function stops at 60 s; the next run goes on).
+  const fetchWorkouts = hevyWorkoutsOnce(o);
+  const budgetMs = strictBudgetMs();
+  const started = Date.now();
   for (let i = 0; i < MAX_CANDIDATES_PER_REQUEST; i++) {
-    const r = await runStrictSync(sql, { ...o, excludeHevyIds: tried });
+    if (i > 0 && Date.now() - started > budgetMs) {
+      const last = passedOver.at(-1)!;
+      return { result: { ...last, status: "none", reason: "time budget of this request spent; the next run continues" }, passedOver };
+    }
+    const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });
     if (!SKIP_TO_NEXT.has(r.status) || !r.hevyId) return { result: r, passedOver };
     tried.push(r.hevyId);
     passedOver.push(r);
   }
   const last = passedOver.at(-1)!;
   return { result: { ...last, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}` }, passedOver };
+}
+
+/** A request's time budget for starting another workout (H2G_BATCH_BUDGET_MS overrides it for tests). */
+function strictBudgetMs(): number {
+  return Math.max(1_000, Number(process.env.H2G_BATCH_BUDGET_MS) || STRICT_BATCH_BUDGET_MS);
 }
 
 function db(): Sql | NextResponse {
@@ -184,8 +198,9 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
     // workout starts only while the budget lasts, and the client calls again
     // for the rest. A run cut off mid-write by the platform would leave the
     // deployment blocked until someone reconciles it.
-    const budgetMs = Math.max(1_000, Number(process.env.H2G_BATCH_BUDGET_MS) || STRICT_BATCH_BUDGET_MS);
+    const budgetMs = strictBudgetMs();
     const started = Date.now();
+    const fetchWorkouts = hevyWorkoutsOnce({ dryRun: false });
     let more = false;
     let stopped = false;
     for (let i = 0; i < 50; i++) {
@@ -193,7 +208,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
         more = true;
         break;
       }
-      const r = await runStrictSync(sql, { dryRun: false, trigger: "batch", excludeHevyIds: [...tried] });
+      const r = await runStrictSync(sql, { dryRun: false, trigger: "batch", fetchWorkouts, excludeHevyIds: [...tried] });
       if (r.status === "none") break;
       runs.push(r);
       if (r.hevyId) tried.push(r.hevyId);

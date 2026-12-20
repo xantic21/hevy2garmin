@@ -18,7 +18,7 @@ database. Every strict safeguard stays in place.
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
 | B | Go-live: B1 one commissioning approval, B2 one real manual activity | **done** (29.11.2026; B2 7/7 accepted) | C |
 | C | Automatic sync: your separate enable | **done** (29.11.2026, `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ`). Vercel Cron Jobs re-enabled by you on 29.11.2026. Evidence digest supplied by you (PR #11 comment 7256599798; F-H2G-04 closed). First scheduled run: invoked 30.11.2026 at 04:51 UTC, no warning or error logged (PR #11 comment 7269527254). Its HTTP status shows in Vercel → hevy2garmin → Logs | — |
-| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release | — |
+| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147) and `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223). Production runs `a74f231`; later merges changed only development lockfiles and documentation | — |
 
 ## A — Production hardening (done)
 

@@ -1,5 +1,13 @@
 # AI Handover — hevy2garmin
 
+> **Fork note (xantic21/hevy2garmin).** This handover is upstream's and
+> describes upstream's Python package, which uploads generated FIT files. In
+> this fork, the product is the Next.js dashboard in `web/` with the strict
+> TypeScript engine in `typescript/`. Strict mode refuses every FIT upload,
+> delete and legacy write, including the Python CLI's. Read
+> [AGENTS.md](../AGENTS.md) and [STRICT_OPERATIONS.md](STRICT_OPERATIONS.md)
+> first; the text below is upstream background only.
+
 ## What is this?
 
 A Python package that syncs gym workouts from Hevy to Garmin Connect. The core value is the exercise mapping — 438 Hevy exercise names mapped to Garmin's FIT SDK category/subcategory IDs, so exercises display correctly in Garmin Connect instead of showing as "Other."
