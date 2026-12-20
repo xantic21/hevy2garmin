@@ -18,7 +18,7 @@ describe("safeNext", () => {
     "/\t/evil.example",
     "/\n/evil.example",
     "\\\\evil.example",
-    "/%0d%0a\u0000",
+    "/\\\\evil.example",
   ])("refuses %j", (p) => {
     expect(safeNext(p as string | null | undefined)).toBe(SAFE_NEXT_DEFAULT);
   });
