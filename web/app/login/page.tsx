@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { withBasePath } from "@/lib/base-path";
+import { safeNext } from "@/lib/safe-next";
 
 function LoginForm() {
   const [password, setPassword] = useState("");
@@ -10,19 +11,8 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const params = useSearchParams();
-  // Surface a server-provided ?error= on first render (e.g. an expired session
-  // redirect), matching the Python login form's error passthrough.
-  const initialError = params.get("error") ?? "";
-  const [shownInitial, setShownInitial] = useState(false);
-  if (initialError && !shownInitial) {
-    setShownInitial(true);
-    setError(initialError);
-  }
-
-  function safeNext(raw: string | null): string {
-    if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
-    return raw;
-  }
+  // No ?error= passthrough: nothing in this app sets it, and showing any text a
+  // link carries on the sign-in page let a crafted link put its own message there.
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();

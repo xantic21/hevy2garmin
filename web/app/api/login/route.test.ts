@@ -14,11 +14,11 @@ vi.mock("@/lib/auth", () => ({
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 
 const lockoutRemaining = vi.fn();
-const recordFailure = vi.fn();
+const claimAttempt = vi.fn();
 const clearFailures = vi.fn();
 vi.mock("@/lib/login-ratelimit", () => ({
   lockoutRemaining: (...a: unknown[]) => lockoutRemaining(...a),
-  recordFailure: (...a: unknown[]) => recordFailure(...a),
+  claimAttempt: (...a: unknown[]) => claimAttempt(...a),
   clearFailures: (...a: unknown[]) => clearFailures(...a),
   formatCooldown: (s: number) => `${s} sec`,
 }));
@@ -40,6 +40,7 @@ function req(password: unknown, next?: string, opts: { base?: string; proto?: st
 beforeEach(() => {
   vi.clearAllMocks();
   lockoutRemaining.mockResolvedValue(0);
+  claimAttempt.mockResolvedValue(true);
 });
 
 describe("POST /api/login", () => {
@@ -58,10 +59,28 @@ describe("POST /api/login", () => {
     expect((await res.json()).next).toBe("/dashboard");
   });
 
-  it("wrong password → 401 and records a failure", async () => {
+  it.each(["/\\evil.example", "/\t/evil.example", "/\\/evil.example"])(
+    "a next the browser would resolve off-site (%j) is rejected → /dashboard",
+    async (next) => {
+      const res = await POST(req("correct-horse", next));
+      expect((await res.json()).next).toBe("/dashboard");
+    },
+  );
+
+  it("wrong password → 401, the attempt counted before the check and not cleared", async () => {
     const res = await POST(req("nope"));
     expect(res.status).toBe(401);
-    expect(recordFailure).toHaveBeenCalledWith(expect.anything(), "9.9.9.9");
+    expect(claimAttempt).toHaveBeenCalledWith(expect.anything(), "9.9.9.9");
+    expect(clearFailures).not.toHaveBeenCalled();
+  });
+
+  it("an attempt the limiter refuses (lockout set by a parallel request) → 429, password never checked", async () => {
+    claimAttempt.mockResolvedValue(false);
+    lockoutRemaining.mockResolvedValueOnce(0).mockResolvedValueOnce(60);
+    const res = await POST(req("correct-horse"));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(clearFailures).not.toHaveBeenCalled();
   });
 
   it("locked out → 429 before credentials are even checked", async () => {
@@ -70,13 +89,14 @@ describe("POST /api/login", () => {
     expect(res.status).toBe(429);
     expect((await res.json()).error).toMatch(/Too many attempts/);
     expect(clearFailures).not.toHaveBeenCalled();
+    expect(claimAttempt).not.toHaveBeenCalled();
   });
 
   it("wrong password that trips the lockout → 429", async () => {
     lockoutRemaining.mockResolvedValueOnce(0).mockResolvedValueOnce(60);
     const res = await POST(req("nope"));
     expect(res.status).toBe(429);
-    expect(recordFailure).toHaveBeenCalled();
+    expect(claimAttempt).toHaveBeenCalled();
   });
 
   // #675: a Secure cookie over plain http to a LAN address is dropped by the
