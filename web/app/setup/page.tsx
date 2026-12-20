@@ -7,6 +7,7 @@ import { loadGarminConnection, loadHevyConnection, type Connection } from "@/lib
 import { ConnectHevy } from "@/components/connect-hevy";
 import { ConnectGarmin } from "@/components/connect-garmin";
 import { directGarminLogin } from "@/lib/direct-login-flag";
+import { configuredLoginWorker } from "@/lib/garmin-login-worker";
 import { SetupTimezone } from "@/components/setup-timezone";
 import { formatDate } from "@/lib/format-date";
 import { DatabaseDownPage } from "@/components/database-down";
@@ -182,7 +183,10 @@ export default async function SetupPage() {
             Connected {formatDate(data.garmin.connectedAt, data.timezone, "date", "")}.
           </p>
         )}
-        <ConnectGarmin connected={garminConnected} directLogin={directGarminLogin()} />
+        <ConnectGarmin
+          connected={garminConnected}
+          loginService={directGarminLogin() ? "direct" : configuredLoginWorker() ? "worker" : "none"}
+        />
       </section>
 
       {/* Timezone (#639). Last, because it only matters once something can sync,

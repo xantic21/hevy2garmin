@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoSettings } from "@/lib/demo-data";
@@ -155,8 +156,11 @@ export default async function SettingsPage() {
       </header>
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        Editing platform credentials from the web comes in a later phase; the
-        config below is editable now.
+        To connect Hevy or Garmin, or to sign in to Garmin again, use{" "}
+        <Link href="/setup" className="text-teal underline">
+          Setup
+        </Link>
+        . Everything below is editable here.
       </div>
 
       {!data.dbConfigured && (
