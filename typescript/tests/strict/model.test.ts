@@ -109,6 +109,53 @@ describe("encodeStrictPayload", () => {
     expect(payload.exerciseSets[1]).toMatchObject({ setType: "REST", duration: 90 });
   });
 
+  // A superset (Hevy superset_id) is performed A1, B1, A2, B2: the watch records
+  // its sets in that order, so Hevy's per-exercise lists must be interleaved.
+  const superset = () =>
+    buildStrictIntent(
+      hevyWorkout({
+        exercises: [
+          { title: "Bench Press (Barbell)", exercise_template_id: "79D0BB3A", superset_id: 0, sets: [1, 2, 3].map((i) => ({ type: "normal", reps: 10, weight_kg: 60 + i })) },
+          { title: "Pull Up", superset_id: 0, sets: [1, 2].map((i) => ({ type: "normal", reps: 8, weight_kg: i })) },
+          { title: "Plank", sets: [{ type: "normal", reps: null, weight_kg: null, duration_seconds: 60 }] },
+        ],
+      }),
+    );
+
+  it("lays a superset onto the watch's alternating sets round by round", () => {
+    const watch = {
+      exerciseSets: Array.from({ length: 6 }, (_, i) => [
+        { setType: "ACTIVE", duration: 40, startTime: `2026-03-10T17:${String(i * 2).padStart(2, "0")}:00.0`, messageIndex: i * 2, exercises: [] },
+        { setType: "REST", duration: 60, startTime: `2026-03-10T17:${String(i * 2).padStart(2, "0")}:40.0`, messageIndex: i * 2 + 1, exercises: [] },
+      ]).flat(),
+    };
+    const { payload, timingSource } = encodeStrictPayload(superset(), frame, watch);
+    expect(timingSource).toBe("native");
+    const active = payload.exerciseSets.filter((s) => s.setType === "ACTIVE");
+    expect(active.map((s) => s.exercises[0].category)).toEqual(["BENCH_PRESS", "PULL_UP", "BENCH_PRESS", "PULL_UP", "BENCH_PRESS", "PLANK"]);
+    expect(active.map((s) => s.weight)).toEqual([61000, 1000, 62000, 2000, 63000, null]);
+    expect(active.map((s) => s.wktStepIndex)).toEqual([0, 1, 0, 1, 0, 2]);
+  });
+
+  it("synthesizes a superset in performed order, with no rest inside a round", () => {
+    const { payload } = encodeStrictPayload(superset(), frame, { exerciseSets: [] });
+    const kinds = payload.exerciseSets.map((s) => (s.setType === "REST" ? "rest" : s.exercises[0].category));
+    expect(kinds).toEqual(["BENCH_PRESS", "PULL_UP", "rest", "BENCH_PRESS", "PULL_UP", "rest", "BENCH_PRESS", "rest", "PLANK"]);
+  });
+
+  it("keeps a duration Hevy recorded and scales only estimated sets and rests", () => {
+    for (const durationS of [600, 3600, 20_000]) {
+      const { payload } = encodeStrictPayload(superset(), { ...frame, durationS }, { exerciseSets: [] });
+      const plank = payload.exerciseSets.find((s) => s.setType === "ACTIVE" && s.exercises[0].category === "PLANK");
+      expect(plank?.duration).toBe(60);
+    }
+  });
+
+  it("leaves a workout without supersets or recorded durations exactly as before", () => {
+    const { payload } = encodeStrictPayload(intent, frame, { exerciseSets: [] });
+    expect(sha256Canonical(payload)).toBe("e1ecc1623e42f5da2e23b10f4028b3d5c8d5edf116b11889b95378b48401ffdd");
+  });
+
   it("is deterministic, so the journal hash identifies the exact bytes", () => {
     const a = encodeStrictPayload(intent, frame, { exerciseSets: [] }).payload;
     const b = encodeStrictPayload(buildStrictIntent(hevyWorkout()), frame, { exerciseSets: [] }).payload;
