@@ -18,17 +18,15 @@ hevy2garmin here is a public fork of [drkostas/hevy2garmin](https://github.com/d
 - Never expose secrets, tokens, credentials or personal data. Do not grant broad permissions or add tokens to work around a blocker.
 - No merge, production deployment, package publication, real Garmin or Hevy write, automation, change to the production Vercel project or database, or deletion without the owner's separate approval.
 - Executable workflow changes are separate, qualified pull requests, never part of a documentation change.
-
-## Quality and consistency (owner order, 20.12.2026)
-
-- Check the product as a whole and independently: real inconsistencies, functional gaps, legacy, needless complexity, and drift between the agreed target and the actual state, including the seams between the development state, the build artifact, the released version and the app actually in use (production releases: [docs/OWNER_RUNBOOK.md](docs/OWNER_RUNBOOK.md) block D). Green CI alone is no evidence.
-- Use the existing standards (this file, the contract, STRICT_OPERATIONS, xantform); create no parallel standard, register or audit structure.
-- Fix at the cause, with a regression test, and a negative control for a safeguard. Classify every finding as a defect, an accepted deviation (recorded where the decision lives, e.g. STRICT_OPERATIONS §12), a product-specific requirement or an optimization.
-- Critical findings at once, within existing authority; the rest bundled into pull requests that are due anyway. No forced extra releases, re-audits or device acceptances; do not interrupt running work.
-- Work autonomously, automated and resource-efficiently; ask the owner only for decisions that are really theirs, bundled.
-- Every security, privacy, integrity and qualification gate stays. These principles grant no production, signing, publication or deployment approval. The portfolio-wide wording is kept by the governance in henning-hub.
+- Known limits and accepted deviations are recorded in [docs/STRICT_OPERATIONS.md](docs/STRICT_OPERATIONS.md) §12; the production releases in [docs/OWNER_RUNBOOK.md](docs/OWNER_RUNBOOK.md) block D.
 
 ## Portfolio and brand (xantform)
 
 - The portfolio governance lives in [xantic21/henning-hub](https://github.com/xantic21/henning-hub) (registers and handoffs on its issue #79). This repository keeps the name **hevy2garmin** (upstream fork).
 - The brand assets (SVG, PNG) in `docs/brand/` are copies of the central masters in henning-hub [`docs/brand/xantform`](https://github.com/xantic21/henning-hub/blob/main/docs/brand/xantform/README.md); change them only there. The Markdown files in `docs/brand/` are this fork's own records. The README follows the [xantform README standard](https://github.com/xantic21/henning-hub/blob/main/docs/brand/xantform/README_STANDARD.md). The upstream favicon, license and copyright stay unchanged.
+
+## Holistic quality (owner decision, 20 December 2026)
+- The owner's holistic quality standard applies to all work in this repository: brand identity and every product asset including icons, design system, usability, device compatibility and accessibility, functional completeness, domain logic and data integrity, stability, error handling and automations, consistency of documentation, implementation, build, release and production, performance, resource use, running cost and maintainability, and reuse of existing software without overengineering. Green CI alone is not proof of product quality.
+- Fix proven defects at their root cause and secure them with a regression test; prevent defect classes that recur across products through shared standards. Classify each finding as defect, agreed deviation (with its source), product-specific requirement or improvement. Record known deviations openly; never report an unchecked item as PASS.
+- Prefer automated checks. Reuse valid evidence where identity and scope are unchanged, and do not re-check unchanged, qualified areas without cause. Bundle changes and approvals, and non-critical improvements into pending work. No extra release, full requalification or owner approval because of this decision alone; continue authorized work without needless waits.
+- Product-specific differences stay, including the different release models of Android apps, Garmin apps, web apps, private server deployments and public forks. The canonical text and its mapping to the existing D5, PES and EES checks are in the [acceptance policy](https://github.com/xantic21/henning-hub/blob/main/docs/governance/ACCEPTANCE_POLICY.md#holistic-product-quality-owner-policy-decision-of-20122026). This section adds no gate, audit programme or approval level, and grants no production, deployment, signing, publication, data-deletion or secret-rotation authority.
