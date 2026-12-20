@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { strictModeActive } from "@/lib/strict-mode";
 import { getDb } from "@/lib/db";
 import { HevyRoutinesList } from "@/components/hevy-routines-list";
@@ -7,6 +8,8 @@ import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
+
+export const metadata: Metadata = { title: "Routines" };
 
 // Queries the live hevy2garmin Postgres per request — never at build time.
 export const dynamic = "force-dynamic";

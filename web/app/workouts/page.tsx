@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoWorkouts } from "@/lib/demo-data";
@@ -9,6 +10,8 @@ import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Workouts" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static

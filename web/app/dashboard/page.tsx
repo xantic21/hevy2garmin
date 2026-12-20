@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoDashboard } from "@/lib/demo-data";
@@ -22,6 +23,8 @@ import { loadUserTimeZone } from "@/lib/sync-settings";
 import { ledgerStatusClass, ledgerStatusLabel, syncTriggerLabel } from "@/lib/status-labels";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Sync status" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static

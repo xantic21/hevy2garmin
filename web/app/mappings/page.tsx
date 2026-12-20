@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { HEVY_TO_GARMIN } from "hevy2garmin";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
@@ -14,6 +15,8 @@ import { UnmappedCard } from "@/components/unmapped-card";
 
 import { connection } from "next/server";
 import { Suspense } from "react";
+
+export const metadata: Metadata = { title: "Exercise mappings" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static

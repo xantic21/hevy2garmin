@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoSettings } from "@/lib/demo-data";
@@ -12,6 +13,8 @@ import { serverSyncSchedule } from "@/lib/server-schedule";
 import { formatDate } from "@/lib/format-date";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Settings" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static

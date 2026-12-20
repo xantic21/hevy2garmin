@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
@@ -10,6 +11,8 @@ import { loadUserTimeZone } from "@/lib/sync-settings";
 import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Sync history" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
