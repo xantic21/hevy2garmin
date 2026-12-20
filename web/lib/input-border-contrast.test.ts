@@ -113,10 +113,9 @@ export function fieldBorderViolations(text: string): string[] {
   return out;
 }
 
-// app/login is owned by a parallel change (December 2026) and keeps the hairline
-// for now; this entry must be removed once the login field uses the token, and
-// the test below fails when the exception is no longer needed.
-const KNOWN = new Set(["app/login/page.tsx"]);
+// Files allowed to keep the hairline on a field; the test below fails when an
+// entry is no longer needed. None today.
+const KNOWN = new Set<string>();
 
 describe("every bordered form field uses the input-border token", () => {
   const files = ["app", "components"].flatMap((d) => sources(path.join(ROOT, d)));

@@ -9,11 +9,11 @@ export const runtime = "nodejs";
  * POST /api/garmin-ticket-exchange
  * Body: { ticket: "ST-..." }
  *
- * The manual sign-in fallback's ticket exchange, run on this server (#685). Without direct
- * login the browser posts the ticket to the Worker; with H2G_DIRECT_GARMIN_LOGIN on,
- * ConnectGarmin posts it here, and garmin-auth's in-process Worker code exchanges it with
- * Garmin. The DI tokens come back in the Worker's shape, so the browser hands them to
- * /api/garmin-ticket exactly as on the Worker path. Off, the route answers 404.
+ * The manual sign-in fallback's ticket exchange (#685). In this fork the browser always
+ * posts the ticket here, never to a Worker: with H2G_DIRECT_GARMIN_LOGIN on, garmin-auth's
+ * in-process Worker code exchanges it with Garmin; otherwise this server forwards it to the
+ * owner's own configured Worker. The DI tokens come back in the Worker's shape, so the
+ * browser hands them to /api/garmin-ticket exactly as on the Worker path.
  */
 export async function POST(request: Request) {
   // The tokens this would obtain could not be stored encrypted: do not spend the ticket with Garmin.

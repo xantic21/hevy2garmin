@@ -9,8 +9,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const APP = __dirname;
-// app/page.tsx only redirects to /dashboard. app/login is a client page owned
-// by a parallel change (December 2026); it falls back to the default title.
+// app/page.tsx only redirects to /dashboard. app/login is a client page, which
+// cannot export metadata: its title comes from app/login/layout.tsx (checked below).
 const EXEMPT = new Set(["page.tsx", "login/page.tsx"]);
 
 function pages(dir: string): string[] {
@@ -44,5 +44,9 @@ describe("page titles", () => {
 
   it("the global error page, which replaces the layout, sets its own title", () => {
     expect(readFileSync(path.join(APP, "global-error.tsx"), "utf8")).toMatch(/<title>Something went wrong · hevy2garmin<\/title>/);
+  });
+
+  it("the sign-in page is titled by its layout", () => {
+    expect(readFileSync(path.join(APP, "login", "layout.tsx"), "utf8")).toMatch(/export const metadata: Metadata = \{ title: "Sign in" \};/);
   });
 });

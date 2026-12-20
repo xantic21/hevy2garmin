@@ -50,7 +50,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           </Link>
           {strictMode && (
             <span
-              className="oui-pill bg-teal-bg text-teal"
+              className="oui-pill whitespace-nowrap bg-teal-bg text-teal"
               title="Sets are merged into the watch's own activity, verified by read-back. No uploads, no deletions."
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-teal" />
