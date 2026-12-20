@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { verifyPassword, signSession, SESSION_COOKIE, authEnabled } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { getSessionEpoch } from "@/lib/session-epoch";
-import { lockoutRemaining, recordFailure, clearFailures, formatCooldown } from "@/lib/login-ratelimit";
+import { lockoutRemaining, claimAttempt, clearFailures, formatCooldown } from "@/lib/login-ratelimit";
+import { safeNext } from "@/lib/safe-next";
 
 export const runtime = "nodejs";
 
@@ -26,17 +27,11 @@ function isHttps(req: Request): boolean {
   return new URL(req.url).protocol === "https:";
 }
 
-/** Only allow same-origin relative redirects (block open-redirects). */
-function safeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
-  return raw;
-}
-
 /**
  * POST { password } → set the h2g_session cookie on success.
- * Rate-limited per client IP (mirrors Python /login): the lockout is checked
- * BEFORE comparing credentials, a failure records against the limiter, and a
- * success clears it. Honors ?next= (sanitized to a relative path).
+ * Rate-limited per client IP and globally: the lockout is checked and the
+ * attempt is counted (atomically) BEFORE comparing credentials, and a success
+ * clears the client's counter. Honors ?next= (sanitized to a path on this site).
  */
 export async function POST(req: Request) {
   if (!authEnabled()) {
@@ -54,20 +49,18 @@ export async function POST(req: Request) {
   }
   const key = clientIp(req);
 
-  // Check the lockout BEFORE comparing credentials.
+  // Check the lockout and count this attempt BEFORE comparing credentials, so
+  // a burst of parallel requests is a burst of counted attempts, not of guesses.
   if (sql) {
     const remaining = await lockoutRemaining(sql, key);
-    if (remaining > 0) {
-      return NextResponse.json(
-        { error: `Too many attempts. Try again in ${formatCooldown(remaining)}.` },
-        { status: 429 },
-      );
+    if (remaining > 0 || !(await claimAttempt(sql, key))) {
+      const wait = Math.max(1, remaining || (await lockoutRemaining(sql, key)));
+      return NextResponse.json({ error: `Too many attempts. Try again in ${formatCooldown(wait)}.` }, { status: 429 });
     }
   }
 
   if (!body.password || !(await verifyPassword(body.password))) {
     if (sql) {
-      await recordFailure(sql, key);
       const remaining = await lockoutRemaining(sql, key);
       if (remaining > 0) {
         return NextResponse.json(

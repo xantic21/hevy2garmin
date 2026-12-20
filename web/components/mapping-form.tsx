@@ -126,7 +126,7 @@ function MappingFields({
           value={hevyName}
           onChange={(e) => setHevyName(e.target.value)}
           placeholder="e.g. Cable Lateral Raise"
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-teal focus:outline-none"
+          className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-teal focus:outline-none"
         />
       </div>
       <div>
@@ -137,7 +137,7 @@ function MappingFields({
           id="mf-cat"
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none sm:w-48"
+          className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none sm:w-48"
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -156,7 +156,7 @@ function MappingFields({
           min={0}
           value={subcategory}
           onChange={(e) => setSubcategory(e.target.value)}
-          className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none sm:w-20"
+          className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none sm:w-20"
         />
       </div>
       <button

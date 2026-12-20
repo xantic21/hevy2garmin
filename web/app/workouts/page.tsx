@@ -1,11 +1,17 @@
+import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoWorkouts } from "@/lib/demo-data";
 import { WorkoutList } from "@/components/workout-list";
 import { strictModeActive } from "@/lib/strict-mode";
 import { CandidatesList } from "@/components/candidates-list";
+import { loadUserTimeZone } from "@/lib/sync-settings";
+import { DatabaseDownPage } from "@/components/database-down";
+import { ifNoTable } from "@/lib/missing-table";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Workouts" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -24,14 +30,40 @@ interface WorkoutItem {
   // Set when a resync rewrote the row; `when` stays the original sync (#709).
   resynced_at: string | null;
   kind: "terminal" | "pending";
+  /** A terminal row's sync_method: 'strict_inplace' reads "Merged", not "Uploaded". */
+  sync_method?: string | null;
 }
 
 interface WorkoutsData {
+  /** The database did not answer, as opposed to answering with nothing (#765). */
+  dbDown?: boolean;
   dbConfigured: boolean;
   items: WorkoutItem[];
+  /** The saved profile timezone every date is shown in (null: UTC). */
+  timeZone?: string | null;
 }
 
 const EMPTY: WorkoutsData = { dbConfigured: false, items: [] };
+
+type TerminalRow = {
+  hevy_id: string;
+  title: string | null;
+  synced_at: string | null;
+  resynced_at: string | null;
+  garmin_activity_id: string | null;
+  status: string;
+  sync_method: string | null;
+};
+
+type PendingRow = {
+  hevy_id: string;
+  phase: string | null;
+  next_step: string | null;
+  last_error: string | null;
+  garmin_activity_id: string | null;
+  created_at: string | null;
+  payload_title: string | null;
+};
 
 async function loadWorkouts(): Promise<WorkoutsData> {
   if (demoMode()) return demoWorkouts();
@@ -42,44 +74,34 @@ async function loadWorkouts(): Promise<WorkoutsData> {
     return EMPTY;
   }
 
-  const [terminal, pending] = await Promise.all([
-    sql`
-      SELECT hevy_id, title, synced_at, resynced_at, garmin_activity_id,
-             COALESCE(status, 'success') AS status
-      FROM synced_workouts
-      ORDER BY synced_at DESC
-      LIMIT 100
-    `.catch(
-      () =>
-        [] as Array<{
-          hevy_id: string;
-          title: string | null;
-          synced_at: string | null;
-          resynced_at: string | null;
-          garmin_activity_id: string | null;
-          status: string;
-        }>,
-    ),
-    sql`
-      SELECT hevy_id, phase, next_step, last_error, garmin_activity_id,
-             created_at,
-             (payload ->> 'title') AS payload_title
-      FROM pending_uploads
-      ORDER BY created_at DESC
-      LIMIT 100
-    `.catch(
-      () =>
-        [] as Array<{
-          hevy_id: string;
-          phase: string | null;
-          next_step: string | null;
-          last_error: string | null;
-          garmin_activity_id: string | null;
-          created_at: string | null;
-          payload_title: string | null;
-        }>,
-    ),
-  ]);
+  let terminal: TerminalRow[];
+  let pending: PendingRow[];
+  let timeZone: string | null;
+  try {
+    // A missing table is a fresh install and reads as empty. Anything else means the database did
+    // not answer, and the page says so instead of showing "No workouts recorded yet" (#765).
+    [terminal, pending, timeZone] = await Promise.all([
+      sql`
+        SELECT hevy_id, title, synced_at, resynced_at, garmin_activity_id,
+               COALESCE(status, 'success') AS status, sync_method
+        FROM synced_workouts
+        ORDER BY synced_at DESC
+        LIMIT 100
+      `.catch(ifNoTable([] as TerminalRow[])),
+      sql`
+        SELECT hevy_id, phase, next_step, last_error, garmin_activity_id,
+               created_at,
+               (payload ->> 'title') AS payload_title
+        FROM pending_uploads
+        ORDER BY created_at DESC
+        LIMIT 100
+      `.catch(ifNoTable([] as PendingRow[])),
+      loadUserTimeZone(sql),
+    ]);
+  } catch (error) {
+    console.error("[loadWorkouts] the database did not answer:", (error as Error)?.message ?? error);
+    return { ...EMPTY, dbConfigured: true, dbDown: true };
+  }
 
   const pendingItems: WorkoutItem[] = pending.map((p) => ({
     hevy_id: p.hevy_id,
@@ -106,15 +128,17 @@ async function loadWorkouts(): Promise<WorkoutsData> {
       garmin_activity_id: t.garmin_activity_id ?? null,
       resynced_at: t.resynced_at ?? null,
       kind: "terminal",
+      sync_method: t.sync_method ?? null,
     }));
 
   // Pending first (they need attention), then terminal, each newest-first.
-  return { dbConfigured: true, items: [...pendingItems, ...terminalItems] };
+  return { dbConfigured: true, items: [...pendingItems, ...terminalItems], timeZone };
 }
 
 export default async function WorkoutsPage() {
   if (!demoMode()) await connection();
   const data = await loadWorkouts();
+  if (data.dbDown) return <DatabaseDownPage title="Workouts" />;
 
   return (
     <main className="oui-page max-w-5xl">
@@ -131,7 +155,7 @@ export default async function WorkoutsPage() {
         to see its cached heart-rate.
       </div>
 
-      {data.dbConfigured && <CandidatesList />}
+      {data.dbConfigured && <CandidatesList timeZone={data.timeZone ?? null} />}
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
@@ -149,7 +173,7 @@ export default async function WorkoutsPage() {
           </p>
         </div>
       ) : (
-        <WorkoutList items={data.items} strict={strictModeActive()} />
+        <WorkoutList items={data.items} strict={strictModeActive()} timeZone={data.timeZone ?? null} />
       )}
     </main>
   );

@@ -50,7 +50,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           </Link>
           {strictMode && (
             <span
-              className="oui-pill bg-teal-bg text-teal"
+              className="oui-pill whitespace-nowrap bg-teal-bg text-teal"
               title="Sets are merged into the watch's own activity, verified by read-back. No uploads, no deletions."
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-teal" />
@@ -86,17 +86,50 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         </div>
       </nav>
 
-      {/* Mobile: bottom tab bar within thumb reach (One UI), active item on a tonal pill */}
+      {/* Mobile: a slim top bar with the app name, the mode and Log out. Log out
+          lives here, not in the bottom bar: an eighth 44 px item does not fit a
+          320 px phone, and the bar clipped it off the right edge. */}
+      <header className="md:hidden flex items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-4 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link href="/dashboard" className="shrink-0 text-base font-bold tracking-tight text-text">
+            hevy2garmin
+          </Link>
+          {strictMode && (
+            <span
+              className="oui-pill min-w-0 truncate bg-teal-bg text-teal"
+              title="Sets are merged into the watch's own activity, verified by read-back. No uploads, no deletions."
+            >
+              <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal" />
+              Strict<span className="sr-only"> in-place</span>
+            </span>
+          )}
+        </div>
+        {authEnabled && (
+          <button
+            type="button"
+            onClick={logout}
+            disabled={loggingOut}
+            className="min-h-[44px] shrink-0 rounded-full px-3 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover disabled:opacity-50"
+          >
+            {loggingOut ? "Logging out…" : "Log out"}
+          </button>
+        )}
+      </header>
+
+      {/* Mobile: bottom tab bar within thumb reach (One UI), active item on a tonal pill.
+          Destinations only: seven items of at least 44 px fit a 320 px phone, and
+          each grows to its label (flex-auto), so "Dashboard" does not run into
+          its neighbour. */}
       <nav
         aria-label="Main"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around bg-surface/95 backdrop-blur border-t border-border-subtle px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around bg-surface/95 backdrop-blur border-t border-border-subtle px-0.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
         {NAV_ITEMS.map(({ href, label, icon }) => (
           <Link
             key={href}
             href={href}
             aria-current={isActive(href) ? "page" : undefined}
-            className={`flex min-w-[44px] flex-1 flex-col items-center gap-0.5 py-1 ${
+            className={`flex min-w-[44px] flex-auto flex-col items-center gap-0.5 py-1 ${
               isActive(href) ? "text-teal" : "text-text-muted"
             }`}
           >
@@ -106,20 +139,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             >
               {icon}
             </span>
-            <span className={`text-[10px] ${isActive(href) ? "font-semibold" : "font-medium"}`}>{label}</span>
+            <span className={`whitespace-nowrap text-[10px] tracking-tight ${isActive(href) ? "font-semibold" : "font-medium"}`}>{label}</span>
           </Link>
         ))}
-        {authEnabled && (
-          <button
-            type="button"
-            onClick={logout}
-            disabled={loggingOut}
-            className="flex min-w-[44px] flex-1 flex-col items-center gap-0.5 py-1 text-text-muted disabled:opacity-50"
-          >
-            <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center text-base">⏻</span>
-            <span className="text-[10px] font-medium">Log out</span>
-          </button>
-        )}
       </nav>
     </>
   );

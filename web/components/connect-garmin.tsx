@@ -9,14 +9,19 @@ import { withBasePath } from "@/lib/base-path";
  *   1. email/password → POST /api/garmin-login
  *   2. two-factor code → POST /api/garmin-login-mfa (when step 1 returns needs_mfa)
  *   3. manual ticket fallback → sign in on Garmin's own widget, paste the
- *      resulting ST-… ticket, exchange it for DI tokens (at the CF Worker
- *      /exchange, or with `directLogin` at this server's
- *      /api/garmin-ticket-exchange), then POST /api/garmin-ticket. Revealed when Garmin forces a
- *      captcha (needs_captcha), or on demand via "having trouble?".
+ *      resulting ST-… ticket, exchange it for DI tokens at this server's
+ *      /api/garmin-ticket-exchange, then POST /api/garmin-ticket. Revealed when
+ *      Garmin forces a captcha (needs_captcha), or on demand via "having trouble?".
  *
- * Credentials are forwarded to the login Worker only to obtain a token and are
- * never stored or echoed back. With `directLogin` (H2G_DIRECT_GARMIN_LOGIN, #685)
- * no Worker is involved: the server signs in to Garmin itself.
+ * Where the credentials go depends on `loginService`, which the setup page
+ * reads from this server's configuration (lib/garmin-login-worker.ts):
+ *   - "direct" (H2G_DIRECT_GARMIN_LOGIN=1, #685): the server signs in to Garmin
+ *     itself, so the email, password and code go only to Garmin;
+ *   - "worker": through the Worker the owner named in GARMIN_LOGIN_WORKER_URL;
+ *   - "none": neither is set, and the server refuses to sign in. This fork never
+ *     falls back to a shared third-party Worker.
+ * Credentials are used only to obtain a session token; they are never stored or
+ * echoed back.
  */
 
 // The Garmin embed sign-in widget (opens in a new tab); after login the URL
@@ -37,7 +42,20 @@ function extractTicket(raw: string): string | null {
   return t.startsWith("ST-") ? t : null;
 }
 
-export function ConnectGarmin({ connected, directLogin = false }: { connected: boolean; directLogin?: boolean }) {
+export type GarminLoginService = "direct" | "worker" | "none";
+
+/** Where the email and password go, in the words the form shows. Exported for tests. */
+export function loginServiceText(service: GarminLoginService): string {
+  if (service === "direct") {
+    return "This server signs in to Garmin itself: your email, password and any verification code go only to Garmin, and none of them is stored. Only the session token is kept.";
+  }
+  if (service === "worker") {
+    return "This server signs in through its owner's own sign-in Worker (GARMIN_LOGIN_WORKER_URL): your email and password go once to that Worker, which completes the login and returns only a session token. They are not stored.";
+  }
+  return "Garmin sign-in is not set up on this server yet. Its owner sets H2G_DIRECT_GARMIN_LOGIN=1 (sign-in on this server) or GARMIN_LOGIN_WORKER_URL (their own Worker). Your email and password are never sent to a shared third-party service.";
+}
+
+export function ConnectGarmin({ connected, loginService }: { connected: boolean; loginService: GarminLoginService }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -140,10 +158,9 @@ export function ConnectGarmin({ connected, directLogin = false }: { connected: b
     }
     setBusy(true);
     try {
-      // Exchange the ticket for DI tokens: at the CF Worker, or on this server
-      // when direct login is on, so the ticket goes nowhere but Garmin.
-      // Fork: always through this server, which uses direct login or the owner's own
-      // Worker; the browser never sends the ticket to a shared third-party service.
+      // Exchange the ticket for DI tokens, always through this server, which uses
+      // direct login or the owner's own Worker; the browser never sends the
+      // ticket to a shared third-party service.
       const ex = await fetch(withBasePath("/api/garmin-ticket-exchange"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -181,7 +198,7 @@ export function ConnectGarmin({ connected, directLogin = false }: { connected: b
   }
 
   const inputCls =
-    "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
+    "w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
 
   // Mode 3: manual ticket-paste fallback
   if (manual) {
@@ -269,26 +286,9 @@ export function ConnectGarmin({ connected, directLogin = false }: { connected: b
           ? "Garmin is connected. Sign in again to refresh the session."
           : "Sign in with your Garmin Connect account."}
       </p>
-      {!connected && (
-        <p className="text-xs text-text-muted">
-          {directLogin ? (
-            "This server signs in to Garmin directly, so your password stays on your server and is never stored."
-          ) : (
-            <>
-              Garmin blocks sign-in from cloud servers, so your email and password are sent once to a{" "}
-              <a
-                href="https://github.com/drkostas/garmin-auth/blob/main/worker/index.js"
-                target="_blank"
-                rel="noreferrer"
-                className="text-teal underline"
-              >
-                Cloudflare Worker
-              </a>{" "}
-              that completes the login and returns only a token. It does not store or log your password.
-            </>
-          )}
-        </p>
-      )}
+      <p className={`text-xs ${loginService === "none" ? "text-warning" : "text-text-muted"}`} role={loginService === "none" ? "note" : undefined}>
+        {loginServiceText(loginService)}
+      </p>
       <input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Garmin email" className={inputCls} aria-label="Garmin email" />
       <input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Garmin password" className={inputCls} aria-label="Garmin password" />
       <div className="flex flex-wrap items-center gap-3">

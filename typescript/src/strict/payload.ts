@@ -9,6 +9,8 @@
  *  - No name-stripping retries: one payload, one PUT. A rejected exercise name
  *    is a mapping error for a person to fix, not a reason to write a degraded
  *    copy over the user's activity.
+ *  - Sets are matched in performed order: a superset is interleaved round by
+ *    round (A1, B1, A2, …), as the watch records it.
  *  - The watch's own per-set timing is kept whenever its ACTIVE set count
  *    equals Hevy's (contract: "preserve native timing"). Otherwise the sets
  *    are laid out over the activity's own duration, as upstream does; the
@@ -47,24 +49,69 @@ export interface StrictActivityFrame {
 
 const kgToGrams = (kg: number | null): number | null => (kg == null ? null : Math.round(kg * 1000));
 
+export interface PerformedSet {
+  exIdx: number;
+  setIdx: number;
+}
+
+/**
+ * The sets in the order they were performed. Hevy stores sets per exercise,
+ * but exercises sharing a superset id are performed round by round
+ * (A1, B1, A2, B2, …), which is also the order the watch records them in.
+ * A superset starts where its first exercise stands in the workout; an
+ * exercise outside a superset is performed whole. Without this, a superset's
+ * Hevy sets were laid onto the watch's alternating sets exercise by exercise,
+ * and half of them carried the partner exercise's name, reps and weight.
+ */
+export function performedOrder(intent: StrictIntent): PerformedSet[] {
+  const out: PerformedSet[] = [];
+  const placed = new Set<number>();
+  intent.exercises.forEach((ex, exIdx) => {
+    if (placed.has(exIdx)) return;
+    const group =
+      ex.supersetId == null
+        ? [exIdx]
+        : intent.exercises.flatMap((other, i) => (other.supersetId === ex.supersetId ? [i] : []));
+    for (const i of group) placed.add(i);
+    const rounds = Math.max(0, ...group.map((i) => intent.exercises[i].sets.length));
+    for (let r = 0; r < rounds; r++) {
+      for (const i of group) if (r < intent.exercises[i].sets.length) out.push({ exIdx: i, setIdx: r });
+    }
+  });
+  return out;
+}
+
 function synthesize(intent: StrictIntent, frame: StrictActivityFrame, timing: SetTiming): StrictExerciseSet[] {
   const start = toUtcDate(frame.startTimeGMT);
   if (!start) throw new Error("activity start is not a parseable instant");
-  interface Planned { exIdx: number; setIdx: number; setDur: number; restDur: number }
-  const planned: Planned[] = [];
-  const exercises = intent.exercises.filter((e) => e.sets.length);
-  exercises.forEach((ex, eIdx) => {
-    ex.sets.forEach((s, sIdx) => {
-      const setDur =
-        s.durationS != null && s.durationS > 0 ? s.durationS : s.type === "warmup" ? timing.warmupSetS : timing.workingSetS;
-      const lastSet = sIdx === ex.sets.length - 1;
-      const lastExercise = eIdx === exercises.length - 1;
-      const restDur = lastSet && lastExercise ? 0 : lastSet ? timing.restExercisesS : timing.restSetsS;
-      planned.push({ exIdx: intent.exercises.indexOf(ex), setIdx: sIdx, setDur, restDur });
-    });
+  interface Planned { exIdx: number; setIdx: number; setDur: number; recorded: boolean; restDur: number }
+  const order = performedOrder(intent);
+  const planned: Planned[] = order.map((p, k) => {
+    const ex = intent.exercises[p.exIdx];
+    const s = ex.sets[p.setIdx];
+    const recorded = s.durationS != null && s.durationS > 0;
+    const setDur = recorded ? s.durationS! : s.type === "warmup" ? timing.warmupSetS : timing.workingSetS;
+    const next = order[k + 1];
+    const sameGroup = next !== undefined && ex.supersetId != null && intent.exercises[next.exIdx].supersetId === ex.supersetId;
+    // Within a superset round the partner follows without a rest; a round ends
+    // with a set rest; leaving an exercise (or a superset) takes the exercise rest.
+    const restDur = !next
+      ? 0
+      : sameGroup
+        ? next.setIdx === p.setIdx
+          ? 0
+          : timing.restSetsS
+        : next.exIdx === p.exIdx
+          ? timing.restSetsS
+          : timing.restExercisesS;
+    return { exIdx: p.exIdx, setIdx: p.setIdx, setDur, recorded, restDur };
   });
-  const ideal = planned.reduce((t, p) => t + p.setDur + p.restDur, 0);
-  const scale = Math.max(0.3, Math.min(2.0, ideal > 0 ? frame.durationS / ideal : 1));
+  // A duration Hevy recorded (a plank, a carry) is kept exactly; only the
+  // estimated set lengths and the rests are stretched or squeezed to fill the
+  // activity. Scaling everything turned a recorded 60 s plank into 120 s or 18 s.
+  const fixed = planned.reduce((t, p) => t + (p.recorded ? p.setDur : 0), 0);
+  const flexible = planned.reduce((t, p) => t + (p.recorded ? 0 : p.setDur) + p.restDur, 0);
+  const scale = flexible > 0 ? Math.max(0.3, Math.min(2.0, (frame.durationS - fixed) / flexible)) : 1;
   const at = (offsetS: number) => new Date(start.getTime() + Math.round(offsetS * 1000)).toISOString().replace(/\.\d+Z$/, ".0");
 
   const out: StrictExerciseSet[] = [];
@@ -73,7 +120,7 @@ function synthesize(intent: StrictIntent, frame: StrictActivityFrame, timing: Se
   for (const p of planned) {
     const ex = intent.exercises[p.exIdx];
     const s = ex.sets[p.setIdx];
-    const dur = Math.round(p.setDur * scale * 1000) / 1000;
+    const dur = p.recorded ? p.setDur : Math.round(p.setDur * scale * 1000) / 1000;
     out.push({
       exercises: [{ category: ex.categoryName, name: ex.subName, probability: 100 }],
       duration: dur,
@@ -94,10 +141,9 @@ function synthesize(intent: StrictIntent, frame: StrictActivityFrame, timing: Se
   return out;
 }
 
-/** Hevy's identity, reps and weight onto the watch's own set list, by ACTIVE position. */
+/** Hevy's identity, reps and weight onto the watch's own set list, by ACTIVE position in performed order. */
 function overlayNative(intent: StrictIntent, original: Array<Record<string, unknown>>): StrictExerciseSet[] | null {
-  const flat: Array<{ exIdx: number; set: StrictIntent["exercises"][number]["sets"][number] }> = [];
-  intent.exercises.forEach((ex, exIdx) => ex.sets.forEach((set) => flat.push({ exIdx, set })));
+  const flat = performedOrder(intent).map(({ exIdx, setIdx }) => ({ exIdx, set: intent.exercises[exIdx].sets[setIdx] }));
   const watchActive = original.filter((s) => s?.setType === "ACTIVE");
   if (!watchActive.length || watchActive.length !== flat.length) return null;
   for (const s of original) {

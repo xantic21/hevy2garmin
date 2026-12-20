@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoSetup } from "@/lib/demo-data";
@@ -6,9 +7,15 @@ import { loadGarminConnection, loadHevyConnection, type Connection } from "@/lib
 import { ConnectHevy } from "@/components/connect-hevy";
 import { ConnectGarmin } from "@/components/connect-garmin";
 import { directGarminLogin } from "@/lib/direct-login-flag";
+import { configuredLoginWorker } from "@/lib/garmin-login-worker";
 import { SetupTimezone } from "@/components/setup-timezone";
+import { formatDate } from "@/lib/format-date";
+import { DatabaseDownPage } from "@/components/database-down";
+import { ifNoTable } from "@/lib/missing-table";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Setup" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -16,6 +23,8 @@ import { connection } from "next/server";
 // demo; leaving it out in demo mode lets the page be prerendered at build.
 
 interface SetupData {
+  /** The database did not answer, as opposed to answering with nothing (#765). */
+  dbDown?: boolean;
   dbConfigured: boolean;
   hevy: Connection;
   garmin: Connection;
@@ -34,26 +43,27 @@ async function loadSetup(): Promise<SetupData> {
   } catch {
     return EMPTY;
   }
-  const [hevy, garmin, profile] = await Promise.all([
-    loadHevyConnection(sql),
-    loadGarminConnection(sql),
-    sql`SELECT value FROM app_cache WHERE key = 'user_profile' LIMIT 1`.catch(
-      () => [] as Array<{ value: unknown }>,
-    ),
-  ]);
+  let hevy: Connection;
+  let garmin: Connection;
+  let profile: Array<{ value: unknown }>;
+  try {
+    // The connection reads throw when the database does not answer (only a missing table reads as
+    // "not connected"). That crashed the page into Next's bare error screen; it now says so (#765).
+    [hevy, garmin, profile] = await Promise.all([
+      loadHevyConnection(sql),
+      loadGarminConnection(sql),
+      sql`SELECT value FROM app_cache WHERE key = 'user_profile' LIMIT 1`.catch(ifNoTable([] as Array<{ value: unknown }>)),
+    ]);
+  } catch (error) {
+    console.error("[loadSetup] the database did not answer:", (error as Error)?.message ?? error);
+    return { ...EMPTY, dbConfigured: true, dbDown: true };
+  }
   const raw = profile[0]?.value;
   const tz =
     raw && typeof raw === "object" && typeof (raw as { timezone?: unknown }).timezone === "string"
       ? ((raw as { timezone: string }).timezone.trim() || null)
       : null;
   return { dbConfigured: true, hevy, garmin, timezone: tz };
-}
-
-function fmtDate(value: string | null): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 /**
@@ -129,6 +139,7 @@ export default async function SetupPage() {
   // proxy makes for every demo page (#634).
   if (productionRuntime() && !authEnabled() && !demoMode()) return <SetPasswordFirst />;
   const data = await loadSetup();
+  if (data.dbDown) return <DatabaseDownPage title="Setup" />;
   const hevyConnected = data.hevy.connected;
   const garminConnected = data.garmin.connected;
 
@@ -155,7 +166,7 @@ export default async function SetupPage() {
         </div>
         {hevyConnected && data.hevy.connectedAt && (
           <p className="mb-3 text-xs text-text-muted">
-            Connected {fmtDate(data.hevy.connectedAt)}.
+            Connected {formatDate(data.hevy.connectedAt, data.timezone, "date", "")}.
           </p>
         )}
         <ConnectHevy connected={hevyConnected} />
@@ -169,10 +180,13 @@ export default async function SetupPage() {
         </div>
         {garminConnected && data.garmin.connectedAt && (
           <p className="mb-3 text-xs text-text-muted">
-            Connected {fmtDate(data.garmin.connectedAt)}.
+            Connected {formatDate(data.garmin.connectedAt, data.timezone, "date", "")}.
           </p>
         )}
-        <ConnectGarmin connected={garminConnected} directLogin={directGarminLogin()} />
+        <ConnectGarmin
+          connected={garminConnected}
+          loginService={directGarminLogin() ? "direct" : configuredLoginWorker() ? "worker" : "none"}
+        />
       </section>
 
       {/* Timezone (#639). Last, because it only matters once something can sync,

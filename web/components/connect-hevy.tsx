@@ -67,7 +67,7 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
         value={key}
         onChange={(e) => setKey(e.target.value)}
         placeholder="Hevy API key"
-        className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+        className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
       />
       <div className="flex items-center gap-3">
         <button

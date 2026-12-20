@@ -898,6 +898,74 @@ M = [
         "            pass\n",
         PY_CONFIG,
     ),
+    # holistic quality review (owner order 20.12.2026)
+    (
+        "Q01 login next is not resolved the way a browser resolves it",
+        "web/lib/safe-next.ts",
+        "    return new URL(raw, PLACEHOLDER_ORIGIN).origin === PLACEHOLDER_ORIGIN ? raw : SAFE_NEXT_DEFAULT;",
+        '    return raw.startsWith("//") ? SAFE_NEXT_DEFAULT : raw;',
+        web("lib/safe-next.test.ts", project="upstream"),
+    ),
+    (
+        "Q02 login attempt counted without compare-and-swap (parallel attempts lost)",
+        "web/lib/login-ratelimit.ts",
+        "              WHERE key = ${key} AND value = ${sql.json(current)}::jsonb RETURNING key`;",
+        "              WHERE key = ${key} AND ${sql.json(current)}::jsonb IS NOT NULL RETURNING key`;",
+        web("lib/login-ratelimit.db.test.ts", project="upstream"),
+    ),
+    (
+        "Q03 login checks the password before the attempt is counted",
+        "web/app/api/login/route.ts",
+        "    if (remaining > 0 || !(await claimAttempt(sql, key))) {",
+        "    if (remaining > 0) {",
+        web("app/api/login/route.test.ts", project="upstream"),
+    ),
+    (
+        "Q04 superset sets matched in Hevy's per-exercise order",
+        "typescript/src/strict/payload.ts",
+        "      ex.supersetId == null\n        ? [exIdx]",
+        "      true\n        ? [exIdx]",
+        ENG,
+    ),
+    (
+        "Q05 a duration Hevy recorded is scaled with the estimated sets",
+        "typescript/src/strict/payload.ts",
+        "    const dur = p.recorded ? p.setDur : Math.round(p.setDur * scale * 1000) / 1000;",
+        "    const dur = Math.round(p.setDur * scale * 1000) / 1000;",
+        ENG,
+    ),
+    (
+        "Q06 every candidate of a request reads the Hevy history again",
+        "web/lib/strict-routes.ts",
+        "    const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });",
+        "    const r = await runStrictSync(sql, { ...o, fetchWorkouts: () => (o.fetchWorkouts as () => Promise<never>)(), excludeHevyIds: tried });",
+        web("lib/strict-next-budget.strict.test.ts"),
+    ),
+    (
+        "Q07 the automatic run ignores its time budget",
+        "web/lib/strict-routes.ts",
+        "    if (i > 0 && Date.now() - started > budgetMs) {",
+        "    if (false) {",
+        web("lib/strict-next-budget.strict.test.ts"),
+    ),
+    (
+        "Q08 a write route runs without an explicit time limit",
+        "web/app/api/cron/webhook/route.ts",
+        "export const maxDuration = 60;\n",
+        "",
+        web("lib/route-limits.test.ts", project="upstream"),
+    ),
+    (
+        "Q09 a read-only operator route relies on the proxy alone for its session",
+        "web/lib/strict-ops-route.ts",
+        "  if (!(await strictAuthorized(request, { allowCron: false }))) {\n",
+        "  if (opts.mutating && !(await strictAuthorized(request, { allowCron: false }))) {\n",
+        web(
+            "app/api/strict/status/route.strict.test.ts",
+            "app/api/strict/candidates/route.strict.test.ts",
+            "app/api/strict/duplicate-audit/route.strict.test.ts",
+        ),
+    ),
 ]
 
 

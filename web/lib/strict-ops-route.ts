@@ -1,7 +1,9 @@
 /**
  * Shared plumbing for the /api/strict/* operator routes: strict mode only,
- * a signed-in session for anything that changes state (never the cron
- * bearer), JSON in and out.
+ * a signed-in session for every one of them (never the cron bearer), JSON in
+ * and out. The read-only ones (status, candidates, duplicate audit) read Hevy,
+ * Garmin and the ledger, so they check the session themselves too instead of
+ * relying on the proxy alone.
  */
 import { NextResponse } from "next/server";
 import { getDb } from "./db";
@@ -25,7 +27,7 @@ export async function strictOperatorRoute(
     const refusal = sameOriginJsonRefusal(request);
     if (refusal) return refusal;
   }
-  if (opts.mutating && !(await strictAuthorized(request, { allowCron: false }))) {
+  if (!(await strictAuthorized(request, { allowCron: false }))) {
     return NextResponse.json({ ok: false, error: "Unauthorized." }, { status: 401 });
   }
   let body: Record<string, unknown> = {};

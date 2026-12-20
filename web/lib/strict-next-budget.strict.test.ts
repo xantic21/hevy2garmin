@@ -1,0 +1,62 @@
+/**
+ * One request that tries several workouts (the automatic run, "Sync all") reads
+ * the Hevy history once, not once per workout, and starts no further workout
+ * once its time budget is spent: the function stops at 60 s, and a run cut off
+ * after a write leaves the deployment blocked until someone reconciles it.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const run = vi.fn();
+vi.mock("./db", () => ({ getDb: () => ({}) }));
+vi.mock("./strict-sync", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  runStrictSync: (...a: unknown[]) => run(...a),
+}));
+
+import { runStrictNext } from "./strict-routes";
+import { STRICT_ROUTE_RATE_LIMIT } from "./strict-sync";
+
+const pending = (hevyId: string) => ({ status: "pending", reason: "no watch activity yet", trigger: "cron", dryRun: false, hevyId, title: null, activityId: null, journalIds: [], writes: 0, plan: null, issues: [] });
+
+beforeEach(() => {
+  run.mockReset();
+  // The engine reads the workouts on every run, as strictInPlaceSync does.
+  let n = 0;
+  run.mockImplementation(async (_sql: unknown, o: { fetchWorkouts: () => Promise<unknown[]> }) => {
+    await o.fetchWorkouts();
+    return pending(`w${++n}`);
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  delete process.env.H2G_BATCH_BUDGET_MS;
+});
+
+describe("runStrictNext", () => {
+  it("reads the Hevy history once for all the workouts it tries", async () => {
+    const hevy = vi.fn(async () => [{ id: "w1" }]);
+    const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: hevy as never });
+    expect(passedOver).toHaveLength(10);
+    expect(result.status).toBe("none");
+    expect(run).toHaveBeenCalledTimes(10);
+    expect(hevy).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts no further workout once the request's time budget is spent", async () => {
+    process.env.H2G_BATCH_BUDGET_MS = "1000";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-20T04:17:00Z"));
+    run.mockImplementation(async () => {
+      vi.setSystemTime(new Date(Date.now() + 600)); // each workout takes 0.6 s
+      return pending(`w${run.mock.calls.length}`);
+    });
+    const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(passedOver).toHaveLength(2);
+    expect(result).toMatchObject({ status: "none", reason: expect.stringMatching(/time budget/) });
+  });
+
+  it("caps Garmin's rate-limit backoff well inside the 60 s function", () => {
+    expect(STRICT_ROUTE_RATE_LIMIT.maxTotalWaitMs).toBeLessThanOrEqual(20_000);
+  });
+});

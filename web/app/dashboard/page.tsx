@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoDashboard } from "@/lib/demo-data";
@@ -17,8 +18,13 @@ import { UpdateBanner } from "@/components/update-banner";
 import { StrictPanel, type StrictStatusView } from "@/components/strict-panel";
 import { strictModeActive } from "@/lib/strict-mode";
 import { strictStatus } from "@/lib/strict-sync";
+import { formatDate } from "@/lib/format-date";
+import { loadUserTimeZone } from "@/lib/sync-settings";
+import { ledgerStatusClass, ledgerStatusLabel, syncTriggerLabel } from "@/lib/status-labels";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Sync status" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -33,6 +39,8 @@ interface RecentWorkout {
   avg_hr: number | null;
   garmin_activity_id: string | null;
   status: string;
+  /** How it reached Garmin: 'strict_inplace' (merged), 'upload', 'match', … */
+  sync_method?: string | null;
 }
 
 interface SyncLogEntry {
@@ -63,6 +71,8 @@ interface DashboardData {
   autoSyncInterval: number;
   /** Strict in-place mode's live status, or null when it could not be read. */
   strict?: StrictStatusView | null;
+  /** The saved profile timezone every date is shown in (null: UTC). */
+  timeZone?: string | null;
 }
 
 const EMPTY: DashboardData = {
@@ -94,7 +104,7 @@ async function loadDashboard(): Promise<DashboardData> {
   try {
     // A missing table degrades to a sane default. Any other failure means the database did not
     // answer, and the catch below says so rather than showing an empty account (#765).
-    const [hevyConn, garminConn, counts, recent, syncLog, autoSync, pendingRow, routinesRow] = await Promise.all([
+    const [hevyConn, garminConn, counts, recent, syncLog, autoSync, pendingRow, routinesRow, timeZone] = await Promise.all([
       loadHevyConnection(sql),
       loadGarminConnection(sql),
       sql`
@@ -110,7 +120,7 @@ async function loadDashboard(): Promise<DashboardData> {
       `.catch(ifNoTable([] as Array<{ total: number; week: number; marked: number; skipped: number }>)),
       sql`
         SELECT hevy_id, title, synced_at, calories, avg_hr,
-               garmin_activity_id, COALESCE(status, 'success') AS status
+               garmin_activity_id, COALESCE(status, 'success') AS status, sync_method
         FROM synced_workouts
         ORDER BY synced_at DESC
         LIMIT 10
@@ -133,6 +143,7 @@ async function loadDashboard(): Promise<DashboardData> {
           )::int AS scheduled
         FROM synced_routines
       `.catch(ifNoTable([] as Array<{ total: number; scheduled: number }>)),
+      loadUserTimeZone(sql),
     ]);
 
     const autoSyncValue =
@@ -162,6 +173,7 @@ async function loadDashboard(): Promise<DashboardData> {
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
         status: r.status,
+        sync_method: r.sync_method ?? null,
       })),
       syncLog: syncLog.map((r) => ({
         id: Number(r.id),
@@ -174,23 +186,12 @@ async function loadDashboard(): Promise<DashboardData> {
       autoSyncEnabled: Boolean(autoSyncValue.enabled),
       autoSyncInterval: Number(autoSyncValue.interval_minutes) || 120,
       strict: strictModeActive() ? ((await strictStatus(sql).catch(() => null)) as StrictStatusView | null) : null,
+      timeZone,
     };
   } catch (error) {
     console.error("[loadDashboard] the database did not answer:", (error as Error)?.message ?? error);
     return { ...EMPTY, dbConfigured: true, dbDown: true };
   }
-}
-
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 function ConnectionBadge({ label, connected }: { label: string; connected: boolean }) {
@@ -229,17 +230,10 @@ function StatCard({
   );
 }
 
-function StatusPill({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    success: "bg-success/15 text-success",
-    manual: "bg-warm/15 text-warm",
-    skipped: "bg-surface-active text-text-muted",
-    failed: "bg-danger/15 text-danger",
-  };
-  const cls = styles[status] ?? "bg-surface-active text-text-secondary";
+function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
-      {status}
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
+      {ledgerStatusLabel(status, syncMethod)}
     </span>
   );
 }
@@ -282,7 +276,7 @@ export default async function DashboardPage() {
             {!data.hevyConnected && !data.garminConnected
               ? "Connect Hevy and Garmin to start syncing."
               : !data.garminConnected
-                ? "Garmin isn't connected — connect it to upload workouts."
+                ? `Garmin isn't connected — connect it to ${strict ? "merge workouts into your watch activities" : "upload workouts"}.`
                 : "Hevy isn't connected — connect it to pull workouts."}
           </p>
           <a
@@ -374,12 +368,12 @@ export default async function DashboardPage() {
                     {w.title || "Untitled workout"}
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
-                    {fmtDate(w.synced_at)}
+                    {formatDate(w.synced_at, data.timeZone)}
                     {w.calories > 0 && <span> · {w.calories} kcal</span>}
                     {w.avg_hr != null && <span> · {w.avg_hr} bpm avg</span>}
                   </div>
                 </div>
-                <StatusPill status={w.status} />
+                <StatusPill status={w.status} syncMethod={w.sync_method} />
               </li>
             ))}
           </ul>
@@ -410,8 +404,8 @@ export default async function DashboardPage() {
               <tbody className="divide-y divide-border">
                 {data.syncLog.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-4 py-2 text-text-secondary">{fmtDate(entry.time)}</td>
-                    <td className="px-4 py-2 text-text-secondary">{entry.trigger}</td>
+                    <td className="px-4 py-2 text-text-secondary">{formatDate(entry.time, data.timeZone)}</td>
+                    <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger)}</td>
                     <td className="px-4 py-2 text-right text-success">{entry.synced}</td>
                     <td className="px-4 py-2 text-right text-text-muted">{entry.skipped}</td>
                     <td

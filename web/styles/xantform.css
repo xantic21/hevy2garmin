@@ -19,6 +19,9 @@
  *   muted #56655F 6.1 / 5.6 / 5.4 · faint #606E68 5.3 / 4.9 / 4.7
  *   accent #1F5A4D 8.0 / 7.4 / 7.0 · success #17663F 7.0 · warning #8A5300 6.3
  *   danger #B42318 6.6 · white on accent 8.0 · signal #309780 3.6 (non-text only)
+ *   input border #76867F 3.8 / 3.5 / 3.4 (non-text, WCAG 1.4.11: a field's edge
+ *   is the only thing that shows where it is). Hairline #D6E1DC 1.3 is for
+ *   dividers and card edges only, never a form field.
  */
 @theme {
   /* Surfaces: canvas → card → raised */
@@ -28,10 +31,12 @@
   --color-surface-hover: #eef4f1;
   --color-surface-active: #e6f3ee;
 
-  /* Hairlines */
+  /* Hairlines: dividers and card edges (decorative, no contrast minimum) */
   --color-border: #d6e1dc;
   --color-border-subtle: #e6ece9;
   --color-border-glow: #cfe0d8;
+  /* Form-field edge: 3:1 or more against every surface a field sits on (lib/input-border-contrast.test.ts) */
+  --color-border-input: #76867f;
 
   /* Text */
   --color-text: #14201c;

@@ -87,7 +87,7 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
           onChange={(e) => changeInterval(Number.parseInt(e.target.value, 10))}
           disabled={busy}
           aria-label="Auto-sync interval"
-          className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none disabled:opacity-50"
+          className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none disabled:opacity-50"
         >
           {INTERVALS.map((m) => (
             <option key={m} value={m}>

@@ -58,6 +58,64 @@ const PHASE_LABEL: Record<string, string> = {
   needs_review: "Needs review",
 };
 
+export type RestoreSource = "original" | "pre_write";
+
+const RESTORE_PROMPT: Record<RestoreSource, string> = {
+  original: "This writes the verified ORIGINAL backup (the watch's own sets, name and description) back to Garmin and reads it back. Everything strict mode wrote to this activity is undone.",
+  pre_write: "This writes the verified pre-write backup (the activity as it was just before this write) back to Garmin and reads it back.",
+};
+
+/**
+ * The restore request body, or null when the operator stopped: no source
+ * chosen (Cancel), or a typed phrase other than RESTORE <id>. Null sends
+ * nothing; `ask` is not even called without a source. Exported for tests.
+ */
+export function restoreBody(
+  journalId: string,
+  source: RestoreSource | null,
+  ask: (message: string) => string | null,
+): { journalId: string; source: RestoreSource; confirm: string } | null {
+  if (source !== "original" && source !== "pre_write") return null;
+  const typed = ask(`${RESTORE_PROMPT[source]}\nType RESTORE ${journalId} to confirm.`);
+  return typed === `RESTORE ${journalId}` ? { journalId, source, confirm: typed } : null;
+}
+
+/**
+ * Which backup a restore writes back: two labelled choices and a Cancel that
+ * aborts. (It used to be window.confirm, whose Cancel meant "pre-write" rather
+ * than "stop".) Stateless; exported for tests.
+ */
+export function RestoreChoice({
+  journalId,
+  disabled,
+  onChoose,
+}: {
+  journalId: string;
+  disabled: boolean;
+  onChoose: (source: RestoreSource | null) => void;
+}) {
+  return (
+    <div role="group" aria-label={`Restore journal ${journalId}`} className="flex w-full flex-col gap-2 rounded-2xl bg-base/70 px-4 py-3">
+      <p className="t-caption text-text-secondary">Which backup goes back to Garmin? You type a confirmation next; the restore is checked by read-back.</p>
+      <ul className="t-caption list-disc pl-4 text-text-muted">
+        <li>Original: the watch&apos;s own sets, name and description. Everything strict mode wrote is undone.</li>
+        <li>Pre-write state: the activity as it was just before this write.</li>
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="oui-button oui-button-danger" disabled={disabled} onClick={() => onChoose("original")}>
+          Restore original…
+        </button>
+        <button type="button" className="oui-button oui-button-danger" disabled={disabled} onClick={() => onChoose("pre_write")}>
+          Restore pre-write state…
+        </button>
+        <button type="button" className="oui-button oui-button-tonal" onClick={() => onChoose(null)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 async function post(path: string, body: unknown) {
   const res = await fetch(withBasePath(path), {
     method: "POST",
@@ -85,6 +143,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [audit, setAudit] = useState<AuditReport | null>(null);
+  const [restoreChoice, setRestoreChoice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const res = await fetch(withBasePath("/api/strict/status"), { cache: "no-store" });
@@ -112,26 +171,15 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return `Journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}. Read-back only; nothing was written to Garmin.`;
     });
 
-  const restore = (id: string) => {
-    const source = window.confirm("Restore the ORIGINAL watch sets (everything strict mode ever wrote is undone)?\n\nOK = original · Cancel = the state just before this write")
-      ? "original"
-      : "pre_write";
-    const typed = window.prompt(`This writes the verified ${source === "original" ? "original" : "pre-write"} backup back to Garmin and reads it back.\nType RESTORE ${id} to confirm.`);
-    if (typed !== `RESTORE ${id}`) return;
+  const restore = (id: string, source: RestoreSource | null) => {
+    setRestoreChoice(null);
+    const body = restoreBody(id, source, (message) => window.prompt(message));
+    if (!body) return; // Cancel, or the phrase was not typed: nothing is sent.
     void act(`restore-${id}`, async () => {
-      const d = await post("/api/strict/restore", { journalId: id, source, confirm: typed });
+      const d = await post("/api/strict/restore", body);
       const r = d.result as { status: string; reason: string | null };
-      return `Restore of journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}.`;
-    });
-  };
-
-  const restoreOriginal = (id: string) => {
-    const typed = window.prompt(`This writes the verified ORIGINAL backup (the watch's own sets, name and description) back to Garmin and reads it back.\nType RESTORE ${id} to confirm.`);
-    if (typed !== `RESTORE ${id}`) return;
-    void act(`restore-${id}`, async () => {
-      const d = await post("/api/strict/restore", { journalId: id, source: "original", confirm: typed });
-      const r = d.result as { status: string; reason: string | null };
-      return `Restore of journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}.${r.status === "restored" ? " Download the evidence again: expect verdict OK (original)." : ""}`;
+      const evidenceHint = r.status === "restored" && body.source === "original" ? " Download the evidence again: expect verdict OK (original)." : "";
+      return `Restore of journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}.${evidenceHint}`;
     });
   };
 
@@ -284,7 +332,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                     {busy === `evidence-${m.journalId}` ? "Reading…" : "Evidence"}
                   </button>
                   {!m.restoredToOriginal && (
-                    <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restoreOriginal(m.journalId)}>
+                    <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(m.journalId, "original")}>
                       Restore original…
                     </button>
                   )}
@@ -321,7 +369,13 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                   )}
                   {e.phase === "needs_review" && (
                     <>
-                      <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(e.id)}>
+                      <button
+                        type="button"
+                        className="oui-button oui-button-danger"
+                        disabled={busy !== null}
+                        aria-expanded={restoreChoice === e.id}
+                        onClick={() => setRestoreChoice(restoreChoice === e.id ? null : e.id)}
+                      >
                         Restore backup…
                       </button>
                       <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => resolve(e.id)}>
@@ -330,6 +384,9 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                     </>
                   )}
                 </div>
+                {restoreChoice === e.id && (
+                  <RestoreChoice journalId={e.id} disabled={busy !== null} onChoose={(source) => restore(e.id, source)} />
+                )}
               </li>
             ))}
           </ul>

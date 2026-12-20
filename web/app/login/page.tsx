@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { withBasePath } from "@/lib/base-path";
+import { safeNext } from "@/lib/safe-next";
 
 function LoginForm() {
   const [password, setPassword] = useState("");
@@ -10,19 +11,8 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const params = useSearchParams();
-  // Surface a server-provided ?error= on first render (e.g. an expired session
-  // redirect), matching the Python login form's error passthrough.
-  const initialError = params.get("error") ?? "";
-  const [shownInitial, setShownInitial] = useState(false);
-  if (initialError && !shownInitial) {
-    setShownInitial(true);
-    setError(initialError);
-  }
-
-  function safeNext(raw: string | null): string {
-    if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
-    return raw;
-  }
+  // No ?error= passthrough: nothing in this app sets it, and showing any text a
+  // link carries on the sign-in page let a crafted link put its own message there.
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,14 +46,19 @@ function LoginForm() {
       <h1 className="oui-title mb-1">hevy2garmin</h1>
       <p className="mb-6 text-sm text-text-secondary">Enter your dashboard password.</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
+        <label htmlFor="login-password" className="sr-only">
+          Password
+        </label>
         <input
+          id="login-password"
           type="password"
+          autoComplete="current-password"
           data-testid="login-password"
           autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Password"
-          className="rounded-lg border border-border bg-surface px-4 py-3 text-text outline-none focus:border-teal"
+          className="rounded-lg border border-border-input bg-surface px-4 py-3 text-text outline-none focus:border-teal"
         />
         {error && (
           <p className="text-sm text-danger" role="alert">

@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { categoryName } from "@/lib/garmin-categories";
 
@@ -16,6 +16,8 @@ interface Entry {
  * built-in AND custom mapping (a custom entry overrides the built-in for the
  * same Hevy name and is marked "custom"), a live search filter, and rows that
  * expand to a detail panel. Replaces the previous 12-row built-in sample.
+ * The exercise name is a real button (aria-expanded), so the detail panel opens
+ * from the keyboard too; a click anywhere on the row still toggles it.
  */
 export function MappingsTable({
   builtin,
@@ -27,6 +29,7 @@ export function MappingsTable({
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const detailIdBase = useId();
 
   function override(e: Entry) {
     router.replace(
@@ -61,7 +64,7 @@ export function MappingsTable({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search exercises…"
           aria-label="Search exercises"
-          className="w-full max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+          className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
         />
         <span className="text-xs text-text-muted tabular-nums">
           {filtered.length} of {entries.length}
@@ -85,16 +88,26 @@ export function MappingsTable({
                 </td>
               </tr>
             ) : (
-              filtered.map((e) => {
+              filtered.map((e, i) => {
                 const isOpen = open === e.name;
+                const detailId = `${detailIdBase}-${i}`;
+                const toggle = () => setOpen(isOpen ? null : e.name);
                 return (
                   <Fragment key={e.name}>
-                    <tr
-                      onClick={() => setOpen(isOpen ? null : e.name)}
-                      className="cursor-pointer hover:bg-surface-active/40"
-                    >
+                    <tr onClick={toggle} className="cursor-pointer hover:bg-surface-active/40">
                       <td className="px-4 py-2 font-medium text-text">
-                        {e.name}
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          aria-controls={isOpen ? detailId : undefined}
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            toggle();
+                          }}
+                          className="cursor-pointer rounded text-left font-medium text-text"
+                        >
+                          {e.name}
+                        </button>
                         {e.source === "custom" && (
                           <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-[10px] font-medium text-teal">
                             custom
@@ -106,7 +119,7 @@ export function MappingsTable({
                       <td className="px-4 py-2 text-right tabular-nums text-text-muted">{e.subcategory}</td>
                     </tr>
                     {isOpen && (
-                      <tr className="bg-surface/60">
+                      <tr id={detailId} className="bg-surface/60">
                         <td colSpan={4} className="px-4 py-3">
                           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
                             <div>

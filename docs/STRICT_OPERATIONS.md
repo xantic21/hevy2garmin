@@ -1,10 +1,14 @@
 # Strict in-place merge — operations and qualification dossier
 
-Status: **development-qualified on synthetic data; deployment quarantine in force.**
-Contract: [STRICT_MERGE_MIGRATION.md](STRICT_MERGE_MIGRATION.md). Branch
-`migration/strict-inplace-20261127`, draft PR #11. Nothing here authorises a
-deployment, a live sync, a package publication or a change to real Garmin or
-Hevy data. Each of those needs the owner's separate approval (gates E–G).
+Status: **live in the owner's production since 29.11.2026** (gate G, §3). A
+merge to `main` deploys nothing. A runtime change reaches production only
+through one owner `GO Deploy <sha>` ([OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) block D),
+and each deployment is recorded there. Contract:
+[STRICT_MERGE_MIGRATION.md](STRICT_MERGE_MIGRATION.md); its quarantine wording,
+like the qualification records below, describes the state before the go-live.
+Nothing here authorises a deployment, a live sync, a package publication or a
+change to real Garmin or Hevy data. Each of those needs the owner's separate
+approval.
 
 ## 1. What strict mode guarantees, and where each guarantee is enforced
 
@@ -461,6 +465,17 @@ action only), and the flat-row normalisation does not run in strict mode.
   and is kept in the journal and description only.
 - A Garmin listing of 50 activities for the search window is treated as
   possibly truncated and not decided on.
+- The daily automatic run (Hobby allows one cron a day) merges at most one
+  workout. A day with two workouts leaves the second for the next run, or for
+  "Sync all" or a single manual sync. Each request reads the Hevy history once
+  and starts no further workout after 20 s; Garmin's rate-limit backoff is
+  capped at 15 s per call, so a request ends inside the 60 s function limit.
+- The sync start date is the start of that day in UTC, compared with each
+  workout's start time.
+- Hevy supersets are assumed to be performed round by round (A1, B1, A2, B2),
+  which is how Hevy runs them and the order the watch records. A superset
+  performed in another order is labelled in that round order; the original
+  watch sets stay in the backup and can be restored.
 - The Expo app's remaining advisories (§10).
 
 ## 13. Credential vault: keys, migration, rotation

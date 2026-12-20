@@ -70,19 +70,41 @@ export interface StrictRouteOptions {
 }
 
 /**
+ * Garmin pacing and backoff inside a route. The engine's default backoff budget
+ * (90 s) is sized for a 300 s function, but these routes stop at 60 s: a
+ * rate-limited call there outlived the function, and a run cut off after its
+ * write leaves the deployment blocked until someone reconciles it. With this
+ * budget a rate limit ends the call with an error the engine records instead.
+ */
+export const STRICT_ROUTE_RATE_LIMIT: RateLimitOptions = { maxTotalWaitMs: 15_000 };
+
+/**
+ * The Hevy workout list, read at most once per request. A request that tries
+ * several candidates ("Sync all", the automatic run) used to read the whole
+ * Hevy history again for every candidate, at a second per page. Only Garmin is
+ * ever written, so the list cannot change under the request; the ledger, which
+ * does, is read fresh by every run.
+ */
+export function hevyWorkoutsOnce(o: Pick<StrictRouteOptions, "fetchWorkouts" | "dryRun">): () => Promise<HevyWorkout[]> {
+  // A dry run reads Hevy without recording the key's status: no sync bookkeeping.
+  const fetch = o.fetchWorkouts ?? (() => (o.dryRun ? fetchAllWorkoutsReadOnly() : fetchAllWorkouts()));
+  let once: Promise<HevyWorkout[]> | null = null;
+  return () => (once ??= fetch());
+}
+
+/**
  * `start`: the parsed sync start date when the caller already read it (one read
  * per run); undefined = read it here, for callers without a go-live check.
  */
 function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminClientFactory" | "resync" | "timing" | "dryRun">, start?: Date | null) {
   const clientFactory = o.garminClientFactory ?? (() => getGarminClient());
-  // A dry run reads Hevy without recording the key's status: no sync bookkeeping.
-  const fetch = o.fetchWorkouts ?? (() => (o.dryRun ? fetchAllWorkoutsReadOnly() : fetchAllWorkouts()));
+  const fetch = hevyWorkoutsOnce(o);
   return {
     ledger: postgresStrictLedger(sql),
     legacy: postgresSyncStore(sql),
     garmin: async () => {
       ensureStrictFirewall();
-      return strictGarminPort(await clientFactory(), o.timing?.rateLimit);
+      return strictGarminPort(await clientFactory(), o.timing?.rateLimit ?? STRICT_ROUTE_RATE_LIMIT);
     },
     fetchWorkouts: async () => {
       const all = await fetch();
@@ -286,7 +308,7 @@ function recoveryDeps(sql: Sql, garminClientFactory?: () => Promise<GarminClient
     ledger: postgresStrictLedger(sql),
     garmin: async () => {
       ensureStrictFirewall();
-      return strictGarminPort(await (garminClientFactory ?? (() => getGarminClient()))(), rateLimit);
+      return strictGarminPort(await (garminClientFactory ?? (() => getGarminClient()))(), rateLimit ?? STRICT_ROUTE_RATE_LIMIT);
     },
   };
 }

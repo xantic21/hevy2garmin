@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
@@ -5,8 +6,13 @@ import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoHistory } from "@/lib/demo-data";
 import { resyncedLabel } from "@/lib/resynced";
+import { formatDate } from "@/lib/format-date";
+import { loadUserTimeZone } from "@/lib/sync-settings";
+import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Sync history" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -23,6 +29,8 @@ interface HistoryRow {
   avg_hr: number | null;
   garmin_activity_id: string | null;
   status: string;
+  /** How it reached Garmin: 'strict_inplace' (merged), 'upload', 'match', … */
+  sync_method?: string | null;
 }
 
 interface HistoryData {
@@ -31,6 +39,8 @@ interface HistoryData {
   dbConfigured: boolean;
   total: number;
   rows: HistoryRow[];
+  /** The saved profile timezone every date is shown in (null: UTC). */
+  timeZone?: string | null;
 }
 
 const EMPTY: HistoryData = { dbConfigured: false, total: 0, rows: [] };
@@ -46,19 +56,21 @@ async function loadHistory(): Promise<HistoryData> {
   }
 
   try {
-    const [counts, rows] = await Promise.all([
+    const [counts, rows, timeZone] = await Promise.all([
       sql`SELECT count(*)::int AS total FROM synced_workouts`.catch(ifNoTable([] as Array<{ total: number }>)),
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, calories, avg_hr,
-               garmin_activity_id, COALESCE(status, 'success') AS status
+               garmin_activity_id, COALESCE(status, 'success') AS status, sync_method
         FROM synced_workouts
         ORDER BY synced_at DESC
         LIMIT ${LIMIT}
       `.catch(ifNoTable([] as HistoryRow[])),
+      loadUserTimeZone(sql),
     ]);
 
     return {
       dbConfigured: true,
+      timeZone,
       total: counts[0]?.total ?? 0,
       rows: rows.map((r) => ({
         hevy_id: r.hevy_id,
@@ -69,6 +81,7 @@ async function loadHistory(): Promise<HistoryData> {
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
         status: r.status,
+        sync_method: r.sync_method ?? null,
       })),
     };
   } catch (error) {
@@ -77,41 +90,15 @@ async function loadHistory(): Promise<HistoryData> {
   }
 }
 
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 /** When a resync last rewrote the row, on its own line under the sync date. */
-function ResyncedNote({ at }: { at: string | null }) {
-  const label = resyncedLabel(at, fmtDate);
+function ResyncedNote({ at, timeZone }: { at: string | null; timeZone: string | null | undefined }) {
+  const label = resyncedLabel(at, (v) => formatDate(v, timeZone, "dateTimeYear"));
   return label ? <div className="text-xs">{label}</div> : null;
 }
 
-function statusLabel(status: string): string {
-  if (status === "manual") return "Marked as synced";
-  if (status === "skipped") return "Skipped";
-  return "Uploaded";
-}
-
-function StatusPill({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    success: "bg-success/15 text-success",
-    manual: "bg-warm/15 text-warm",
-    skipped: "bg-surface-active text-text-muted",
-    failed: "bg-danger/15 text-danger",
-  };
-  const cls = styles[status] ?? "bg-surface-active text-text-secondary";
+function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
       <svg
         width="11"
         height="11"
@@ -125,7 +112,7 @@ function StatusPill({ status }: { status: string }) {
       >
         <polyline points="20 6 9 17 4 12" />
       </svg>
-      {statusLabel(status)}
+      {ledgerStatusLabel(status, syncMethod)}
     </span>
   );
 }
@@ -196,8 +183,8 @@ export default async function HistoryPage() {
               {data.rows.map((r) => (
                 <tr key={r.hevy_id}>
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-muted">
-                    {fmtDate(r.synced_at)}
-                    <ResyncedNote at={r.resynced_at} />
+                    {formatDate(r.synced_at, data.timeZone, "dateTimeYear")}
+                    <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} />
                   </td>
                   <td className="px-4 py-2 font-medium text-text">
                     {r.title || "Untitled workout"}
@@ -212,7 +199,7 @@ export default async function HistoryPage() {
                     {r.garmin_activity_id ?? "—"}
                   </td>
                   <td className="px-4 py-2">
-                    <StatusPill status={r.status} />
+                    <StatusPill status={r.status} syncMethod={r.sync_method} />
                   </td>
                 </tr>
               ))}

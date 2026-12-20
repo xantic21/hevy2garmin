@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { strictModeActive } from "@/lib/strict-mode";
 import { getDb } from "@/lib/db";
 import { HevyRoutinesList } from "@/components/hevy-routines-list";
 import { RoutineSchedules } from "@/components/routine-schedules";
 import { RoutineRemove } from "@/components/routine-remove";
+import { formatDate } from "@/lib/format-date";
+import { loadUserTimeZone } from "@/lib/sync-settings";
+import { DatabaseDownPage } from "@/components/database-down";
+import { ifNoTable } from "@/lib/missing-table";
+
+export const metadata: Metadata = { title: "Routines" };
 
 // Queries the live hevy2garmin Postgres per request — never at build time.
 export const dynamic = "force-dynamic";
@@ -19,11 +26,26 @@ interface RoutineRow {
 }
 
 interface RoutinesData {
+  /** The database did not answer, as opposed to answering with nothing (#765). */
+  dbDown?: boolean;
   dbConfigured: boolean;
   total: number;
   scheduled: number;
   rows: RoutineRow[];
+  /** The saved profile timezone every date is shown in (null: UTC). */
+  timeZone?: string | null;
 }
+
+type SyncedRoutineRow = {
+  hevy_routine_id: string;
+  title: string | null;
+  status: string;
+  garmin_workout_id: string | null;
+  scheduled_date: string | null;
+  synced_at: string | null;
+};
+
+type ScheduleRow = { hevy_routine_id: string; schedule_id: string; scheduled_date: string | null };
 
 const EMPTY: RoutinesData = { dbConfigured: false, total: 0, scheduled: 0, rows: [] };
 const LIMIT = 100;
@@ -36,32 +58,31 @@ async function loadRoutines(): Promise<RoutinesData> {
     return EMPTY;
   }
 
-  const [rows, scheduleEntries] = await Promise.all([
-    sql`
-      SELECT hevy_routine_id, title, COALESCE(status, 'success') AS status,
-             garmin_workout_id, scheduled_date, synced_at
-      FROM synced_routines
-      ORDER BY synced_at DESC NULLS LAST
-      LIMIT ${LIMIT}
-    `.catch(
-      () =>
-        [] as Array<{
-          hevy_routine_id: string;
-          title: string | null;
-          status: string;
-          garmin_workout_id: string | null;
-          scheduled_date: string | null;
-          synced_at: string | null;
-        }>,
-    ),
-    sql`
-      SELECT hevy_routine_id, schedule_id, scheduled_date
-      FROM routine_schedules
-      ORDER BY scheduled_date ASC
-    `.catch(
-      () => [] as Array<{ hevy_routine_id: string; schedule_id: string; scheduled_date: string | null }>,
-    ),
-  ]);
+  let rows: SyncedRoutineRow[];
+  let scheduleEntries: ScheduleRow[];
+  let timeZone: string | null;
+  try {
+    // A missing table is a fresh install and reads as empty. Anything else means the database did
+    // not answer, and the page says so instead of showing "No routines synced yet" (#765).
+    [rows, scheduleEntries, timeZone] = await Promise.all([
+      sql`
+        SELECT hevy_routine_id, title, COALESCE(status, 'success') AS status,
+               garmin_workout_id, scheduled_date, synced_at
+        FROM synced_routines
+        ORDER BY synced_at DESC NULLS LAST
+        LIMIT ${LIMIT}
+      `.catch(ifNoTable([] as SyncedRoutineRow[])),
+      sql`
+        SELECT hevy_routine_id, schedule_id, scheduled_date
+        FROM routine_schedules
+        ORDER BY scheduled_date ASC
+      `.catch(ifNoTable([] as ScheduleRow[])),
+      loadUserTimeZone(sql),
+    ]);
+  } catch (error) {
+    console.error("[loadRoutines] the database did not answer:", (error as Error)?.message ?? error);
+    return { ...EMPTY, dbConfigured: true, dbDown: true };
+  }
 
   const schedules = new Map<string, Array<{ scheduleId: string; date: string }>>();
   for (const e of scheduleEntries) {
@@ -86,20 +107,8 @@ async function loadRoutines(): Promise<RoutinesData> {
     total: mapped.length,
     scheduled: mapped.filter((r) => r.schedule_count > 0).length,
     rows: mapped,
+    timeZone,
   };
-}
-
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 }
 
 
@@ -128,6 +137,10 @@ function StatCard({ label, value }: { label: string; value: number }) {
 
 export default async function RoutinesPage() {
   const data = await loadRoutines();
+  if (data.dbDown) return <DatabaseDownPage title="Routines" />;
+  // Strict mode refuses every routine write (sync, schedule, unschedule, remove; 423 in the
+  // proxy and in each route), so the page offers none of them: it lists, read-only.
+  const strict = strictModeActive();
 
   return (
     <main className="oui-page max-w-5xl">
@@ -138,21 +151,22 @@ export default async function RoutinesPage() {
         </p>
       </header>
 
-      {strictModeActive() && (
+      {strict ? (
         <div role="note" className="oui-card mb-6 border-warm-dim/60 bg-warm-bg text-sm text-text">
           Strict in-place mode: routines are listed, but nothing is created, scheduled or removed on Garmin from here.
           Routine writes are a separate path that is not qualified for this deployment.
         </div>
+      ) : (
+        <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
+          Sync a Hevy routine to Garmin as a planned workout and add it to a
+          calendar date. Synced routines are listed below.
+        </div>
       )}
-
-      <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        Sync a Hevy routine to Garmin as a planned workout and add it to a
-        calendar date. Synced routines are listed below.
-      </div>
 
       {data.dbConfigured && (
         <HevyRoutinesList
           syncedIds={data.rows.filter((r) => r.status !== "missing_on_garmin").map((r) => r.hevy_routine_id)}
+          readOnly={strict}
         />
       )}
 
@@ -173,8 +187,9 @@ export default async function RoutinesPage() {
             No routines synced yet.
           </p>
           <p className="mt-1 text-xs text-text-muted">
-            Routine → Garmin planned-workout sync runs from the pipeline; synced
-            routines will appear here.
+            {strict
+              ? "Routines synced to Garmin before strict mode would be listed here."
+              : "Routine → Garmin planned-workout sync runs from the pipeline; synced routines will appear here."}
           </p>
         </div>
       ) : (
@@ -189,7 +204,7 @@ export default async function RoutinesPage() {
                 <th className="px-4 py-2 font-medium">Synced</th>
                 {/* Labelled for screen readers without an sr-only span: that is absolutely
                     positioned, escapes the table's scroll box and widened the whole page. */}
-                <th className="px-4 py-2 font-medium" aria-label="Remove" />
+                {!strict && <th className="px-4 py-2 font-medium" aria-label="Remove" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -205,14 +220,16 @@ export default async function RoutinesPage() {
                     {r.garmin_workout_id || "—"}
                   </td>
                   <td className="px-4 py-2">
-                    <RoutineSchedules hevyRoutineId={r.hevy_routine_id} entries={r.schedules} />
+                    <RoutineSchedules hevyRoutineId={r.hevy_routine_id} entries={r.schedules} readOnly={strict} />
                   </td>
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-muted">
-                    {fmtDate(r.synced_at)}
+                    {formatDate(r.synced_at, data.timeZone, "dateTimeYear")}
                   </td>
-                  <td className="px-4 py-2 text-right">
-                    <RoutineRemove hevyRoutineId={r.hevy_routine_id} title={r.title || "this routine"} />
-                  </td>
+                  {!strict && (
+                    <td className="px-4 py-2 text-right">
+                      <RoutineRemove hevyRoutineId={r.hevy_routine_id} title={r.title || "this routine"} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

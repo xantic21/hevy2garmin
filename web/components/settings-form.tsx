@@ -53,7 +53,7 @@ function fmtInterval(m: number): string {
 const cardCls = "rounded-xl border border-border bg-surface-elevated p-4";
 const labelCls = "mb-1 block text-xs text-text-muted";
 const controlCls =
-  "w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
+  "w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
 
 function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
@@ -268,8 +268,8 @@ export function SettingsForm(p: Props) {
           <label className={labelCls} htmlFor="sf-start-date">Sync workouts from</label>
           <input id="sf-start-date" type="date" value={syncStartDate} onChange={(e) => setSyncStartDate(e.target.value)} className={controlCls} />
           <p className="mt-1.5 text-xs text-text-muted">
-            Workouts finished before this date are never offered for sync. Useful if you logged
-            older sessions in Garmin by hand. Leave it empty to consider your whole Hevy history.
+            Workouts that started before this day (UTC) are never offered for sync. Useful if you
+            logged older sessions in Garmin by hand. Leave it empty to consider your whole Hevy history.
           </p>
         </div>
         <button type="button" onClick={() => setShowCalc((v) => !v)} className="mt-2 text-xs text-teal underline">

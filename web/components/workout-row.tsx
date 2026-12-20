@@ -6,6 +6,8 @@ import { withBasePath } from "@/lib/base-path";
 import { canResync, resyncOutcome, type ResyncOutcome } from "@/lib/resync-row";
 import { confirmablePlan, type PreviewLike } from "@/lib/strict-preview";
 import { resyncedLabel } from "@/lib/resynced";
+import { formatDate } from "@/lib/format-date";
+import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
 
 export interface WorkoutItem {
   hevy_id: string;
@@ -17,25 +19,17 @@ export interface WorkoutItem {
   detail?: string | null;
   kind: "terminal" | "pending";
   state: string;
-}
-
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  /** A terminal row's sync_method: 'strict_inplace' is a merge into the watch activity, not an upload. */
+  sync_method?: string | null;
 }
 
 function StatusPill({ item }: { item: WorkoutItem }) {
-  const terminal: Record<string, { cls: string; label: string }> = {
-    success: { cls: "bg-success/15 text-success", label: "Uploaded" },
-    manual: { cls: "bg-warm/15 text-warm", label: "Marked as synced" },
-    skipped: { cls: "bg-surface-active text-text-muted", label: "Skipped" },
-    failed: { cls: "bg-danger/15 text-danger", label: "Failed" },
-  };
   if (item.kind === "terminal") {
-    const s = terminal[item.state] ?? { cls: "bg-surface-active text-text-secondary", label: item.state };
-    return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
+    return (
+      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(item.state)}`}>
+        {ledgerStatusLabel(item.state, item.sync_method)}
+      </span>
+    );
   }
   return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-teal">{item.state}</span>;
 }
@@ -98,12 +92,15 @@ export function WorkoutRow({
   edited = false,
   onResyncOutcome,
   strict = false,
+  timeZone = null,
 }: {
   item: WorkoutItem;
   edited?: boolean;
   onResyncOutcome?: (hevyId: string, outcome: ResyncOutcome) => void;
   /** Strict in-place mode: no unsync, and a legacy in-flight upload is quarantined, never replayed. */
   strict?: boolean;
+  /** The saved profile timezone (lib/format-date.ts); the server page passes it so both render the same text. */
+  timeZone?: string | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -121,6 +118,7 @@ export function WorkoutRow({
   const canResolve = item.kind === "pending";
   // Strict mode keeps every binding: unsync would let a workout be written twice.
   const canUnsync = !strict && (item.kind === "terminal");
+  const fmtDate = (value: string | null) => formatDate(value, timeZone);
   const resynced = resyncedLabel(item.resynced_at, fmtDate);
 
   async function toggle() {

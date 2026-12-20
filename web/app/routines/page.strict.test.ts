@@ -1,0 +1,51 @@
+/**
+ * The Routines page in a strict deployment (no mode variables). Strict mode
+ * refuses every routine write (sync, schedule, unschedule, remove: 423 in the
+ * proxy and in each route, see strict-route-matrix), so the page must not offer
+ * them as working controls: it lists routines read-only and says why.
+ */
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("@/lib/db", () => {
+  const sql = (strings: TemplateStringsArray) => {
+    const q = strings.join("?");
+    if (q.includes("FROM synced_routines")) {
+      return Promise.resolve([{ hevy_routine_id: "r1", title: "Push", status: "success", garmin_workout_id: "77", scheduled_date: null, synced_at: "2026-12-01T10:00:00Z" }]);
+    }
+    if (q.includes("FROM routine_schedules")) return Promise.resolve([{ hevy_routine_id: "r1", schedule_id: "9", scheduled_date: "2026-12-24" }]);
+    return Promise.resolve([]);
+  };
+  return { getDb: () => sql };
+});
+
+import RoutinesPage from "./page";
+import { HevyRoutinesList } from "@/components/hevy-routines-list";
+import { RoutineSchedules } from "@/components/routine-schedules";
+
+describe("Routines in strict mode: read-only", () => {
+  it("lists the synced routine and its date, without Remove or Unschedule", async () => {
+    const html = renderToStaticMarkup(await RoutinesPage());
+    expect(html).toContain("Push");
+    expect(html).toContain("2026-12-24");
+    expect(html).toContain("Strict in-place mode");
+    expect(html).not.toMatch(/>Remove</);
+    expect(html).not.toContain('aria-label="Remove"');
+    expect(html).not.toContain("Unschedule");
+    expect(html).not.toContain("Sync a Hevy routine to Garmin");
+  });
+
+  it("the Hevy list offers no Sync all and says why", () => {
+    const html = renderToStaticMarkup(createElement(HevyRoutinesList, { readOnly: true }));
+    expect(html).toContain("Read-only: strict in-place mode refuses routine syncs and schedules.");
+    expect(html).not.toContain("Sync all");
+  });
+
+  it("schedules keep their unschedule control only outside strict mode", () => {
+    const entries = [{ scheduleId: "9", date: "2026-12-24" }];
+    expect(renderToStaticMarkup(createElement(RoutineSchedules, { hevyRoutineId: "r1", entries, readOnly: true }))).not.toContain("Unschedule");
+    expect(renderToStaticMarkup(createElement(RoutineSchedules, { hevyRoutineId: "r1", entries }))).toContain('aria-label="Unschedule 2026-12-24"');
+  });
+});

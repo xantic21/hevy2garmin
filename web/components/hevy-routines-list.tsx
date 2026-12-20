@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 
 interface Routine {
@@ -13,7 +13,7 @@ interface Routine {
 const btn =
   "rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50";
 
-function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
+function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<null | "sync" | "schedule">(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -32,6 +32,7 @@ function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
   const [recurring, setRecurring] = useState(false);
   const [weekday, setWeekday] = useState(1); // Mon
   const [weeks, setWeeks] = useState("4");
+  const dateId = useId();
 
   async function sync() {
     setBusy("sync");
@@ -96,29 +97,32 @@ function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
             {synced && <span className="text-success"> · on Garmin</span>}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={sync} disabled={busy !== null} className={btn}>
-            {busy === "sync" ? "Syncing…" : synced ? "Re-sync" : "Sync to Garmin"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowSchedule((v) => !v)}
-            disabled={busy !== null}
-            className={btn}
-          >
-            {showSchedule ? "Cancel" : "Schedule"}
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={sync} disabled={busy !== null} className={btn}>
+              {busy === "sync" ? "Syncing…" : synced ? "Re-sync" : "Sync to Garmin"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSchedule((v) => !v)}
+              disabled={busy !== null}
+              className={btn}
+            >
+              {showSchedule ? "Cancel" : "Schedule"}
+            </button>
+          </div>
+        )}
       </div>
-      {showSchedule && (
+      {showSchedule && !readOnly && (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs text-text-muted">{recurring ? "Start date" : "Date"}</label>
+            <label htmlFor={dateId} className="text-xs text-text-muted">{recurring ? "Start date" : "Date"}</label>
             <input
+              id={dateId}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+              className="rounded-lg border border-border-input bg-surface px-3 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
             />
             <label className="flex items-center gap-1.5 text-xs text-text-secondary">
               <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-3.5 w-3.5 accent-teal" />
@@ -127,18 +131,18 @@ function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
           </div>
           {recurring && (
             <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs text-text-muted">on</label>
+              <span className="text-xs text-text-muted">on</span>
               <select
                 value={weekday}
                 onChange={(e) => setWeekday(Number.parseInt(e.target.value, 10))}
                 aria-label="Weekday"
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+                className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
               >
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
                   <option key={d} value={i}>{d}</option>
                 ))}
               </select>
-              <label className="text-xs text-text-muted">for</label>
+              <span className="text-xs text-text-muted">for</span>
               <input
                 type="number"
                 min={1}
@@ -146,7 +150,7 @@ function RoutineRow({ r, onGarmin }: { r: Routine; onGarmin: boolean }) {
                 value={weeks}
                 onChange={(e) => setWeeks(e.target.value)}
                 aria-label="Weeks"
-                className="w-16 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+                className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
               />
               <span className="text-xs text-text-muted">weeks</span>
             </div>
@@ -187,8 +191,12 @@ interface BulkState {
   done: boolean;
 }
 
-/** `syncedIds`: Hevy ids of the routines the synced table has on Garmin. */
-export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
+/**
+ * `syncedIds`: Hevy ids of the routines the synced table has on Garmin.
+ * `readOnly`: strict mode refuses every routine write, so the list offers no
+ * Sync, Schedule or Sync all, and says why in one line.
+ */
+export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedIds?: string[]; readOnly?: boolean }) {
   const onGarmin = new Set(syncedIds);
   const router = useRouter();
   const [phase, setPhase] = useState<"loading" | "ready">("loading");
@@ -257,7 +265,12 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
   return (
     <section className="mb-8">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-text">Your Hevy routines</h2>
+        <div>
+          <h2 className="text-lg font-semibold text-text">Your Hevy routines</h2>
+          {readOnly && (
+            <p className="mt-0.5 text-xs text-text-muted">Read-only: strict in-place mode refuses routine syncs and schedules.</p>
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {routines.length > 0 && (
             <input
@@ -266,10 +279,10 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search routines…"
               aria-label="Search routines"
-              className="w-full max-w-xs rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+              className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />
           )}
-          {routines.length > 0 &&
+          {routines.length > 0 && !readOnly &&
             (bulk?.running ? (
               <button
                 type="button"
@@ -303,7 +316,7 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
       {bulk && (
         <div className="mb-3" aria-live="polite">
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
-            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
+            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label="Routine sync progress" aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
           </div>
           <p className="mt-1.5 text-xs text-text-secondary tabular-nums">
             {bulk.done ? "Done — " : "Syncing — "}
@@ -334,7 +347,7 @@ export function HevyRoutinesList({ syncedIds = [] }: { syncedIds?: string[] }) {
         <>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">
             {filtered.map((r) => (
-              <RoutineRow key={r.id} r={r} onGarmin={onGarmin.has(String(r.id))} />
+              <RoutineRow key={r.id} r={r} onGarmin={onGarmin.has(String(r.id))} readOnly={readOnly} />
             ))}
           </ul>
           <p className="mt-2 text-xs text-text-muted tabular-nums">

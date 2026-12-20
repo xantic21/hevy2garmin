@@ -14,7 +14,16 @@ import { WorkoutRow, type WorkoutItem } from "./workout-row";
  * A successful Resync takes its row's badge away at once; the ledger row it
  * rewrote keeps it away after a reload.
  */
-export function WorkoutList({ items, strict = false }: { items: WorkoutItem[]; strict?: boolean }) {
+export function WorkoutList({
+  items,
+  strict = false,
+  timeZone = null,
+}: {
+  items: WorkoutItem[];
+  strict?: boolean;
+  /** The saved profile timezone, from the server page, so both render the same dates. */
+  timeZone?: string | null;
+}) {
   const [editedIds, setEditedIds] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
@@ -46,6 +55,7 @@ export function WorkoutList({ items, strict = false }: { items: WorkoutItem[]; s
           edited={showsEditedBadge(w, editedIds)}
           onResyncOutcome={onResyncOutcome}
           strict={strict}
+          timeZone={timeZone}
         />
       ))}
     </ul>

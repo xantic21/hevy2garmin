@@ -7,8 +7,10 @@
  * serverless restarts.
  *
  * Tuned for a single human admin: 5 tries per IP, minute-scale lockouts capped
- * at 15 min. All functions are BEST-EFFORT — a storage failure NEVER throws and
- * NEVER locks the admin out (same guarantee as the Python module).
+ * at 15 min. Every attempt is counted atomically before its password is checked
+ * (claimAttempt), so parallel requests cannot slip past the limit. All
+ * functions are BEST-EFFORT — a storage failure NEVER throws and NEVER locks the
+ * admin out (same guarantee as the Python module).
  */
 import type { getDb } from "./db";
 
@@ -68,32 +70,65 @@ async function remaining(sql: Sql, key: string): Promise<number> {
   return secondsUntil(state.until);
 }
 
-/** Record one failure with a rolling window + exponential backoff. Returns lock seconds. */
-async function bump(
-  sql: Sql,
-  key: string,
-  maxFails: number,
-  base: number,
-  cap: number,
-): Promise<number> {
-  const now = Date.now();
-  const state = await readState(sql, key);
+/** The state after one more attempt: rolling window + exponential backoff. */
+function afterAttempt(state: FailState, now: number, maxFails: number, base: number, cap: number): FailState {
   let fails = Number(state.fails ?? 0);
-  if (state.ts) {
+  if (!state.ts) fails = 0;
+  else {
     const last = Date.parse(state.ts);
     if (!Number.isNaN(last) && (now - last) / 1000 > WINDOW_SECONDS) fails = 0;
   }
   fails += 1;
-
-  let lockSecs = 0;
   let untilIso: string | null = null;
   if (fails >= maxFails) {
     const over = fails - maxFails; // 0 on first lockout, grows on repeats
-    lockSecs = Math.min(base * 2 ** over, cap);
-    untilIso = new Date(now + lockSecs * 1000).toISOString();
+    untilIso = new Date(now + Math.min(base * 2 ** over, cap) * 1000).toISOString();
   }
-  await writeState(sql, key, { fails, until: untilIso, ts: new Date(now).toISOString() });
-  return lockSecs;
+  return { fails, until: untilIso, ts: new Date(now).toISOString() };
+}
+
+/** Compare-and-swap rounds before a contended claim is refused. */
+const CLAIM_TRIES = 8;
+
+/**
+ * Count one attempt on this key BEFORE the password is compared, atomically.
+ *
+ * Counting a failure after the comparison let parallel requests all pass the
+ * lockout check before any of them was counted, and the read-modify-write
+ * lost most of the increments: one burst of requests was one burst of
+ * guesses. Here each attempt is a compare-and-swap on the stored value, so
+ * every attempt is counted exactly once and none starts while a lockout is in
+ * force. Returns false when the attempt must not go ahead: a lockout is in
+ * force, or the counter stayed contended (someone is guessing right now). A
+ * storage failure still never locks the admin out.
+ */
+async function claim(sql: Sql, key: string, maxFails: number, base: number, cap: number): Promise<boolean> {
+  for (let i = 0; i < CLAIM_TRIES; i++) {
+    let current: unknown;
+    try {
+      const rows = (await sql`SELECT value FROM app_cache WHERE key = ${key} LIMIT 1`) as Array<{ value: unknown }>;
+      current = rows[0]?.value;
+    } catch {
+      return true;
+    }
+    const state = current && typeof current === "object" ? (current as FailState) : {};
+    if (secondsUntil(state.until) > 0) return false;
+    const next = afterAttempt(state, Date.now(), maxFails, base, cap);
+    try {
+      const swapped =
+        current === undefined
+          ? await sql`
+              INSERT INTO app_cache (key, value, updated_at) VALUES (${key}, ${sql.json(next)}, NOW())
+              ON CONFLICT (key) DO NOTHING RETURNING key`
+          : await sql`
+              UPDATE app_cache SET value = ${sql.json(next)}, updated_at = NOW()
+              WHERE key = ${key} AND value = ${sql.json(current)}::jsonb RETURNING key`;
+      if (swapped.length) return true;
+    } catch {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Seconds this client must wait before another attempt (0 = allowed). */
@@ -103,10 +138,15 @@ export async function lockoutRemaining(sql: Sql, clientKey: string): Promise<num
   return Math.max(perIp, global);
 }
 
-/** Record a failed login for this client (and the global counter). */
-export async function recordFailure(sql: Sql, clientKey: string): Promise<void> {
-  await bump(sql, PREFIX + clientKey, MAX_FAILS, BASE_SECONDS, MAX_SECONDS);
-  await bump(sql, GLOBAL_KEY, GLOBAL_MAX_FAILS, GLOBAL_SECONDS, GLOBAL_SECONDS);
+/**
+ * Count this attempt for the client and for all clients together, before the
+ * password is checked. False = refuse the attempt (429) without checking it.
+ * A success then clears the client's counter; the global counter counts
+ * attempts, which a single admin never comes near.
+ */
+export async function claimAttempt(sql: Sql, clientKey: string): Promise<boolean> {
+  if (!(await claim(sql, PREFIX + clientKey, MAX_FAILS, BASE_SECONDS, MAX_SECONDS))) return false;
+  return claim(sql, GLOBAL_KEY, GLOBAL_MAX_FAILS, GLOBAL_SECONDS, GLOBAL_SECONDS);
 }
 
 /** Clear this client's failure counter after a successful login. */

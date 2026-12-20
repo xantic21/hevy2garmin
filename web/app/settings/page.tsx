@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoSettings } from "@/lib/demo-data";
@@ -9,8 +11,11 @@ import { DangerZone } from "@/components/danger-zone";
 import { SessionsCard } from "@/components/sessions-card";
 import { ScanDuplicates } from "@/components/scan-duplicates";
 import { serverSyncSchedule } from "@/lib/server-schedule";
+import { formatDate } from "@/lib/format-date";
 
 import { connection } from "next/server";
+
+export const metadata: Metadata = { title: "Settings" };
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -96,19 +101,6 @@ async function loadSettings(): Promise<SettingsData> {
   }
 }
 
-function fmtDate(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function titleCase(key: string): string {
   return key
     .split("_")
@@ -150,6 +142,9 @@ export default async function SettingsPage() {
   const timing = cfg("timing");
   const syncWindow = cfg("sync_window");
   const numOrNull = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
+  // Every date in the zone the user saved (the same profile row the form edits).
+  const timeZone = typeof profile.timezone === "string" ? profile.timezone : null;
+  const fmtDate = (value: string | null) => formatDate(value, timeZone, "dateTimeYear");
 
   return (
     <main className="oui-page max-w-5xl">
@@ -161,8 +156,11 @@ export default async function SettingsPage() {
       </header>
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        Editing platform credentials from the web comes in a later phase; the
-        config below is editable now.
+        To connect Hevy or Garmin, or to sign in to Garmin again, use{" "}
+        <Link href="/setup" className="text-teal underline">
+          Setup
+        </Link>
+        . Everything below is editable here.
       </div>
 
       {!data.dbConfigured && (

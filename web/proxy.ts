@@ -2,6 +2,7 @@ import { stagingCredentialPath, stagingMode, stagingRefusal } from "@/lib/stagin
 import { quarantineViolation } from "@/lib/deploy-quarantine";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { countVisit } from "@/lib/visit-counter";
+import { safeNext } from "@/lib/safe-next";
 
 /* Session verify is INLINED here (not imported from @/lib/auth) because Vercel's
    proxy bundler rejects a cross-module reference from the proxy even when the
@@ -289,7 +290,7 @@ export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   if (pathname === "/login" && authed) {
     const url = req.nextUrl.clone();
     const next = req.nextUrl.searchParams.get("next");
-    url.pathname = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+    url.pathname = safeNext(next);
     url.search = "";
     return NextResponse.redirect(url);
   }

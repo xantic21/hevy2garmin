@@ -12,6 +12,8 @@ import { strictAutomaticRoute } from "@/lib/strict-routes";
 // Runs a sync at request time — never at build.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+// Runs the strict engine like the cron route: the same explicit limit (lib/route-limits.test.ts).
+export const maxDuration = 60;
 
 /**
  * POST /api/cron/webhook — the Hevy webhook, fired when a workout is saved.

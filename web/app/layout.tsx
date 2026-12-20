@@ -8,7 +8,9 @@ import { clientErrorScript } from "@/lib/visit-counter";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "hevy2garmin",
+  // Each page sets its own title ("Workouts · hevy2garmin"), so a tab, a
+  // bookmark and a screen reader's page announcement say which page it is.
+  title: { default: "hevy2garmin", template: "%s · hevy2garmin" },
   description: "Sync your Hevy workouts to Garmin Connect",
 };
 
