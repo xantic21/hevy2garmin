@@ -19,6 +19,15 @@ hevy2garmin here is a public fork of [drkostas/hevy2garmin](https://github.com/d
 - No merge, production deployment, package publication, real Garmin or Hevy write, automation, change to the production Vercel project or database, or deletion without the owner's separate approval.
 - Executable workflow changes are separate, qualified pull requests, never part of a documentation change.
 
+## Quality and consistency (owner order, 20.12.2026)
+
+- Check the product as a whole and independently: real inconsistencies, functional gaps, legacy, needless complexity, and drift between the agreed target and the actual state, including the seams between the development state, the build artifact, the released version and the app actually in use (production releases: [docs/OWNER_RUNBOOK.md](docs/OWNER_RUNBOOK.md) block D). Green CI alone is no evidence.
+- Use the existing standards (this file, the contract, STRICT_OPERATIONS, xantform); create no parallel standard, register or audit structure.
+- Fix at the cause, with a regression test, and a negative control for a safeguard. Classify every finding as a defect, an accepted deviation (recorded where the decision lives, e.g. STRICT_OPERATIONS §12), a product-specific requirement or an optimization.
+- Critical findings at once, within existing authority; the rest bundled into pull requests that are due anyway. No forced extra releases, re-audits or device acceptances; do not interrupt running work.
+- Work autonomously, automated and resource-efficiently; ask the owner only for decisions that are really theirs, bundled.
+- Every security, privacy, integrity and qualification gate stays. These principles grant no production, signing, publication or deployment approval. The portfolio-wide wording is kept by the governance in henning-hub.
+
 ## Portfolio and brand (xantform)
 
 - The portfolio governance lives in [xantic21/henning-hub](https://github.com/xantic21/henning-hub) (registers and handoffs on its issue #79). This repository keeps the name **hevy2garmin** (upstream fork).
