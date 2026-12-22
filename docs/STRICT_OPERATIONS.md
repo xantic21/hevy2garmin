@@ -427,6 +427,25 @@ code execution; vite ≥ 8.3.0 < 8.3.7), are fixed by a lockfile-only update.
 - npm audit afterwards: `typescript/` 0. In `universal/`, only the
   RELEASE_CYCLE chains above remain (decode-uri-component and css-what).
 
+22.12.2026: one maintenance update for the open `npm audit` findings.
+
+- `web/`: GHSA-rfgr-cjwv-66j6 (semver, range-parsing ReDoS) is fixed by a
+  lockfile-only update, 6.3.1 → 6.3.2 (development tools) and 7.8.5 → 7.8.6.
+  7.8.x is also in the production install, only as a dependency of `sharp`
+  (optional dependency of Next.js). `sharp` passes it version strings from its
+  own manifest, Node and libvips, never request data, so the finding was not
+  reachable. npm audit afterwards: `web/` 0.
+- `typescript/` (npm audit) and Python (`pip-audit -r requirements.txt`): 0.
+- `universal/`: no dependency change. Its findings stay open and visible:
+  - `decode-uri-component` and `css-what`: RELEASE_CYCLE as above, still
+    without a compatible fix.
+  - `plist` 3.1.1 (GHSA-rwwr-mcmf-whxp, recursion in the binary property-list
+    parser; fixed only in 5.0.1): 3.1.1 has no binary parser (it parses XML
+    only; the binary parser arrived in 5.0.0), so the reported code is absent.
+    It comes from `expo-splash-screen` → `@expo/config-plugins` → `xcode` →
+    `simple-plist`, which requires `plist ^3.0.5`; 5.x is ESM-only and outside
+    that range, so no override is made. Re-check at the Expo SDK 58 upgrade.
+
 ## 11. Upstream cutover blockers
 
 - **#475** (web never created its schema): fixed upstream by `web/lib/schema.ts`;
