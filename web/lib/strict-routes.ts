@@ -110,19 +110,24 @@ export async function runStrictNext(
   const budgetMs = strictBudgetMs();
   const started = Date.now();
   const garminDown = garminDownDetector();
+  // A run that acted on nothing reports a workout Garmin could not be read for,
+  // if it passed one over: "nothing to do" would hide the outage.
+  const idle = (result: StrictSyncResult) => {
+    const unread = passedOver.find((p) => p.garminUnavailable);
+    return unread ? { result: unread, passedOver: passedOver.filter((p) => p !== unread) } : { result, passedOver };
+  };
   for (let i = 0; i < MAX_CANDIDATES_PER_REQUEST; i++) {
     if (i > 0 && Date.now() - started > budgetMs) {
-      const last = passedOver.at(-1)!;
-      return { result: { ...last, status: "none", reason: "time budget of this request spent; the next run continues" }, passedOver };
+      return idle({ ...passedOver.at(-1)!, status: "none", reason: "time budget of this request spent; the next run continues" });
     }
     const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });
+    if (r.status === "none") return idle(r);
     // With Garmin unreadable the next candidate would only ask it again.
     if (garminDown(r) || !SKIP_TO_NEXT.has(r.status) || !r.hevyId) return { result: r, passedOver };
     tried.push(r.hevyId);
     passedOver.push(r);
   }
-  const last = passedOver.at(-1)!;
-  return { result: { ...last, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}` }, passedOver };
+  return idle({ ...passedOver.at(-1)!, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}` });
 }
 
 /** Whether a run should stop asking Garmin: a rate limit, or a second failed listing. */

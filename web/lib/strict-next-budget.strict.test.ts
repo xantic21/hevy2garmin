@@ -13,7 +13,7 @@ vi.mock("./strict-sync", async (importOriginal) => ({
   runStrictSync: (...a: unknown[]) => run(...a),
 }));
 
-import { runOutcome, runStrictNext, strictBatchRoute } from "./strict-routes";
+import { automaticTally, runOutcome, runStrictNext, strictBatchRoute } from "./strict-routes";
 import { STRICT_ROUTE_RATE_LIMIT } from "./strict-sync";
 
 const pending = (hevyId: string) => ({ status: "pending", reason: "no watch activity yet", trigger: "cron", dryRun: false, hevyId, title: null, activityId: null, journalIds: [], writes: 0, plan: null, issues: [] });
@@ -70,6 +70,15 @@ describe("runStrictNext", () => {
     const { passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
     expect(run).toHaveBeenCalledTimes(2);
     expect(passedOver).toHaveLength(1);
+  });
+
+  it("reports the unread workout when nothing else is open", async () => {
+    run.mockImplementationOnce(async () => ({ ...pending("w1"), garminUnavailable: "listing" }));
+    run.mockImplementationOnce(async () => ({ ...pending("w1"), status: "none", hevyId: null }));
+    const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
+    expect(result).toMatchObject({ status: "pending", hevyId: "w1", garminUnavailable: "listing" });
+    expect(passedOver).toEqual([]); // counted once, as the result
+    expect(automaticTally(runOutcome(result), passedOver.length)).toEqual({ synced: 0, skipped: 1, failed: 0 });
   });
 
   it("logs an unreadable Garmin as its own outcome, not as waiting", () => {

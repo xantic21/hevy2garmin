@@ -60,6 +60,12 @@ describe("Hevy reads retry within bounds", () => {
     expect(f).toHaveBeenCalledTimes(3);
   });
 
+  it("lets no page wait past the list's own limit", async () => {
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response("", { status: 429, headers: { "retry-after": "10" } }));
+    await expect(client(f).getAllWorkouts(1, 10, Date.now() + 5_000)).rejects.toThrow("429");
+    expect(f).toHaveBeenCalledTimes(1); // waiting 10 s would end after the limit
+  });
+
   it("never retries a rejected key", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response("", { status: 401 }));
     await expect(client(f).getWorkoutCount()).rejects.toThrow("API key invalid");

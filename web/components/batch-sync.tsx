@@ -21,6 +21,11 @@ interface BatchResult {
   tried?: string[];
 }
 
+/** Strict: why a batch stopped (a go-live gate, a freeze, an open write, Garmin unreadable). */
+export function stopReason(runs: BatchResult["runs"]): string | null {
+  return runs?.find((r) => r.status === "deferred" && r.error)?.error ?? runs?.find((r) => r.strict?.garminUnavailable)?.strict?.reason ?? null;
+}
+
 /**
  * Batch "Sync all" for the dashboard.
  *
@@ -84,10 +89,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
     }
   }
 
-  const stoppedReason =
-    result?.runs?.find((r) => r.status === "deferred" && r.error)?.error ??
-    result?.runs?.find((r) => r.strict?.garminUnavailable)?.strict?.reason ??
-    null;
+  const stoppedReason = stopReason(result?.runs);
 
   return (
     <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-5">
@@ -175,7 +177,6 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
               Synced {result.totalSynced ?? 0}, skipped {result.totalSkipped ?? 0}
               {result.totalDeferred ? `, deferred ${result.totalDeferred}` : ""}
               {result.totalError ? `, ${result.totalError} error(s)` : ""}.
-              {/* Strict: why the batch stopped (a go-live gate, a freeze, an open write). */}
               {stoppedReason ? ` ${stoppedReason}` : ""}
             </span>
           )}
