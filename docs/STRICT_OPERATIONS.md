@@ -357,7 +357,7 @@ The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C
 | `typescript/` engine | 0 | 0 | vitest 5.0.5; vite 8.4.4 (19.12, see below) |
 | `web/` dashboard | 0 | 0 | vitest 4.1.12; axe-core 4.13.0 (development, accessibility gate); soma-style removed (it pulled react-native/metro/image-size) |
 | Python (`requirements.txt`) | 0 | — | pip-audit |
-| `universal/` Expo app | 3 (all high: decode-uri-component via query-string via expo-router 57), down from 7 (4 high); css-what added 18.12, vite fixed 19.12 (see below) | minimatch and image-size fixed in #15 (F-H2G-02): one override, `@expo/fingerprint` → `minimatch` 11.0.9, plus a lockfile refresh that dedupes metro to 0.84.5 without image-size | RELEASE_CYCLE: decode-uri-component ≥ 0.4 is ESM-only and breaks query-string 7, so it is resolved with Expo SDK 58 (expo-router 58 drops query-string). Remove the minimatch override at SDK 58: it pins 11.0.10 (raised from 11.0.9 for GHSA-3924-r96c-gp9w) outside fingerprint's declared `^10.2.6`. Not deployed, never built or published by CI |
+| `universal/` Expo app | 16 (14 high, 2 moderate) in one `npm audit` count, from three packages without a compatible fix: css-what, domutils and plist (22.12, Expo SDK 58, see below) | one override, `@expo/fingerprint` → `minimatch` 11.0.10 (F-H2G-02), still needed: SDK 58 declares `^10.2.6`, and 10.x carries GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Not deployed, never built or published by CI |
 
 GitHub Dependabot, 29.11.2026:
 
@@ -445,6 +445,25 @@ code execution; vite ≥ 8.3.0 < 8.3.7), are fixed by a lockfile-only update.
     It comes from `expo-splash-screen` → `@expo/config-plugins` → `xcode` →
     `simple-plist`, which requires `plist ^3.0.5`; 5.x is ESM-only and outside
     that range, so no override is made. Re-check at the Expo SDK 58 upgrade.
+
+22.12.2026: `universal/` is on Expo SDK 58 (`expo` 58.1.5, React 19.3.0,
+React Native 0.88.2), the trigger recorded above (F-H2G-02).
+
+- `decode-uri-component` is gone (`expo-router` 58 drops `query-string`), and so
+  is the `postcss-selector-parser` finding. npm audit: 20 before, 16 after.
+- The `minimatch` override stays. Without it `@expo/fingerprint` 0.22.0
+  resolves to 10.2.6, which has two findings fixed only in 11.x.
+- Still open, without a compatible fix (RELEASE_CYCLE):
+  - `css-what` 6.2.2 and `domutils` 3.2.2: `react-native-svg` 15.16.0 still uses
+    `css-select` 5, and the fixed versions (`css-what` 8.1.0, `domutils` 4.1.0)
+    are outside its ranges. Both belong to the `css` entry of
+    `react-native-svg`, which the app does not import; neither is in the
+    Android bundle.
+  - `plist` 3.1.1: as described above.
+- React Native 0.88 no longer reports `unspecified` as a colour scheme;
+  `useTheme` now falls back to the light theme for no preference.
+- Checked: typecheck, lint, tests, `expo export` for Android, iOS and web. No
+  run on a device or simulator.
 
 ## 11. Upstream cutover blockers
 
