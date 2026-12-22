@@ -41,6 +41,10 @@ export interface HevyClientOptions {
   retryBackoffMs?: number;
 }
 
+/** One Hevy read: the longest single request, and the longest all its attempts together. */
+export const HEVY_REQUEST_TIMEOUT_MS = 10_000;
+export const HEVY_GET_BUDGET_MS = 25_000;
+
 export class HevyClient {
   private baseUrl: string;
   private key: string;
@@ -61,15 +65,35 @@ export class HevyClient {
     const qs = params ? "?" + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])) : "";
     const url = `${this.baseUrl}${path}${qs}`;
     const retryStatus = new Set([429, 500, 502, 503, 504]);
-    let res!: Response;
+    // A read can always be repeated, but not forever: the caller is a request
+    // with a 60 s limit, so attempts, each request and the whole are bounded.
+    const deadline = Date.now() + HEVY_GET_BUDGET_MS;
+    let res: Response | undefined;
+    let failure = "";
     for (let attempt = 0; attempt < 5; attempt++) {
-      res = await this.fetchImpl(url, { headers: { "api-key": this.key, "Accept": "application/json" } });
-      if (res.status === 401 || res.status === 403) {
-        throw new HevyAuthError("Hevy API key invalid or expired (check Hevy Pro + regenerate at hevy.com/settings).");
+      let asked = 0;
+      try {
+        res = await this.fetchImpl(url, {
+          headers: { "api-key": this.key, "Accept": "application/json" },
+          signal: AbortSignal.timeout(Math.max(1, Math.min(HEVY_REQUEST_TIMEOUT_MS, deadline - Date.now()))),
+        });
+      } catch (e) {
+        res = undefined;
+        failure = (e as Error).message;
       }
-      if (retryStatus.has(res.status)) { await sleep(this.retryBackoffMs * (attempt + 1)); continue; }
-      break;
+      if (res) {
+        if (res.status === 401 || res.status === 403) {
+          throw new HevyAuthError("Hevy API key invalid or expired (check Hevy Pro + regenerate at hevy.com/settings).");
+        }
+        if (!retryStatus.has(res.status)) break;
+        // Hevy's own waiting time, when it names one in seconds.
+        asked = (Number(res.headers?.get("retry-after")) || 0) * 1000;
+      }
+      const wait = Math.max(this.retryBackoffMs * (attempt + 1), asked);
+      if (attempt === 4 || Date.now() + wait >= deadline) break;
+      await sleep(wait);
     }
+    if (!res) throw new Error(`Hevy GET ${path} failed: ${failure}`);
     if (!res.ok) throw new Error(`Hevy GET ${path} → ${res.status}`);
     await sleep(this.callDelayMs);
     return res.json() as Promise<T>;

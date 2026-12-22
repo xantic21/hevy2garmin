@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import type { GarminClient } from "garmin-auth";
 import { getActivitiesByDate, getActivityDetail, getActivityExerciseSets, pushExerciseSets, updateActivityMetadata } from "../garmin";
 import type { CandidateActivity } from "../merge-match";
-import { createRateLimiter, type RateLimitOptions } from "../rate-limit";
+import { createRateLimiter, isRateLimited, type RateLimitOptions } from "../rate-limit";
 import type { SetTiming } from "../exercise-sets";
 import type { CustomMappings } from "../mapper";
 import { selectStrictMergeMatch } from "../strict-merge-policy";
@@ -35,7 +35,7 @@ import type { DedupWorkout } from "../sync/types";
 import { mergeDescription, strictDescriptionBlock } from "./description";
 import { isStrictModeViolation, strictHardStopActive, withGarminWriteCapability, type GarminWriteKind } from "./firewall";
 import { blockingIssues, buildStrictIntent, type StrictIntentIssue } from "./intent";
-import { BLOCKING_PHASES, isJournalConflict, type JournalPhase, type JournalStep, type LockPurpose, type StrictLedger } from "./ledger";
+import { BLOCKING_PHASES, isJournalConflict, type JournalPhase, type JournalStep, type LockPurpose, type StrictBinding, type StrictLedger } from "./ledger";
 import { encodeStrictPayload, type StrictSetsPayload } from "./payload";
 import {
   activityNameOf,
@@ -167,6 +167,9 @@ export interface StrictSyncResult {
   writes: number;
   plan: StrictPlan | null;
   issues: StrictIntentIssue[];
+  /** Garmin could not be read (rate limit, outage). It says nothing about this
+   *  workout, so a run that tries several must stop instead of asking again. */
+  garminUnavailable?: true;
   mismatches?: { sets: SetMismatch[]; metrics: MetricMismatch[]; metadata: string[] };
 }
 
@@ -225,6 +228,18 @@ const isFinished = (w: DedupWorkout, now: Date) => {
   const end = Date.parse(String(w.end_time ?? ""));
   return Number.isFinite(end) && end <= now.getTime();
 };
+
+/**
+ * A claim that was released (or has expired) before anything was journaled: no
+ * request was ever sent for it, so trying it again is not a blind retry.
+ */
+async function neverSent(ledger: StrictLedger, b: StrictBinding, now: Date): Promise<boolean> {
+  if (b.state !== "claimed") return false;
+  if (b.leaseOwner && b.leaseUntil && Date.parse(b.leaseUntil) > now.getTime()) return false;
+  return (await ledger.listJournalForActivity(b.garminActivityId)).every((e) => e.hevyId !== b.hevyId);
+}
+
+const unavailable = (e: unknown): { garminUnavailable?: true } => (isRateLimited(e) ? { garminUnavailable: true } : {});
 
 /** Read-only: the workouts strict mode would consider, newest first. */
 export async function listStrictCandidates(
@@ -315,10 +330,20 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
       });
     }
   } else {
-    workout = workouts.find((w) => {
+    const open = (w: DedupWorkout) => {
       const id = String(w.id);
-      return !excluded.has(id) && !bindingOf(id) && !syncedIds.has(id) && !pendingIds.has(id) && isFinished(w, now);
-    });
+      return !excluded.has(id) && !syncedIds.has(id) && !pendingIds.has(id) && isFinished(w, now);
+    };
+    // New workouts first; one whose earlier attempt never sent anything comes
+    // after them, so a workout that keeps failing cannot hold the others back.
+    workout = workouts.find((w) => open(w) && !bindingOf(String(w.id)));
+    for (const w of workout ? [] : workouts) {
+      const b = bindingOf(String(w.id));
+      if (b && open(w) && (await neverSent(ledger, b, now))) {
+        workout = w;
+        break;
+      }
+    }
     if (!workout) return result({ ...base, status: "none", reason: "no unsynced finished workout" });
   }
   const hevyId = String(workout.id);
@@ -345,7 +370,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   try {
     listing = await garmin.activitiesByDate(range.start, range.end);
   } catch (e) {
-    return result({ ...idBase, status: "pending", reason: `Garmin listing unavailable: ${(e as Error).message}`, issues: intent.issues });
+    return result({ ...idBase, status: "pending", reason: `Garmin listing unavailable: ${(e as Error).message}`, issues: intent.issues, garminUnavailable: true });
   }
   if (!Array.isArray(listing)) {
     return result({ ...idBase, status: "needs_review", reason: "Garmin returned an unreadable activity listing", issues: intent.issues });
@@ -387,7 +412,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
     detail = await garmin.activityDetail(activityId);
     originalSets = await garmin.exerciseSets(activityId);
   } catch (e) {
-    return result({ ...actBase, status: "pending", reason: `Garmin activity unreadable: ${(e as Error).message}` });
+    return result({ ...actBase, status: "pending", reason: `Garmin activity unreadable: ${(e as Error).message}`, ...unavailable(e) });
   }
   if (!detail) return result({ ...actBase, status: "pending", reason: "the activity is no longer on Garmin" });
   const detailType = (detail.activityTypeDTO as { typeKey?: string } | undefined)?.typeKey;
@@ -471,14 +496,9 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   // touch it meanwhile, and no other sync either.
   const lock = await ledger.acquireActivityLock({ activityId, owner, purpose: "sync", now: clock(), leaseMs });
   if (!lock.ok) {
-    await ledger.releaseBinding(hevyId, owner).catch(() => false);
-    return result({
-      ...actBase,
-      issues,
-      plan,
-      status: "blocked",
-      reason: `activity is locked by a ${lock.heldBy?.purpose ?? "concurrent"} operation; nothing was written`,
-    });
+    const reason = `activity is locked by a ${lock.heldBy?.purpose ?? "concurrent"} operation; nothing was written`;
+    await ledger.releaseBinding(hevyId, owner, { lastError: reason }).catch(() => false);
+    return result({ ...actBase, issues, plan, status: "blocked", reason });
   }
   // Fencing: every write (and the final record) first renews the lock, and only
   // if it was held without interruption. A lapsed lease never writes again.
@@ -520,8 +540,9 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
     setsNow = await garmin.exerciseSets(activityId);
     detailNow = await garmin.activityDetail(activityId);
   } catch (e) {
-    await ledger.releaseBinding(hevyId, owner).catch(() => false);
-    return done({ status: "pending", reason: `Garmin activity unreadable under the lock: ${(e as Error).message}; nothing was written` });
+    const reason = `Garmin activity unreadable under the lock: ${(e as Error).message}; nothing was written`;
+    await ledger.releaseBinding(hevyId, owner, { lastError: reason }).catch(() => false);
+    return done({ status: "pending", reason, ...unavailable(e) });
   }
   const unchanged =
     detailNow != null &&
@@ -530,8 +551,9 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
     descriptionOf(detailNow) === currentDescription &&
     comparePreservedMetrics(preservedBefore, detailNow).length === 0;
   if (!unchanged) {
-    await ledger.releaseBinding(hevyId, owner).catch(() => false);
-    return done({ status: "blocked", reason: "the activity changed after this run read it (another operation finished in between); nothing was written; run the sync again" });
+    const reason = "the activity changed after this run read it (another operation finished in between); nothing was written; run the sync again";
+    await ledger.releaseBinding(hevyId, owner, { lastError: reason }).catch(() => false);
+    return done({ status: "blocked", reason });
   }
 
   try {
