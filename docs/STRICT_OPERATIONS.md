@@ -465,6 +465,20 @@ React Native 0.88.2), the trigger recorded above (F-H2G-02).
 - Checked: typecheck, lint, tests, `expo export` for Android, iOS and web. No
   run on a device or simulator.
 
+## 10a. Retries
+
+- **Garmin writes are never resent.** After a request left, only a read-back
+  decides (journal, `reconcile`).
+- **Nothing sent, try again.** A workout whose attempt failed before anything was
+  journaled keeps its claim, records why, and is tried again by a later
+  untargeted run, after the workouts that were never tried.
+- **Garmin unreadable** (listing failed, or a rate limit): the result says
+  `garminUnavailable`, and "Sync all", cron and webhook stop instead of asking for
+  the next workout.
+- **Garmin reads** wait out a rate limit within 15 s per call in a route.
+- **Hevy reads** make at most five attempts on 429, 5xx and network errors,
+  within 25 s per request and 10 s per attempt. A rejected key is not retried.
+
 ## 11. Upstream cutover blockers
 
 - **#475** (web never created its schema): fixed upstream by `web/lib/schema.ts`;

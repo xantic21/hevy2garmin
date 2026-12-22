@@ -359,7 +359,7 @@ export async function strictDuplicateAudit(
   const span = Math.max(1, Math.min(365, Math.floor(days)));
   const start = new Date(now.getTime() - span * 86_400_000).toISOString().slice(0, 10);
   const end = now.toISOString().slice(0, 10);
-  const port = strictGarminPort(await (o.garminClientFactory ?? (() => getGarminClient()))(), o.rateLimit);
+  const port = strictGarminPort(await (o.garminClientFactory ?? (() => getGarminClient()))(), o.rateLimit ?? STRICT_ROUTE_RATE_LIMIT);
   const [all, ledgerRows, bindings] = await Promise.all([
     (o.fetchWorkouts ?? (() => fetchAllWorkoutsReadOnly()))(),
     sql`SELECT hevy_id, garmin_activity_id, sync_method, status FROM synced_workouts`.catch(() => []),

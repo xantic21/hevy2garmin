@@ -13,7 +13,7 @@ vi.mock("./strict-sync", async (importOriginal) => ({
   runStrictSync: (...a: unknown[]) => run(...a),
 }));
 
-import { runStrictNext } from "./strict-routes";
+import { runStrictNext, strictBatchRoute } from "./strict-routes";
 import { STRICT_ROUTE_RATE_LIMIT } from "./strict-sync";
 
 const pending = (hevyId: string) => ({ status: "pending", reason: "no watch activity yet", trigger: "cron", dryRun: false, hevyId, title: null, activityId: null, journalIds: [], writes: 0, plan: null, issues: [] });
@@ -29,6 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   delete process.env.H2G_BATCH_BUDGET_MS;
 });
 
@@ -54,6 +55,23 @@ describe("runStrictNext", () => {
     expect(run).toHaveBeenCalledTimes(2);
     expect(passedOver).toHaveLength(2);
     expect(result).toMatchObject({ status: "none", reason: expect.stringMatching(/time budget/) });
+  });
+
+  it("stops at the first workout Garmin cannot be read for", async () => {
+    run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: true }));
+    const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(passedOver).toEqual([]);
+    expect(result).toMatchObject({ status: "pending", garminUnavailable: true });
+  });
+
+  it("ends a \"Sync all\" request there too, without asking for more", async () => {
+    // No password and no production runtime: the open local setup, whatever the host sets.
+    for (const name of ["VERCEL", "HEVY2GARMIN_SECRET", "H2G_SECRET", "H2G_PASSWORD", "H2G_PASSWORD_HASH"]) vi.stubEnv(name, "");
+    run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: true }));
+    const res = await strictBatchRoute(new Request("http://x/api/sync", { method: "POST", body: JSON.stringify({ live: true }) }));
+    expect(await res.json()).toMatchObject({ more: false, tried: ["w1"] });
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("caps Garmin's rate-limit backoff well inside the 60 s function", () => {

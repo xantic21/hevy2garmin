@@ -115,7 +115,8 @@ export async function runStrictNext(
       return { result: { ...last, status: "none", reason: "time budget of this request spent; the next run continues" }, passedOver };
     }
     const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });
-    if (!SKIP_TO_NEXT.has(r.status) || !r.hevyId) return { result: r, passedOver };
+    // With Garmin unreadable the next candidate would only ask it again.
+    if (r.garminUnavailable || !SKIP_TO_NEXT.has(r.status) || !r.hevyId) return { result: r, passedOver };
     tried.push(r.hevyId);
     passedOver.push(r);
   }
@@ -212,8 +213,8 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
       if (r.status === "none") break;
       runs.push(r);
       if (r.hevyId) tried.push(r.hevyId);
-      // A global stop (freeze, unreconciled write, uncertain outcome) ends the batch.
-      if (r.status === "blocked" || r.status === "uncertain" || (r.status === "needs_review" && r.writes > 0)) {
+      // A global stop (freeze, unreconciled write, uncertain outcome, Garmin unreadable) ends the batch.
+      if (r.garminUnavailable || r.status === "blocked" || r.status === "uncertain" || (r.status === "needs_review" && r.writes > 0)) {
         stopped = true;
         break;
       }
