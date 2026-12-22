@@ -1,0 +1,28 @@
+{
+ "repository": "hevy2garmin",
+ "qa": [
+  "ci.yml"
+ ],
+ "schedules": {
+  "safe-branch-cleanup.yml": 7
+ },
+ "run_profiles": {
+  "ci.yml": {
+   "push main": {
+    "full": [
+     "Tests (SQLite, Python 3.10)",
+     "Tests (SQLite, Python 3.12)",
+     "Tests (Postgres)",
+     "Tests (TypeScript)",
+     "Tests (Web)",
+     "Web against an empty database",
+     "Synthetic staging rehearsal (gate E)",
+     "Lint (ruff)",
+     "Tests (Universal)",
+     "Fresh fork (web, Vercel-style install)",
+     "Container image (web, strict engine)"
+    ]
+   }
+  }
+ }
+}

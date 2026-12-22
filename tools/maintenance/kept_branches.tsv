@@ -1,0 +1,4 @@
+# Branches that the cleanup never removes: <branch><tab><reason>. Remove a line to release a branch.
+automation/portfolio-abc-20261124	named in the portfolio governance records
+maintenance/safe-branch-cleanup-20261124	named in the portfolio governance records
+migration/strict-inplace-20261127	named in docs/STRICT_GATE_F.md
