@@ -471,13 +471,18 @@ React Native 0.88.2), the trigger recorded above (F-H2G-02).
   decides (journal, `reconcile`).
 - **Nothing sent, try again.** A workout whose attempt failed before anything was
   journaled keeps its claim, records why, and is tried again by a later
-  untargeted run, after the workouts that were never tried.
-- **Garmin unreadable** (listing failed, or a rate limit): the result says
-  `garminUnavailable`, and "Sync all", cron and webhook stop instead of asking for
-  the next workout.
+  untargeted run, after the workouts that were never tried; among several, the
+  one tried longest ago goes first.
+- **Garmin unreadable:** the result says `garminUnavailable`. At a rate limit,
+  "Sync all", cron and webhook stop instead of asking for the next workout; a
+  failed listing stops them the second time. The sync log says "garmin
+  unavailable" for an automatic run that ends on one.
 - **Garmin reads** wait out a rate limit within 15 s per call in a route.
 - **Hevy reads** make at most five attempts on 429, 5xx and network errors,
   within 25 s per request and 10 s per attempt. A rejected key is not retried.
+- **Hevy history in a live run:** all pages within 40 s of its start, or the run
+  ends with an error and writes nothing. At about ten workouts a second this
+  covers about 300 workouts; beyond that, raise the page reading before relying on it.
 
 ## 11. Upstream cutover blockers
 

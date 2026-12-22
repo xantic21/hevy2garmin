@@ -79,6 +79,13 @@ export interface StrictRouteOptions {
 export const STRICT_ROUTE_RATE_LIMIT: RateLimitOptions = { maxTotalWaitMs: 15_000 };
 
 /**
+ * A live run must have the Hevy history this soon after it starts, or it ends
+ * without writing: a write begun later could be cut off by the 60 s function
+ * limit, which leaves the deployment blocked until someone reconciles it.
+ */
+export const STRICT_HEVY_LIST_DEADLINE_MS = 40_000;
+
+/**
  * The Hevy workout list, read at most once per request. A request that tries
  * several candidates ("Sync all", the automatic run) used to read the whole
  * Hevy history again for every candidate, at a second per page. Only Garmin is
@@ -87,7 +94,8 @@ export const STRICT_ROUTE_RATE_LIMIT: RateLimitOptions = { maxTotalWaitMs: 15_00
  */
 export function hevyWorkoutsOnce(o: Pick<StrictRouteOptions, "fetchWorkouts" | "dryRun">): () => Promise<HevyWorkout[]> {
   // A dry run reads Hevy without recording the key's status: no sync bookkeeping.
-  const fetch = o.fetchWorkouts ?? (() => (o.dryRun ? fetchAllWorkoutsReadOnly() : fetchAllWorkouts()));
+  const until = Date.now() + STRICT_HEVY_LIST_DEADLINE_MS; // counted from the start of the run
+  const fetch = o.fetchWorkouts ?? (() => (o.dryRun ? fetchAllWorkoutsReadOnly() : fetchAllWorkouts(undefined, until)));
   let once: Promise<HevyWorkout[]> | null = null;
   return () => (once ??= fetch());
 }

@@ -61,13 +61,15 @@ export class HevyClient {
     this.retryBackoffMs = opts.retryBackoffMs ?? 2000;
   }
 
-  private async get<T = any>(path: string, params?: Record<string, string | number>): Promise<T> {
+  /** `until`: when the caller's whole operation must be over (epoch ms). */
+  private async get<T = any>(path: string, params?: Record<string, string | number>, until = Infinity): Promise<T> {
     const qs = params ? "?" + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])) : "";
     const url = `${this.baseUrl}${path}${qs}`;
     const retryStatus = new Set([429, 500, 502, 503, 504]);
     // A read can always be repeated, but not forever: the caller is a request
     // with a 60 s limit, so attempts, each request and the whole are bounded.
-    const deadline = Date.now() + HEVY_GET_BUDGET_MS;
+    const deadline = Math.min(until, Date.now() + HEVY_GET_BUDGET_MS);
+    let body: { value: T } | undefined;
     let res: Response | undefined;
     let failure = "";
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -85,18 +87,29 @@ export class HevyClient {
         if (res.status === 401 || res.status === 403) {
           throw new HevyAuthError("Hevy API key invalid or expired (check Hevy Pro + regenerate at hevy.com/settings).");
         }
-        if (!retryStatus.has(res.status)) break;
-        // Hevy's own waiting time, when it names one in seconds.
-        asked = (Number(res.headers?.get("retry-after")) || 0) * 1000;
+        if (res.ok) {
+          // A connection can also break while the body arrives.
+          try {
+            body = { value: (await res.json()) as T };
+            break;
+          } catch (e) {
+            res = undefined;
+            failure = (e as Error).message;
+          }
+        } else if (!retryStatus.has(res.status)) {
+          break;
+        } else {
+          // Hevy's own waiting time, when it names one in seconds.
+          asked = (Number(res.headers?.get("retry-after")) || 0) * 1000;
+        }
       }
       const wait = Math.max(this.retryBackoffMs * (attempt + 1), asked);
       if (attempt === 4 || Date.now() + wait >= deadline) break;
       await sleep(wait);
     }
-    if (!res) throw new Error(`Hevy GET ${path} failed: ${failure}`);
-    if (!res.ok) throw new Error(`Hevy GET ${path} → ${res.status}`);
+    if (!body) throw new Error(res ? `Hevy GET ${path} → ${res.status}` : `Hevy GET ${path} failed: ${failure}`);
     await sleep(this.callDelayMs);
-    return res.json() as Promise<T>;
+    return body.value;
   }
 
   /**
@@ -130,8 +143,8 @@ export class HevyClient {
     const d = await this.get<{ workout_count?: number }>("/workouts/count");
     return d.workout_count ?? 0;
   }
-  getWorkouts(page = 1, pageSize = 10): Promise<{ workouts?: any[]; page_count?: number }> {
-    return this.get("/workouts", { page, pageSize });
+  getWorkouts(page = 1, pageSize = 10, until?: number): Promise<{ workouts?: any[]; page_count?: number }> {
+    return this.get("/workouts", { page, pageSize }, until);
   }
   async getWorkout(workoutId: string): Promise<any | null> {
     try { return await this.get(`/workouts/${workoutId}`); } catch { return null; }
@@ -199,11 +212,13 @@ export class HevyClient {
     }
   }
 
-  async getAllWorkouts(sincePage = 1, pageSize = 10): Promise<any[]> {
+  /** `until` bounds the whole list: a partial history is never returned. */
+  async getAllWorkouts(sincePage = 1, pageSize = 10, until = Infinity): Promise<any[]> {
     const all: any[] = [];
     let page = sincePage;
     for (;;) {
-      const d = await this.getWorkouts(page, pageSize);
+      if (Date.now() >= until) throw new Error(`Hevy history not read in time (stopped before page ${page})`);
+      const d = await this.getWorkouts(page, pageSize, until);
       const batch = d.workouts ?? [];
       all.push(...batch);
       if (!batch.length || (d.page_count != null && page >= d.page_count)) break;
