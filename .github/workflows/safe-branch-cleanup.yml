@@ -1,5 +1,5 @@
 # Independent repository-local cleanup. HACC audit workflows remain read-only.
-# Full 14-day minimum, conservative allowlist, SHA lease, max 5 deletions/run.
+# Full 14-day minimum, conservative allowlist, SHA lease, max 25 deletions/run, plus one reviewed list.
 name: Portfolio · Safe merged-branch cleanup (14 days)
 on:
   schedule:
@@ -10,6 +10,8 @@ on:
       - '.github/workflows/safe-branch-cleanup.yml'
       - 'tools/maintenance/branch_cleanup.py'
       - 'tools/maintenance/test_branch_cleanup.py'
+      - 'tools/maintenance/kept_branches.tsv'
+      - 'tools/maintenance/reviewed_branches.tsv'
 permissions:
   contents: read
   pull-requests: read

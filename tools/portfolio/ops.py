@@ -6,37 +6,29 @@ import http.client
 import json
 import math
 import os
+import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-POLICY = {
-    "coffee-lab": {
-        "qa": ["quality.yml"],
-        "schedules": {"safe-branch-cleanup.yml": 7, "hacc-maintenance.yml": 7},
-    },
-    "nfl-pulse": {
-        "qa": ["quality.yml"],
-        "schedules": {"safe-branch-cleanup.yml": 7, "nfl-data-vintages.yml": 1},
-    },
-    # henning-hub no longer expects hacc-maintenance.yml: IIOA-GATEVECTOR-08 retires that weekly
-    # audit (T-02, 30.11.2026); coffee-lab keeps its own copy.
-    "henning-hub": {"qa": ["hacc-quality.yml"], "schedules": {"safe-branch-cleanup.yml": 7}},
-    "stride": {"qa": ["stride-ci.yml"], "schedules": {"safe-branch-cleanup.yml": 7}},
-    "garmin-chatgpt-cockpit": {
-        "qa": ["offline-tests.yml"],
-        "schedules": {
-            "safe-branch-cleanup.yml": 7,
-            "daily-integrity.yml": 1,
-            "garmin-readonly-sync.yml": 1,
-            "garmin-incremental-backfill.yml": 1,
-        },
-    },
-    "hevy2garmin": {"qa": ["ci.yml"], "schedules": {"safe-branch-cleanup.yml": 7}},
-    "xantic21": {"qa": [], "schedules": {"safe-branch-cleanup.yml": 7}},
-}
-FIRST_RUN_GRACE_END = datetime(2026, 12, 8, tzinfo=timezone.utc)
+# One file per repository, so that this script stays the same everywhere and a public repository names no private product:
+#   qa            workflows whose repeated failure on main opens an issue
+#   schedules     scheduled workflows and their period in days
+#   run_profiles  workflow -> "<event> <ref class>" (ref_class) -> profile name -> what must hold
+# A profile is one accepted way to be green, and a green run that fits none skipped something mandatory. Entries:
+#   "job"                    the job succeeded
+#   "job (any result)"       the job ran, whatever its result
+#   "job :: step | step"     the job and one of these steps succeeded
+#   "@<condition>: <value>"  a fact about the commit, read here and not taken from the run (condition_met)
+# A shorter path always carries a condition, because the job that chose it is part of what is checked. Only modes that a
+# person picks at the start (workflow_dispatch) have none; for them --expect names the profile that was meant.
+# A pull request that renames or adds a mandatory job changes this file as well.
+POLICY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "policy.json")
+PROFILE_WINDOW_DAYS = 14
+# Every green run of the last days is judged, not only the newest: the check runs daily, and one run can miss.
+JUDGED_DAYS = 3
 BLOCKER_PREFIX = "[Portfolio CI]"
 REQUEST_TIMEOUT = 20
 # Failures a read-only GitHub check can meet: transport/HTTP (URLError and HTTPError are
@@ -91,7 +83,7 @@ def schedule_problem(status, runs, days, now):
         return "inactive or disabled workflow"
     scheduled = [run for run in runs if run.get("event") == "schedule"]
     if not scheduled:
-        return "no scheduled execution observed" if now >= FIRST_RUN_GRACE_END else None
+        return "no scheduled execution observed"
     latest = scheduled[0]
     when = parse_date(latest.get("created_at"))
     if when is None:
@@ -126,8 +118,196 @@ def api(repository, path, method="GET", payload=None):
         },
         data=json.dumps(payload).encode("utf-8") if payload is not None else None,
     )
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
-        return json.load(response)
+    for wait in (2, 8, None) if method == "GET" else (None,):  # a write is never repeated
+        try:
+            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+                return json.load(response)
+        except (
+            urllib.error.URLError
+        ) as exc:  # HTTPError included: only a server error or no answer is tried again
+            if wait is None or getattr(exc, "code", 500) < 500:
+                raise
+            time.sleep(wait)
+
+
+def ref_class(ref):
+    if ref == "main":
+        return "main"
+    if re.match(r"^(android-|hacc-)?v\d", ref or ""):
+        return "v*"
+    return "release/*" if (ref or "").startswith("release/") else "other"
+
+
+def job_met(entry, jobs):
+    """True when a profile entry about a job holds."""
+    name, _, steps = entry.partition(" :: ")
+    any_result = name.endswith(" (any result)")
+    name = name.removesuffix(" (any result)")
+    for job in jobs:
+        if job.get("name") != name:
+            continue
+        if any_result and job.get("conclusion") in ("success", "failure", "timed_out"):
+            return True
+        done = {
+            step.get("name")
+            for step in job.get("steps") or []
+            if step.get("conclusion") == "success"
+        }
+        if job.get("conclusion") == "success" and (
+            not steps or done.intersection(steps.split(" | "))
+        ):
+            return True
+    return False
+
+
+def changed_files(repository, sha):
+    """Every path the commit changes against its first parent, old names included; None when the list is empty or cut."""
+    names = []
+    for page in range(1, 11):
+        files = (
+            api(repository, "commits/" + sha + "?per_page=100&page=" + str(page)).get("files") or []
+        )
+        names += [
+            name
+            for item in files
+            for name in (item.get("filename"), item.get("previous_filename"))
+            if name
+        ]
+        if len(files) < 100:
+            return names or None
+    return None
+
+
+def merged_tree_was_green(repository, workflow, sha):
+    """The commit merges a pull request without changing its tree, and this workflow was green on that head."""
+    commit = api(repository, "commits/" + sha)
+    parents = commit.get("parents") or []
+    if len(parents) != 2:
+        return False
+    head = parents[1]["sha"]
+    tested = api(repository, "commits/" + head)["commit"]["tree"]["sha"]
+    if tested != commit["commit"]["tree"]["sha"]:
+        return False
+    path = "actions/workflows/" + workflow + "/runs?event=pull_request&status=success&per_page=1"
+    return bool(api(repository, path + "&head_sha=" + head)["workflow_runs"])
+
+
+def condition_met(repository, workflow, run, entry):
+    kind, _, value = entry.partition(": ")
+    if kind == "@green pull request tree":
+        return merged_tree_was_green(repository, workflow, run["head_sha"])
+    if kind == "@title does not start with":
+        return not run["head_commit"]["message"].startswith(value)
+    names = changed_files(repository, run["head_sha"])
+    if kind == "@only files":
+        return names is not None and all(re.fullmatch(value, name) for name in names)
+    if kind == "@no file":
+        return names is not None and not any(re.fullmatch(value, name) for name in names)
+    raise SystemExit("policy.json has an unknown condition: " + entry)
+
+
+def profile_of(repository, workflow, run, profiles):
+    """(profile name, []) of a green run, or (None, what the nearest profile misses)."""
+    data = api(repository, "actions/runs/" + str(run["id"]) + "/jobs?filter=latest&per_page=100")
+    jobs, nearest = data["jobs"], None
+    for name, entries in profiles.items():
+        missing = [e for e in entries if not e.startswith("@") and not job_met(e, jobs)]
+        if not missing:  # the commit is read only when the jobs fit
+            missing = [
+                e
+                for e in entries
+                if e.startswith("@") and not condition_met(repository, workflow, run, e)
+            ]
+        if not missing:
+            return name, []
+        if nearest is None or len(missing) < len(nearest):
+            nearest = missing
+    return None, nearest
+
+
+def green_runs(repository, workflow, contexts, now):
+    """Green runs of the last two weeks in contexts with a profile: the newest of each and all of the last days.
+    Pull-request runs are left to the required checks; their merge runs again on main."""
+    since = (now - timedelta(days=PROFILE_WINDOW_DAYS)).strftime("%Y-%m-%d")
+    recent, seen, found = now - timedelta(days=JUDGED_DAYS), set(), []
+    for event in sorted({context.split(" ")[0] for context in contexts}):
+        runs = api(
+            repository,
+            "actions/workflows/"
+            + workflow
+            + "/runs?status=success&per_page=100&event="
+            + event
+            + "&created="
+            + urllib.parse.quote(">=" + since),
+        )["workflow_runs"]
+        if len(runs) == 100 and parse_date(runs[-1]["created_at"]) > recent:
+            raise ValueError("more runs than one page")
+        for run in runs:
+            context = event + " " + ref_class(run.get("head_branch"))
+            if context in contexts and (
+                context not in seen or parse_date(run["updated_at"]) > recent
+            ):
+                seen.add(context)
+                found.append((context, run))
+    return found
+
+
+def named_run(repository, workflows, number):
+    """One run by its number, for the read-back of a release step."""
+    run = api(repository, "actions/runs/" + str(number))
+    workflow = (run.get("path") or "").split("@")[0].split("/")[-1]
+    context = str(run.get("event")) + " " + ref_class(run.get("head_branch"))
+    if run.get("conclusion") != "success" or context not in workflows.get(workflow, {}):
+        raise SystemExit(
+            "Run "
+            + str(number)
+            + " is not a green run with a profile ("
+            + workflow
+            + ", "
+            + context
+            + ")"
+        )
+    return workflow, context, run
+
+
+def skipped_steps(repository, workflows, now, only_run=None, expect=None):
+    """Green runs that skipped a mandatory step (green_runs, or exactly one named run)."""
+    found, rows = {}, []
+    if only_run is not None:
+        chosen, context, run = named_run(repository, workflows, only_run)
+        workflows = {chosen: {context: workflows[chosen][context]}}
+    for name, contexts in workflows.items():
+        try:
+            runs = (
+                [(context, run)]
+                if only_run is not None
+                else green_runs(repository, name, contexts, now)
+            )
+            for context, run in runs:
+                key = "skipped:" + name + ":" + context
+                profile, missing = profile_of(repository, name, run, contexts[context])
+                if profile and expect and profile != expect:
+                    profile, missing = None, ["the run is " + profile + ", expected " + expect]
+                newest = key not in found
+                found[key] = found.get(key, False) or profile is None
+                if profile and not newest:
+                    continue  # of the older runs only a skipped step is worth a line
+                rows.append(
+                    (
+                        "Mandatory steps " + name + " (" + context + ")",
+                        "run "
+                        + str(run["id"])
+                        + ": "
+                        + (
+                            "complete, " + profile
+                            if profile
+                            else "BLOCKER: green, but skipped or not proven: " + "; ".join(missing)
+                        ),
+                    )
+                )
+        except API_ERRORS as exc:
+            rows.append(("Mandatory steps " + name, "unknown; API error " + type(exc).__name__))
+    return found, rows
 
 
 def checks(repository, policy, now):
@@ -199,8 +379,8 @@ def issue_sync(repository, blockers, now):
             title = BLOCKER_PREFIX + " " + key + " requires investigation"
             body = (
                 marker
-                + "\nPersistent failure or missed schedule confirmed by the daily GitHub-only "
-                "maintenance check. Do not remove signing, release or security gates. "
+                + "\nPersistent failure, missed schedule or green run with a skipped mandatory step confirmed by the "
+                "daily GitHub-only maintenance check. Do not remove signing, release or security gates. "
                 "See Actions run logs and latest workflow state. "
                 "The issue closes automatically only after confirmed recovery or "
                 "the schedule recovers. Recorded at " + now.isoformat() + "."
@@ -519,6 +699,10 @@ def ledger(repository, now, clock=None):
     return lines
 
 
+def unread(rows):
+    return [title for title, value in rows if value.startswith("unknown; API error")]
+
+
 def summarize(lines):
     output = "\n".join(lines) + "\n"
     print(output)
@@ -530,22 +714,40 @@ def summarize(lines):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", required=True, choices=("health", "health-audit", "release"))
+    parser.add_argument(
+        "--mode", required=True, choices=("health", "health-audit", "release", "skips")
+    )
+    parser.add_argument(
+        "--run",
+        type=int,
+        help="with --mode skips: check exactly this run, e.g. in the read-back of a release step",
+    )
+    parser.add_argument("--expect", help="with --run: the profile that this run was meant to be")
     args = parser.parse_args()
     repository = os.environ.get("GITHUB_REPOSITORY", "")
-    owner, _, name = repository.partition("/")
-    if owner != "xantic21" or name not in POLICY:
-        raise SystemExit("This owner/repository is not on the explicit allowlist")
+    with open(POLICY_FILE, encoding="utf-8") as handle:
+        policy = json.load(handle)
+    if repository != "xantic21/" + policy["repository"]:
+        raise SystemExit("policy.json belongs to another repository")
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise SystemExit("Must run from main")
     if args.mode == "health" and os.environ.get("GITHUB_EVENT_NAME") != "schedule":
         raise SystemExit("Issue updates are allowed only on scheduled events")
     now = datetime.now(timezone.utc)
-    policy = POLICY[name]
     if args.mode == "release":
         summarize(readiness(repository, policy))
         return
-    blockers, rows = checks(repository, policy, now)
+    blockers, rows = skipped_steps(repository, policy["run_profiles"], now, args.run, args.expect)
+    if args.mode == "skips":
+        summarize(
+            ["## Mandatory steps: " + repository, ""]
+            + ["- **" + title + "**: " + value for title, value in rows]
+        )
+        if any(blockers.values()) or unread(rows) or not rows:
+            raise SystemExit("A mandatory step was skipped, or nothing could be checked")
+        return
+    health, health_rows = checks(repository, policy, now)
+    blockers, rows = {**health, **blockers}, health_rows + rows
     output = [
         "## Portfolio operations — " + repository,
         "",
@@ -553,6 +755,7 @@ def main():
         "",
     ]
     output.extend("- **" + title + "**: " + value for title, value in rows)
+    blind = unread(rows)
     if args.mode == "health":
         try:
             changes = issue_sync(repository, blockers, now)
@@ -561,6 +764,7 @@ def main():
             )
         except API_ERRORS as exc:
             output.append("Issue synchronisation unavailable: " + type(exc).__name__)
+            blind.append("issue synchronisation")
     # The health result is written before the ledger starts, so a slow ledger cannot lose it.
     summarize(output)
     try:
@@ -569,6 +773,8 @@ def main():
         # The ledger is informational and never changes the health result; any other exception
         # is a defect and fails the job loudly, as everywhere in this file.
         summarize(["", "Runner-minutes ledger unavailable: " + type(exc).__name__])
+    if blind:  # a monitor that could not look must not stay green
+        raise SystemExit("Not checked: " + ", ".join(blind))
 
 
 if __name__ == "__main__":

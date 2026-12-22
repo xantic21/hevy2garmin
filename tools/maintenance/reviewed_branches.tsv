@@ -1,0 +1,11 @@
+# Reviewed one-time cleanup, 22.12.2026. Each line: tip SHA, tab, branch.
+# valid-until: 2027-01-17
+# tip is in the history of main
+1972155dbda31b5f6fe34db9090002fb59e3c002	brand/icon-system-20261125
+7ab190eeb0abdf511a74951ef0d2523f79608a7e	ci/pes-minimal-permissions
+aed48e0b68e12f511ceea71a95225b26d89adedc	ci/pin-actions-sha
+07a9cfc068e9d1b404aaf37cc94c56d26fe22a31	dependabot/npm_and_yarn/universal/cross-spawn-7.1.2
+e4c91301b3a726a74db42601f5c86b82899d8435	dependabot/npm_and_yarn/web/cross-spawn-7.1.2
+f713d21196b473692eb38a08138d530154953d11	dependabot/npm_and_yarn/web/minimatch-11.0.10
+c161c79ba7ed911b17513a1d0a75c66c108e550d	dependabot/npm_and_yarn/web/vite-8.4.4
+6939ad7c639a725e86fbe92b82918bf846823b72	security/vite-8.4.4-typescript-universal

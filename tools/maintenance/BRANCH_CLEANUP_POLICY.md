@@ -6,11 +6,19 @@
 
 **Conditions before deleting a branch:**
 - A closed pull request from **this same repository** was merged to `main` at least 14 full days earlier.
-- The **most recent PR using that branch** is the qualifying merge; no open PR uses the branch, and its current SHA exactly matches the merged PR head SHA.
-- Only conservative `feat/`, `fix/`, `chore/`, `docs/` and `dependabot/` names; sensitive names with release, signing, approval, evidence, certification, audit, rollback, integration, backup, publishing, HACC, device, production, promotion, tags, records, or handover are denied.
+- The **most recent PR using that branch** is the qualifying merge; no open PR comes from the branch or goes into it, also not in the parent repository of a fork, and its current SHA exactly matches the merged PR head SHA.
+- Only the work prefixes `feat/`, `fix/`, `chore/`, `docs/`, `dependabot/`, `ci/`, `build/`, `brand/`, `deps/`, `test/`, `tools/` and `governance/`; sensitive names with release, signing, approval, evidence, certification, audit, rollback, integration, backup, publishing, HACC, device, production, promotion, tags, records, or handover are denied.
 - Default `main`, protected branches and branch tips matching any remote release tag or protected/retained ref SHA are excluded.
 - Immediately before deletion, the job rechecks pull requests and the remote branch tip. It uses an atomic `--force-with-lease` Git push with the **expected exact SHA**, never an unguarded deletion or forced retry.
-- No more than **five** verified deletions per repository per weekly execution. Missing or contradictory information prevents deletion.
+- No more than **25** verified deletions per repository per weekly execution under this rule (five until 22 December 2026). Missing or contradictory information prevents deletion.
+
+## Reviewed one-time list and kept list
+
+**Owner order, 22 December 2026:** a controlled cleanup of all repositories. The scheduled job also works off `tools/maintenance/reviewed_branches.tsv`, one line per branch with its full tip SHA. The list is reviewed in the pull request that adds it. The name, age and merge rules do not apply to it, all others do: a branch goes only if its tip is unchanged, it is not protected, no open pull request uses it, and GitHub keeps the commit without it (in the history of `main`, or as the head of a pull request under `refs/pull/<n>/head`). The deletion uses the same SHA lease. The list ends on its `valid-until` date, and the file is removed once its branches are gone. At most 200 lines.
+
+`tools/maintenance/kept_branches.tsv` names the branches that neither rule removes, each with a reason. A branch that a record refers to, or that somebody restores, belongs there. Without this file, with an empty one, or with a malformed line in either file, the run stops before it deletes anything. If Git refuses a whole push, the job fails and names the reason.
+
+A deleted branch can be restored from its pull request page, or with its SHA from the list.
 
 ## Repository-specific safeguards
 
