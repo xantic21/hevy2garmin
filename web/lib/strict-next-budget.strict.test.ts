@@ -29,6 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   delete process.env.H2G_BATCH_BUDGET_MS;
 });
 
@@ -65,12 +66,12 @@ describe("runStrictNext", () => {
   });
 
   it("ends a \"Sync all\" request there too, without asking for more", async () => {
-    vi.stubEnv("H2G_DEV_ALLOW_OPEN", "1");
+    // No password and no production runtime: the open local setup, whatever the host sets.
+    for (const name of ["VERCEL", "HEVY2GARMIN_SECRET", "H2G_SECRET", "H2G_PASSWORD", "H2G_PASSWORD_HASH"]) vi.stubEnv(name, "");
     run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: true }));
     const res = await strictBatchRoute(new Request("http://x/api/sync", { method: "POST", body: JSON.stringify({ live: true }) }));
     expect(await res.json()).toMatchObject({ more: false, tried: ["w1"] });
     expect(run).toHaveBeenCalledTimes(1);
-    vi.unstubAllEnvs();
   });
 
   it("caps Garmin's rate-limit backoff well inside the 60 s function", () => {
