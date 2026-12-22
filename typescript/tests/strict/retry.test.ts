@@ -56,6 +56,25 @@ describe("a failure before anything was sent", () => {
     expect(t.garmin.writes()).toBe(0);
   });
 
+  it.each(["verified", "needs_review"] as const)("never takes up a %s binding, journal or not", async (state) => {
+    const t = setup();
+    await t.ledger.claimBinding({ hevyId: "hevy-1", activityId: 9001, owner: "gone", now: NOW, leaseMs: 60_000 });
+    await t.ledger.releaseBinding("hevy-1", "gone", { state });
+    expect((await t.run()).status).toBe("none");
+    expect(t.garmin.writes()).toBe(0);
+  });
+
+  it("takes turns: the workout tried longest ago is next", async () => {
+    const newer = hevyWorkout({ id: "hevy-2", start_time: "2026-03-09T17:02:00+00:00", end_time: "2026-03-09T17:58:00+00:00" });
+    const t = setup([newer, hevyWorkout()]);
+    for (const [hevyId, activityId, minutesAgo] of [["hevy-2", 9002, 5], ["hevy-1", 9001, 50]] as const) {
+      const at = new Date(NOW.getTime() - minutesAgo * 60_000);
+      await t.ledger.claimBinding({ hevyId, activityId, owner: "gone", now: at, leaseMs: 1 });
+    }
+    // A claim's `updatedAt` is its last attempt.
+    expect((await t.run({ dryRun: true })).hevyId).toBe("hevy-1");
+  });
+
   it("comes after workouts that were never tried", async () => {
     const newer = hevyWorkout({ id: "hevy-2", start_time: "2026-03-09T17:02:00+00:00", end_time: "2026-03-09T17:58:00+00:00" });
     const t = setup([hevyWorkout(), newer]);
@@ -79,12 +98,20 @@ describe("Garmin unreadable", () => {
   it("says so for a failed listing", async () => {
     const t = setup();
     t.garmin.behaviour.list = "throw";
-    expect(await t.run()).toMatchObject({ status: "pending", garminUnavailable: true });
+    expect(await t.run()).toMatchObject({ status: "pending", garminUnavailable: "rate_limited" });
+  });
+
+  it("marks a listing that fails for another reason as such", async () => {
+    const t = setup();
+    t.garmin.port.activitiesByDate = async () => {
+      throw new Error("connectapi → 503");
+    };
+    expect(await t.run()).toMatchObject({ status: "pending", garminUnavailable: "listing" });
   });
 
   it("says so for a rate limit under the lock", async () => {
     const t = setup();
     failOnceUnderLock(t, "connectapi → 429");
-    expect(await t.run()).toMatchObject({ status: "pending", garminUnavailable: true });
+    expect(await t.run()).toMatchObject({ status: "pending", garminUnavailable: "rate_limited" });
   });
 });

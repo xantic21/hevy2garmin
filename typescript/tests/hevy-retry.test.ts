@@ -43,6 +43,23 @@ describe("Hevy reads retry within bounds", () => {
     await expect(done).resolves.toEqual(["Hevy GET /workouts/count → 503", 10_000]);
   });
 
+  it("retries when the connection breaks while the body arrives", async () => {
+    const broken = () => ({ ok: true, status: 200, json: () => Promise.reject(new TypeError("terminated")) }) as unknown as Response;
+    const f = vi.fn<typeof fetch>().mockImplementationOnce(async () => broken()).mockImplementation(async () => ok());
+    await expect(client(f).getWorkoutCount()).resolves.toBe(3);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it("bounds the whole list, not only each page", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const f = vi.fn<typeof fetch>().mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 15_000); // each page takes 15 s
+      return new Response(JSON.stringify({ workouts: [{}], page_count: 9 }), { status: 200 });
+    });
+    await expect(client(f).getAllWorkouts(1, 10, Date.now() + 40_000)).rejects.toThrow("not read in time");
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
   it("never retries a rejected key", async () => {
     const f = vi.fn<typeof fetch>().mockImplementation(async () => new Response("", { status: 401 }));
     await expect(client(f).getWorkoutCount()).rejects.toThrow("API key invalid");

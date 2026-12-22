@@ -13,7 +13,7 @@ vi.mock("./strict-sync", async (importOriginal) => ({
   runStrictSync: (...a: unknown[]) => run(...a),
 }));
 
-import { runStrictNext, strictBatchRoute } from "./strict-routes";
+import { runOutcome, runStrictNext, strictBatchRoute } from "./strict-routes";
 import { STRICT_ROUTE_RATE_LIMIT } from "./strict-sync";
 
 const pending = (hevyId: string) => ({ status: "pending", reason: "no watch activity yet", trigger: "cron", dryRun: false, hevyId, title: null, activityId: null, journalIds: [], writes: 0, plan: null, issues: [] });
@@ -58,17 +58,29 @@ describe("runStrictNext", () => {
   });
 
   it("stops at the first workout Garmin cannot be read for", async () => {
-    run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: true }));
+    run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: "rate_limited" }));
     const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
     expect(run).toHaveBeenCalledTimes(1);
     expect(passedOver).toEqual([]);
-    expect(result).toMatchObject({ status: "pending", garminUnavailable: true });
+    expect(result).toMatchObject({ status: "pending", garminUnavailable: "rate_limited" });
+  });
+
+  it("goes on after one failed listing and stops at the second", async () => {
+    run.mockImplementation(async () => ({ ...pending(`w${run.mock.calls.length}`), garminUnavailable: "listing" }));
+    const { passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(passedOver).toHaveLength(1);
+  });
+
+  it("logs an unreadable Garmin as its own outcome, not as waiting", () => {
+    expect(runOutcome({ status: "pending", garminUnavailable: "listing" })).toBe("garmin unavailable");
+    expect(runOutcome({ status: "pending" })).toBe("waiting");
   });
 
   it("ends a \"Sync all\" request there too, without asking for more", async () => {
     // No password and no production runtime: the open local setup, whatever the host sets.
     for (const name of ["VERCEL", "HEVY2GARMIN_SECRET", "H2G_SECRET", "H2G_PASSWORD", "H2G_PASSWORD_HASH"]) vi.stubEnv(name, "");
-    run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: true }));
+    run.mockImplementation(async () => ({ ...pending("w1"), garminUnavailable: "rate_limited" }));
     const res = await strictBatchRoute(new Request("http://x/api/sync", { method: "POST", body: JSON.stringify({ live: true }) }));
     expect(await res.json()).toMatchObject({ more: false, tried: ["w1"] });
     expect(run).toHaveBeenCalledTimes(1);

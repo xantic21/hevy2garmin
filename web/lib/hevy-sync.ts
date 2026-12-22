@@ -83,9 +83,9 @@ export async function fetchWorkoutCount(key?: string | null): Promise<number> {
  * READ-only: fetch the full paginated workout history from Hevy.
  * Thin passthrough to HevyClient.getAllWorkouts, which walks every page.
  */
-export async function fetchAllWorkouts(key?: string | null): Promise<HevyWorkout[]> {
+export async function fetchAllWorkouts(key?: string | null, until?: number): Promise<HevyWorkout[]> {
   const client = await getHevyClient(key);
-  return withKeyStatus(async () => (await client.getAllWorkouts()) as HevyWorkout[]);
+  return withKeyStatus(async () => (await client.getAllWorkouts(1, 10, until)) as HevyWorkout[]);
 }
 
 /**

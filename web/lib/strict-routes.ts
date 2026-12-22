@@ -109,6 +109,7 @@ export async function runStrictNext(
   const fetchWorkouts = hevyWorkoutsOnce(o);
   const budgetMs = strictBudgetMs();
   const started = Date.now();
+  const garminDown = garminDownDetector();
   for (let i = 0; i < MAX_CANDIDATES_PER_REQUEST; i++) {
     if (i > 0 && Date.now() - started > budgetMs) {
       const last = passedOver.at(-1)!;
@@ -116,12 +117,18 @@ export async function runStrictNext(
     }
     const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });
     // With Garmin unreadable the next candidate would only ask it again.
-    if (r.garminUnavailable || !SKIP_TO_NEXT.has(r.status) || !r.hevyId) return { result: r, passedOver };
+    if (garminDown(r) || !SKIP_TO_NEXT.has(r.status) || !r.hevyId) return { result: r, passedOver };
     tried.push(r.hevyId);
     passedOver.push(r);
   }
   const last = passedOver.at(-1)!;
   return { result: { ...last, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}` }, passedOver };
+}
+
+/** Whether a run should stop asking Garmin: a rate limit, or a second failed listing. */
+function garminDownDetector(): (r: StrictSyncResult) => boolean {
+  let listingFailures = 0;
+  return (r) => r.garminUnavailable === "rate_limited" || (r.garminUnavailable === "listing" && ++listingFailures >= 2);
 }
 
 /** A request's time budget for starting another workout (H2G_BATCH_BUDGET_MS overrides it for tests). */
@@ -204,6 +211,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
     const fetchWorkouts = hevyWorkoutsOnce({ dryRun: false });
     let more = false;
     let stopped = false;
+    const garminDown = garminDownDetector();
     for (let i = 0; i < 50; i++) {
       if (Date.now() - started > budgetMs) {
         more = true;
@@ -214,7 +222,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
       runs.push(r);
       if (r.hevyId) tried.push(r.hevyId);
       // A global stop (freeze, unreconciled write, uncertain outcome, Garmin unreadable) ends the batch.
-      if (r.garminUnavailable || r.status === "blocked" || r.status === "uncertain" || (r.status === "needs_review" && r.writes > 0)) {
+      if (garminDown(r) || r.status === "blocked" || r.status === "uncertain" || (r.status === "needs_review" && r.writes > 0)) {
         stopped = true;
         break;
       }
@@ -245,7 +253,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
  * category (the Record type makes a new status a compile error); anything else
  * reads "unknown" and counts as failed, so a surprise is never shown as fine.
  */
-export type AutomaticOutcome = "locked" | "merged" | "nothing to do" | "waiting" | "needs review" | "refused" | "failed" | "unknown";
+export type AutomaticOutcome = "locked" | "merged" | "nothing to do" | "waiting" | "garmin unavailable" | "needs review" | "refused" | "failed" | "unknown";
 
 const AUTOMATIC_OUTCOME: Record<StrictSyncResult["status"], AutomaticOutcome> = {
   synced: "merged",
@@ -263,11 +271,16 @@ export function automaticOutcome(status: string): AutomaticOutcome {
   return Object.hasOwn(AUTOMATIC_OUTCOME, status) ? AUTOMATIC_OUTCOME[status as StrictSyncResult["status"]] : "unknown";
 }
 
+/** An unreadable Garmin is not the same as a watch activity still to arrive. */
+export function runOutcome(result: Pick<StrictSyncResult, "status" | "garminUnavailable">): AutomaticOutcome {
+  return result.garminUnavailable ? "garmin unavailable" : automaticOutcome(result.status);
+}
+
 /** The sync_log counts of one automatic run; workouts passed over are skipped. */
 export function automaticTally(outcome: AutomaticOutcome, passedOver: number): { synced: number; skipped: number; failed: number } {
   return {
     synced: outcome === "merged" ? 1 : 0,
-    skipped: passedOver + (outcome === "waiting" || outcome === "needs review" ? 1 : 0),
+    skipped: passedOver + (outcome === "waiting" || outcome === "garmin unavailable" || outcome === "needs review" ? 1 : 0),
     failed: outcome === "failed" || outcome === "unknown" ? 1 : 0,
   };
 }
@@ -313,7 +326,7 @@ export async function strictAutomaticRoute(request: Request, trigger: "cron" | "
       await recordAutomaticRun(sql, trigger, "locked", passedOver.length);
       return NextResponse.json({ ok: false, mode: "strict_locked", strict: true, reason: result.reason }, { status: 423 });
     }
-    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);
+    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);
     return NextResponse.json({
       ok: !["failed", "uncertain"].includes(result.status),
       mode: "strict",

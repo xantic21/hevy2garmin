@@ -167,9 +167,10 @@ export interface StrictSyncResult {
   writes: number;
   plan: StrictPlan | null;
   issues: StrictIntentIssue[];
-  /** Garmin could not be read (rate limit, outage). It says nothing about this
-   *  workout, so a run that tries several must stop instead of asking again. */
-  garminUnavailable?: true;
+  /** Garmin could not be read. `rate_limited`: a run that tries several must
+   *  stop. `listing`: the date range could not be listed, which may concern only
+   *  this workout; a second one in the same run means Garmin is down. */
+  garminUnavailable?: "rate_limited" | "listing";
   mismatches?: { sets: SetMismatch[]; metrics: MetricMismatch[]; metadata: string[] };
 }
 
@@ -239,7 +240,7 @@ async function neverSent(ledger: StrictLedger, b: StrictBinding, now: Date): Pro
   return (await ledger.listJournalForActivity(b.garminActivityId)).every((e) => e.hevyId !== b.hevyId);
 }
 
-const unavailable = (e: unknown): { garminUnavailable?: true } => (isRateLimited(e) ? { garminUnavailable: true } : {});
+const unavailable = (e: unknown): { garminUnavailable?: "rate_limited" } => (isRateLimited(e) ? { garminUnavailable: "rate_limited" } : {});
 
 /** Read-only: the workouts strict mode would consider, newest first. */
 export async function listStrictCandidates(
@@ -337,9 +338,15 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
     // New workouts first; one whose earlier attempt never sent anything comes
     // after them, so a workout that keeps failing cannot hold the others back.
     workout = workouts.find((w) => open(w) && !bindingOf(String(w.id)));
-    for (const w of workout ? [] : workouts) {
-      const b = bindingOf(String(w.id));
-      if (b && open(w) && (await neverSent(ledger, b, now))) {
+    // Retries take turns: the one tried longest ago is next.
+    const claimed = workouts
+      .flatMap((w) => {
+        const b = bindingOf(String(w.id));
+        return b && open(w) ? [{ w, b }] : [];
+      })
+      .sort((x, y) => Date.parse(x.b.updatedAt) - Date.parse(y.b.updatedAt));
+    for (const { w, b } of workout ? [] : claimed) {
+      if (await neverSent(ledger, b, now)) {
         workout = w;
         break;
       }
@@ -370,7 +377,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   try {
     listing = await garmin.activitiesByDate(range.start, range.end);
   } catch (e) {
-    return result({ ...idBase, status: "pending", reason: `Garmin listing unavailable: ${(e as Error).message}`, issues: intent.issues, garminUnavailable: true });
+    return result({ ...idBase, status: "pending", reason: `Garmin listing unavailable: ${(e as Error).message}`, issues: intent.issues, ...(isRateLimited(e) ? unavailable(e) : { garminUnavailable: "listing" as const }) });
   }
   if (!Array.isArray(listing)) {
     return result({ ...idBase, status: "needs_review", reason: "Garmin returned an unreadable activity listing", issues: intent.issues });

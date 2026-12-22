@@ -16,7 +16,7 @@ interface BatchResult {
   totalError?: number;
   error?: string;
   /** Strict live batch: one entry per workout tried, `more` while candidates remain. */
-  runs?: Array<{ status: string; error?: string | null }>;
+  runs?: Array<{ status: string; error?: string | null; strict?: { reason?: string | null; garminUnavailable?: string } }>;
   more?: boolean;
   tried?: string[];
 }
@@ -84,7 +84,10 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
     }
   }
 
-  const stoppedReason = result?.runs?.find((r) => r.status === "deferred" && r.error)?.error ?? null;
+  const stoppedReason =
+    result?.runs?.find((r) => r.status === "deferred" && r.error)?.error ??
+    result?.runs?.find((r) => r.strict?.garminUnavailable)?.strict?.reason ??
+    null;
 
   return (
     <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-5">
