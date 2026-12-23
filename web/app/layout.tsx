@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         )}
         <NavBar authEnabled={authEnabled()} strictMode={strictModeActive()} />
-        <div className="pb-24 md:pb-0">{children}</div>
+        <div className="pb-[var(--nav-space,6rem)] md:pb-0">{children}</div>
       </body>
     </html>
   );

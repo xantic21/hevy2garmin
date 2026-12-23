@@ -107,8 +107,8 @@ function UnmappedRow({
   return (
     <li className="rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-text">{item.name}</div>
+        <div className="w-full min-w-0">
+          <div className="text-sm font-medium text-text">{item.name}</div>
           <div className="text-xs text-text-muted">{item.count}× in recent workouts</div>
         </div>
         <select

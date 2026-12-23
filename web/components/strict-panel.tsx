@@ -170,6 +170,11 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     }
   }
 
+  /** Says why a confirmed dialog did nothing; a cancelled one stays silent. */
+  const refused = (typed: string | null) => {
+    if (typed !== null) setMessage({ kind: "error", text: "Nothing was sent: the confirmation text did not match." });
+  };
+
   const reconcile = (id: string) =>
     act(`reconcile-${id}`, async () => {
       const d = await post("/api/strict/reconcile", { journalId: id });
@@ -178,12 +183,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     });
 
   const restore = async (id: string, source: RestoreSource | null) => {
-    setRestoreChoice(null);
-    const typed = source
-      ? await ask({ title: "Restore to Garmin", text: restorePrompt(id, source), field: "Confirmation", confirmLabel: "Restore", danger: true })
-      : null;
+    if (!source) return setRestoreChoice(null);
+    // The choice stays open until something is sent, so Cancel and Escape give
+    // the focus back to the button that asked.
+    const typed = await ask({ title: "Restore to Garmin", text: restorePrompt(id, source), field: "Confirmation", confirmLabel: "Restore", danger: true });
+    if (typed !== `RESTORE ${id}`) refused(typed);
     const body = restoreBody(id, source, () => typed);
     if (!body) return; // Cancel, or the phrase was not typed: nothing is sent.
+    setRestoreChoice(null);
     void act(`restore-${id}`, async () => {
       const d = await post("/api/strict/restore", body);
       const r = d.result as { status: string; reason: string | null };
@@ -207,7 +214,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     });
 
   const resolve = async (id: string) => {
-    const note = await ask({ title: "Close this write", text: "What did you check, and what is the activity's state now? (kept in the journal)", field: "Your note", confirmLabel: "Close" });
+    const note = await ask({ title: "Close this write", text: "What did you check, and what is the activity's state now? (kept in the journal)", field: "Your note", confirmLabel: "Mark reviewed" });
     if (!note?.trim()) return;
     void act(`resolve-${id}`, async () => {
       const d = await post("/api/strict/resolve", { journalId: id, note });
@@ -223,7 +230,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
   const lift = async () => {
     const typed = await ask({ title: "Lift the stop switch?", text: "Live merges become possible again. Type UNFREEZE to confirm.", field: "Confirmation", confirmLabel: "Lift the stop", danger: true });
-    if (typed !== "UNFREEZE") return;
+    if (typed !== "UNFREEZE") return refused(typed);
     void act("lift", async () => {
       const d = await post("/api/strict/freeze", { frozen: false, confirm: typed });
       return d.frozen === false ? "Stop lifted." : `Still stopped: ${String(d.reason ?? "")}`;
@@ -232,7 +239,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
   const encrypt = async () => {
     const typed = await ask({ title: "Encrypt stored credentials?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
-    if (typed !== "ENCRYPT") return;
+    if (typed !== "ENCRYPT") return refused(typed);
     void act("encrypt", async () => {
       const d = await post("/api/strict/credentials", { confirm: typed });
       const r = d.result as { encrypted: string[]; rotated: string[]; failed: string[] };
@@ -289,7 +296,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
         <Fact label="Network firewall" value={status.firewall.installed ? `On · ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
         <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
         <Fact

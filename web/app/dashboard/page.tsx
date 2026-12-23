@@ -289,7 +289,7 @@ export default async function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <section className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
         <StatCard label="On Garmin" value={data.totalSynced} accent="text-teal" />
         <StatCard label="Marked synced" value={data.markedSynced} accent="text-warm" />
         <StatCard label="Skipped" value={data.skipped} accent="text-text-muted" />
@@ -307,7 +307,7 @@ export default async function DashboardPage() {
                 {data.routinesSynced} synced · {data.routinesScheduled} scheduled
               </p>
             </div>
-            <a href={withBasePath("/routines")} className="text-xs font-medium text-teal underline">
+            <a href={withBasePath("/routines")} className="inline-flex min-h-12 items-center text-xs font-medium text-teal underline">
               Manage →
             </a>
           </div>

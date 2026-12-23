@@ -20,5 +20,21 @@ export function applyTheme(choice: ThemeChoice): void {
   }
 }
 
+/** A page change renders the theme-color tags anew: a forced mode is written again. */
+export function keepThemeColor(): () => void {
+  if (typeof MutationObserver === "undefined") return () => {};
+  const apply = () => {
+    const choice = parseTheme(document.documentElement.dataset.theme);
+    if (choice === "auto") return;
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      if (meta.content !== THEME_COLOR[choice]) meta.content = THEME_COLOR[choice];
+    }
+  };
+  const observer = new MutationObserver(apply);
+  observer.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["content"] });
+  apply();
+  return () => observer.disconnect();
+}
+
 /** Runs before the first paint, so a stored choice never flashes the other mode. */
 export const themeScript = `try{var t=localStorage.getItem(${JSON.stringify(THEME_KEY)});if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;var c=${JSON.stringify(THEME_COLOR)}[t];var m=function(){document.querySelectorAll('meta[name="theme-color"]').forEach(function(e){e.content=c})};m();document.addEventListener("DOMContentLoaded",m)}}catch(e){}`;

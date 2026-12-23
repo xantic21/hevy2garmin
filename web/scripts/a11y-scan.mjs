@@ -15,13 +15,16 @@
  * (HTTP 200 on the requested path); axe "best-practice" findings and the nodes
  * axe could not decide ("incomplete", e.g. text over a gradient) are reported
  * but do not fail. Automated checks of each page's initial state: dialogs,
- * forms after input and messages after an action are not covered.
+ * forms after input and messages after an action are not covered, except the
+ * dialogs in dialog-checks.mjs. At large text, words stay whole and a fixed bar
+ * takes at most a fifth of the height.
  * Refuses a deployment that is not synthetic staging (browser-target.mjs).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
+import { checkDialogs } from "./dialog-checks.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -40,20 +43,52 @@ const viewports = [
   // Not isMobile: mobile emulation widens the layout viewport to fit oversized
   // content, which would hide exactly the overflow this check looks for.
   { name: "reflow-320", viewport: { width: 320, height: 640 }, reflowOnly: true },
+  { name: "reflow-320-text-150", viewport: { width: 320, height: 640 }, reflowOnly: true, textPercent: 150 },
   { name: "reflow-320-text-200", viewport: { width: 320, height: 640 }, reflowOnly: true, textPercent: 200 },
+  { name: "desktop-text-200", viewport: { width: 1280, height: 900 }, reflowOnly: true, textPercent: 200 },
   { name: "desktop-dark", viewport: { width: 1280, height: 900 }, colorScheme: "dark" },
   { name: "mobile-dark", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" },
 ];
 
 /** WCAG 1.4.10: at 320 CSS px the page itself must not scroll sideways. */
 async function reflow(page) {
-  const r = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, viewport: 320 }));
+  const r = await page.evaluate(() => {
+    const width = document.documentElement.scrollWidth;
+    // A word cut in the middle: its letters sit on two lines. Words wider than
+    // most of the screen (long identifiers) have to break.
+    const cut = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!el || el.ownerSVGElement || ["SCRIPT", "STYLE", "OPTION", "TITLE"].includes(el.tagName)) continue;
+      const box = el.getBoundingClientRect();
+      if (box.width <= 1 || getComputedStyle(el).visibility === "hidden" || getComputedStyle(el).hyphens === "auto") continue;
+      for (const m of n.textContent.matchAll(/\p{L}{2,}/gu)) {
+        // An identifier such as A_SETTING_NAME, a path or raw JSON may break.
+        const around = n.textContent.slice(0, m.index).split(/\s/).pop() + n.textContent.slice(m.index).split(/\s/)[0];
+        if (/[_{}/=]/.test(around)) continue;
+        range.setStart(n, m.index);
+        range.setEnd(n, m.index + m[0].length);
+        const rects = [...range.getClientRects()].filter((x) => x.width > 0);
+        if (new Set(rects.map((x) => Math.round(x.top))).size > 1 && rects.reduce((sum, x) => sum + x.width, 0) < window.innerWidth * 0.8) cut.add(m[0]);
+      }
+    }
+    const bars = [...document.querySelectorAll("nav, header")]
+      .filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position))
+      .map((el) => el.getBoundingClientRect().height / window.innerHeight)
+      .filter((share) => share > 0.205)
+      .map((share) => `a fixed bar takes ${Math.round(share * 100)} % of the height`);
+    return { width, viewport: window.innerWidth, cut: [...cut].slice(0, 8), bars };
+  });
+  const violation = (id, help, nodes) => (nodes.length ? [{ id, impact: "serious", wcag: true, help, nodes }] : []);
   return {
     incomplete: [],
-    violations:
-      r.width > r.viewport + 1
-        ? [{ id: "reflow-1.4.10", impact: "serious", wcag: true, help: "Content must reflow at 320 CSS px", nodes: [`page is ${r.width} px wide in a ${r.viewport} px viewport`] }]
-        : [],
+    violations: [
+      ...violation("reflow-1.4.10", "Content must reflow", r.width > r.viewport + 1 ? [`page is ${r.width} px wide in a ${r.viewport} px viewport`] : []),
+      ...violation("ui-whole-words", "Words are not cut at large text", r.cut),
+      ...violation("ui-bar-height", "A fixed bar leaves the page readable", r.bars),
+    ],
   };
 }
 
@@ -149,6 +184,15 @@ try {
     }
     await context.close();
   }
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await open(page, base, "/login", { waitUntil: "networkidle" });
+  await signIn(page, base, password);
+  const broken = await checkDialogs(page, base);
+  report.results.dialogs = broken;
+  failures += broken.length;
+  console.log(broken.length ? `FAIL  dialogs  ${broken.join("; ")}` : "PASS  dialogs");
+  await context.close();
 } finally {
   await browser.close();
 }

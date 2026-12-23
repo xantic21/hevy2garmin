@@ -2,8 +2,10 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { keepThemeColor } from "@/lib/theme";
+import { useFitsAsBar } from "@/components/use-fits-as-bar";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
@@ -31,6 +33,11 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const top = useRef<HTMLElement>(null);
+  const bottom = useRef<HTMLElement>(null);
+  const topStays = useFitsAsBar(top, pathname);
+  const bottomStays = useFitsAsBar(bottom, pathname, "--nav-space");
+  useEffect(() => keepThemeColor(), []);
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
@@ -54,8 +61,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
     <>
       {/* Desktop: top bar (One UI: quiet white bar, pill for the current page) */}
       <nav
+        ref={top}
         aria-label="Main"
-        className="hidden md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle sticky top-0 z-40"
+        className={`hidden md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
         <div className="flex items-center gap-3">
           <Link href="/dashboard" className="inline-flex min-h-12 items-center text-lg font-bold tracking-tight text-text">
@@ -131,10 +139,12 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
 
       {/* Mobile: bottom tab bar within thumb reach (One UI), five destinations,
           the active one on a tonal pill. Labels are in rem and grow with the
-          text size; the bar wraps to a second row before it cuts a word. */}
+          text size; the bar wraps before it cuts a word, and stops being fixed
+          when that makes it too tall to leave the page readable. */}
       <nav
+        ref={bottom}
         aria-label="Main"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className={`md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
           <Link
