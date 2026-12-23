@@ -315,13 +315,13 @@ def main():
         found = name not in taken and candidate(branch, prs, repository, now, set(), any_name=True)
         if found:
             reason = (
-                "the kept list"
+                "KEPT by the kept list"
                 if name in kept
-                else "its name"
+                else "KEPT by its name"
                 if not safe_name(name)
-                else "a tag or a protected branch on the same commit, or a tip that moved"
+                else "KEPT by a tag or a protected branch on the same commit, or a tip that moved"
             )
-            print(f"KEPT by {reason}: {name} (PR #{found['pr']}, SHA {found['sha'][:12]})")
+            print(f"{reason}: {name} (PR #{found['pr']}, SHA {found['sha'][:12]})")
     print(
         f"Mode={args.mode}; repository={repository}; branches={len(branches)}; eligible={len(eligible)}; max_deletions={MAX_REMOVALS}"
     )

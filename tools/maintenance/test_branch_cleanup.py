@@ -13,6 +13,7 @@ from unittest import mock
 import branch_cleanup
 from branch_cleanup import (
     KEPT,
+    RESERVED,
     REVIEWED,
     candidate,
     in_use,
@@ -20,7 +21,6 @@ from branch_cleanup import (
     reviewed_entries,
     reviewed_expired,
     reviewed_ok,
-    RESERVED,
     safe_name,
 )
 
@@ -376,7 +376,9 @@ class RunTest(unittest.TestCase):
     def test_every_reserved_word_protects_a_branch(self):
         for word in RESERVED:
             self.assertFalse(safe_name(f"fix/old-{word}-x"), word)
-        self.assertLessEqual({"release", "sign", "approval", "evidence", "audit", "rollback", "tag"}, set(RESERVED))
+        self.assertLessEqual(
+            {"release", "sign", "approval", "evidence", "audit", "rollback", "tag"}, set(RESERVED)
+        )
 
     def test_a_merged_branch_that_stays_is_named_with_its_reason(self):
         prefixes = ("feat", "fix", "chore", "hacc", "dependabot")
@@ -394,8 +396,13 @@ class RunTest(unittest.TestCase):
                 )
         _, text = self.run_main(reviewed=False, named=names, kept="hacc/plain\trecord\n")
         self.assertIn("KEPT by the kept list: hacc/plain (", text)
-        _, text = self.run_main(reviewed=False, named=names, tags=f"{1:040x}\trefs/tags/v1\n", weekly=2)
-        self.assertRegex(text, r"KEPT by a tag or a protected branch on the same commit, or a tip that moved: \S+ \(")
+        _, text = self.run_main(
+            reviewed=False, named=names, tags=f"{1:040x}\trefs/tags/v1\n", weekly=2
+        )
+        self.assertRegex(
+            text,
+            r"KEPT by a tag or a protected branch on the same commit, or a tip that moved: \S+ \(",
+        )
         self.assertNotIn("KEPT by its name: main", text)
 
     def test_the_weekly_rule_has_a_limit_and_respects_the_kept_list(self):
