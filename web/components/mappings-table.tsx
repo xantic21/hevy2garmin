@@ -58,14 +58,16 @@ export function MappingsTable({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <label className="block text-sm font-semibold text-text">
+        Search exercises
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search exercises…"
-          aria-label="Search exercises"
-          className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+          placeholder="Name or category"
+          className="mt-1 w-full max-w-xs font-normal rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
         />
+        </label>
         <span className="text-xs text-text-muted tabular-nums">
           {filtered.length} of {entries.length}
         </span>
@@ -109,7 +111,7 @@ export function MappingsTable({
                           {e.name}
                         </button>
                         {e.source === "custom" && (
-                          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-[10px] font-medium text-teal">
+                          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-xs font-medium text-teal">
                             custom
                           </span>
                         )}
@@ -147,7 +149,7 @@ export function MappingsTable({
                           <button
                             type="button"
                             onClick={() => override(e)}
-                            className="mt-2 rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-teal transition-colors hover:bg-surface-active"
+                            className="mt-2 oui-button oui-button-tonal"
                           >
                             {e.source === "custom" ? "Edit" : "Override"}
                           </button>

@@ -2,9 +2,10 @@
 /**
  * Accessibility gate: axe-core (WCAG 2.0/2.1 A and AA) over every dashboard
  * page, desktop and mobile, against a running deployment (CI: the synthetic
- * staging build after its rehearsal, so the pages hold data), and reflow at
- * 320 CSS px (WCAG 1.4.10: no horizontal page scroll; wide tables scroll inside
- * their own focusable region).
+ * staging build after its rehearsal, so the pages hold data), in light and dark,
+ * with the UI rules' text and target sizes, and reflow at 320 CSS px with 100 %
+ * and 200 % text (WCAG 1.4.10: no horizontal page scroll; wide tables scroll
+ * inside their own focusable region).
  *
  *   H2G_A11Y_URL=http://127.0.0.1:8120 H2G_A11Y_PASSWORD=… node scripts/a11y-scan.mjs
  *
@@ -39,6 +40,9 @@ const viewports = [
   // Not isMobile: mobile emulation widens the layout viewport to fit oversized
   // content, which would hide exactly the overflow this check looks for.
   { name: "reflow-320", viewport: { width: 320, height: 640 }, reflowOnly: true },
+  { name: "reflow-320-text-200", viewport: { width: 320, height: 640 }, reflowOnly: true, textPercent: 200 },
+  { name: "desktop-dark", viewport: { width: 1280, height: 900 }, colorScheme: "dark" },
+  { name: "mobile-dark", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" },
 ];
 
 /** WCAG 1.4.10: at 320 CSS px the page itself must not scroll sideways. */
@@ -51,6 +55,42 @@ async function reflow(page) {
         ? [{ id: "reflow-1.4.10", impact: "serious", wcag: true, help: "Content must reflow at 320 CSS px", nodes: [`page is ${r.width} px wide in a ${r.viewport} px viewport`] }]
         : [],
   };
+}
+
+/**
+ * The UI rules' own thresholds, on what is actually rendered: no text below
+ * 12 px, and on a touch screen no control below 48 x 48 (a link inside a
+ * sentence is exempt, as in WCAG 2.5.8; a checkbox is measured with its label).
+ */
+async function sizes(page, touch) {
+  return page.evaluate((touch) => {
+    const seen = (el) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.clipPath === "none";
+    };
+    const name = (el) => `<${el.tagName.toLowerCase()}> "${(el.getAttribute("aria-label") || el.textContent || el.getAttribute("type") || "").trim().slice(0, 40)}"`;
+    const small = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!n.textContent.trim() || !el || ["SCRIPT", "STYLE", "OPTION", "TITLE"].includes(el.tagName.toUpperCase()) || !seen(el)) continue;
+      const scale = el.ownerSVGElement ? (el.getScreenCTM()?.a ?? 1) : 1;
+      const px = parseFloat(getComputedStyle(el).fontSize) * scale;
+      if (px < 11.95) small.add(`${px.toFixed(1)}px ${name(el)}`);
+    }
+    const targets = new Set();
+    if (touch) {
+      for (const el of document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, summary")) {
+        const box = el.matches("input[type=checkbox], input[type=radio]") ? (el.closest("label") ?? el) : el;
+        if (!seen(box) || (el.tagName === "A" && getComputedStyle(el).display === "inline")) continue;
+        const r = box.getBoundingClientRect();
+        if (r.width < 47.5 || r.height < 47.5) targets.add(`${Math.round(r.width)}x${Math.round(r.height)} ${name(el)}`);
+      }
+    }
+    const violation = (id, help, nodes) => (nodes.size ? [{ id, impact: "serious", wcag: true, help, nodes: [...nodes].slice(0, 8) }] : []);
+    return [...violation("ui-text-12px", "No text below 12 px", small), ...violation("ui-target-48px", "Touch targets at least 48 x 48", targets)];
+  }, touch);
 }
 
 async function scan(page) {
@@ -76,7 +116,13 @@ let undecided = 0;
 const browser = await chromium.launch(process.env.H2G_A11Y_CHROMIUM ? { executablePath: process.env.H2G_A11Y_CHROMIUM } : {});
 try {
   for (const vp of viewports) {
-    const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch });
+    const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: vp.colorScheme ?? "light" });
+    // The user's larger system text: the root size grows, px sizes do not.
+    if (vp.textPercent) {
+      await context.addInitScript((percent) => {
+        document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${percent}%`));
+      }, vp.textPercent);
+    }
     const page = await context.newPage();
     const record = (key, { violations, incomplete }) => {
       report.results[key] = violations;
@@ -87,7 +133,12 @@ try {
       console.log(`${wcag.length ? "FAIL" : "PASS"}  ${key}${violations.length ? `  ${violations.map((v) => `${v.id}${v.wcag ? "" : " (best practice)"}`).join(", ")}` : ""}`);
       for (const v of wcag) for (const n of v.nodes) console.log(`        ${v.id}: ${n}`);
     };
-    const check = (p) => (vp.reflowOnly ? reflow(p) : scan(p));
+    const check = async (p) => {
+      if (vp.reflowOnly) return reflow(p);
+      const result = await scan(p);
+      result.violations.push(...(await sizes(p, Boolean(vp.hasTouch))));
+      return result;
+    };
     await open(page, base, "/login", { waitUntil: "networkidle" });
     record(`${vp.name} /login`, await check(page));
     await signIn(page, base, password);

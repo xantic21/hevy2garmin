@@ -42,7 +42,7 @@ export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string;
           onClick={() => setConfirming(true)}
           disabled={busy}
           title={`Remove ${title} from Garmin and this list`}
-          className="rounded-lg border border-border px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-danger/50 hover:text-danger disabled:opacity-50"
+          className="oui-button oui-button-danger"
         >
           Remove
         </button>
@@ -53,11 +53,11 @@ export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string;
             type="button"
             onClick={remove}
             disabled={busy}
-            className="rounded-lg bg-danger/20 px-2.5 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger/30 disabled:opacity-50"
+            className="oui-button oui-button-danger"
           >
             {busy ? "Removing…" : "Remove"}
           </button>
-          <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="text-xs text-text-muted underline">
+          <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="oui-button oui-button-text">
             Cancel
           </button>
         </div>

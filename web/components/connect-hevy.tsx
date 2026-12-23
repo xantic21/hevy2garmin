@@ -61,19 +61,21 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
           ? "Hevy is connected. Enter a new key to replace it."
           : "Paste your Hevy API key. Find it in the Hevy app under Settings → API."}
       </p>
-      <input
+      <label className="block text-sm font-semibold text-text">
+        Hevy API key
+        <input
         type="password"
         autoComplete="off"
         value={key}
         onChange={(e) => setKey(e.target.value)}
-        placeholder="Hevy API key"
-        className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+        className="mt-1 w-full rounded-lg border border-border-input bg-surface px-3 py-2 font-normal text-text focus:border-teal focus:outline-none"
       />
+      </label>
       <div className="flex items-center gap-3">
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-teal/20 px-4 py-2 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+          className="oui-button oui-button-primary"
         >
           {busy ? "Validating…" : "Validate & save"}
         </button>

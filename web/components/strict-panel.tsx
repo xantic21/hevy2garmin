@@ -11,6 +11,7 @@
  */
 import { useCallback, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useDialog } from "@/components/use-dialog";
 
 export interface StrictStatusView {
   mode: "strict_inplace";
@@ -65,6 +66,10 @@ const RESTORE_PROMPT: Record<RestoreSource, string> = {
   pre_write: "This writes the verified pre-write backup (the activity as it was just before this write) back to Garmin and reads it back.",
 };
 
+export function restorePrompt(journalId: string, source: RestoreSource): string {
+  return `${RESTORE_PROMPT[source]}\nType RESTORE ${journalId} to confirm.`;
+}
+
 /**
  * The restore request body, or null when the operator stopped: no source
  * chosen (Cancel), or a typed phrase other than RESTORE <id>. Null sends
@@ -76,7 +81,7 @@ export function restoreBody(
   ask: (message: string) => string | null,
 ): { journalId: string; source: RestoreSource; confirm: string } | null {
   if (source !== "original" && source !== "pre_write") return null;
-  const typed = ask(`${RESTORE_PROMPT[source]}\nType RESTORE ${journalId} to confirm.`);
+  const typed = ask(restorePrompt(journalId, source));
   return typed === `RESTORE ${journalId}` ? { journalId, source, confirm: typed } : null;
 }
 
@@ -95,7 +100,7 @@ export function RestoreChoice({
   onChoose: (source: RestoreSource | null) => void;
 }) {
   return (
-    <div role="group" aria-label={`Restore journal ${journalId}`} className="flex w-full flex-col gap-2 rounded-2xl bg-base/70 px-4 py-3">
+    <div role="group" aria-label={`Restore journal ${journalId}`} className="flex w-full flex-col gap-2 rounded-2xl bg-canvas/70 px-4 py-3">
       <p className="t-caption text-text-secondary">Which backup goes back to Garmin? You type a confirmation next; the restore is checked by read-back.</p>
       <ul className="t-caption list-disc pl-4 text-text-muted">
         <li>Original: the watch&apos;s own sets, name and description. Everything strict mode wrote is undone.</li>
@@ -131,7 +136,7 @@ function Fact({ label, value, tone }: { label: string; value: string; tone: "ok"
   const toneClass =
     tone === "ok" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-danger" : "text-text-secondary";
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-base/70 px-4 py-3">
+    <div className="flex flex-col gap-1 rounded-2xl bg-canvas/70 px-4 py-3">
       <span className="t-eyebrow">{label}</span>
       <span className={`text-sm font-semibold ${toneClass}`}>{value}</span>
     </div>
@@ -144,6 +149,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [audit, setAudit] = useState<AuditReport | null>(null);
   const [restoreChoice, setRestoreChoice] = useState<string | null>(null);
+  const [dialog, ask] = useDialog();
 
   const refresh = useCallback(async () => {
     const res = await fetch(withBasePath("/api/strict/status"), { cache: "no-store" });
@@ -171,9 +177,12 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return `Journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}. Read-back only; nothing was written to Garmin.`;
     });
 
-  const restore = (id: string, source: RestoreSource | null) => {
+  const restore = async (id: string, source: RestoreSource | null) => {
     setRestoreChoice(null);
-    const body = restoreBody(id, source, (message) => window.prompt(message));
+    const typed = source
+      ? await ask({ title: "Restore to Garmin", text: restorePrompt(id, source), field: "Confirmation", confirmLabel: "Restore", danger: true })
+      : null;
+    const body = restoreBody(id, source, () => typed);
     if (!body) return; // Cancel, or the phrase was not typed: nothing is sent.
     void act(`restore-${id}`, async () => {
       const d = await post("/api/strict/restore", body);
@@ -197,8 +206,8 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return `Evidence for activity ${activityId}: verdict ${bundle.verdict.ok ? "OK" : "NOT OK"} (${bundle.verdict.expected}). Read-only; nothing was written.`;
     });
 
-  const resolve = (id: string) => {
-    const note = window.prompt("What did you check, and what is the activity's state now? (kept in the journal)");
+  const resolve = async (id: string) => {
+    const note = await ask({ title: "Close this write", text: "What did you check, and what is the activity's state now? (kept in the journal)", field: "Your note", confirmLabel: "Close" });
     if (!note?.trim()) return;
     void act(`resolve-${id}`, async () => {
       const d = await post("/api/strict/resolve", { journalId: id, note });
@@ -212,8 +221,8 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return "All strict writes are stopped.";
     });
 
-  const lift = () => {
-    const typed = window.prompt("Lift the stop switch? Live merges become possible again. Type UNFREEZE to confirm.");
+  const lift = async () => {
+    const typed = await ask({ title: "Lift the stop switch?", text: "Live merges become possible again. Type UNFREEZE to confirm.", field: "Confirmation", confirmLabel: "Lift the stop", danger: true });
     if (typed !== "UNFREEZE") return;
     void act("lift", async () => {
       const d = await post("/api/strict/freeze", { frozen: false, confirm: typed });
@@ -221,8 +230,8 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     });
   };
 
-  const encrypt = () => {
-    const typed = window.prompt("Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.");
+  const encrypt = async () => {
+    const typed = await ask({ title: "Encrypt stored credentials?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
     if (typed !== "ENCRYPT") return;
     void act("encrypt", async () => {
       const d = await post("/api/strict/credentials", { confirm: typed });
@@ -262,6 +271,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
   return (
     <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5">
+      {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="t-eyebrow">Protection</span>
@@ -273,7 +283,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         </div>
         <span
           role="status"
-          className={`oui-pill ${stopped ? "bg-[#fdecea] text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-teal"}`}
+          className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-teal"}`}
         >
           {stopped ? "Writes stopped" : status.writeBlock.blocked ? "Writes blocked" : "Ready"}
         </span>

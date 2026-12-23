@@ -120,7 +120,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           <button
             type="button"
             onClick={() => { stopRef.current = true; }}
-            className="rounded-lg border border-warm/50 px-3 py-1.5 text-xs font-medium text-warm transition-colors hover:bg-warm/15"
+            className="oui-button oui-button-tonal"
           >
             Stop
           </button>
@@ -130,7 +130,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
             onClick={() => setConfirming(true)}
             disabled={!ready}
             title={!ready ? "Connect Hevy and Garmin first" : undefined}
-            className="rounded-lg bg-teal/20 px-4 py-1.5 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+            className="oui-button oui-button-primary"
           >
             Sync all now
           </button>
@@ -139,10 +139,10 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
             <span className="text-xs text-text-muted">
               {strict ? "Merge every unsynced workout into its watch activity?" : "Upload all pending to Garmin?"}
             </span>
-            <button type="button" onClick={runLoop} className="rounded-lg bg-teal px-3 py-1.5 text-xs font-medium text-on-accent">
+            <button type="button" onClick={runLoop} className="oui-button oui-button-primary">
               Start
             </button>
-            <button type="button" onClick={() => setConfirming(false)} className="text-xs text-text-muted underline">
+            <button type="button" onClick={() => setConfirming(false)} className="oui-button oui-button-text">
               Cancel
             </button>
           </div>

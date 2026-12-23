@@ -11,7 +11,7 @@ import "./globals.css";
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="en">
-      <body className="bg-base text-text min-h-screen antialiased">
+      <body className="bg-canvas text-text min-h-screen antialiased">
         <title>Something went wrong · hevy2garmin</title>
         <ErrorView error={error} retry={retry} />
       </body>

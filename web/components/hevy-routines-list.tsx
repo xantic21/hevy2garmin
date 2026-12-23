@@ -10,8 +10,7 @@ interface Routine {
   exercises: number;
 }
 
-const btn =
-  "rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50";
+const btn = "oui-button oui-button-tonal";
 
 function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
   const router = useRouter();
@@ -160,7 +159,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
               type="button"
               onClick={schedule}
               disabled={busy !== null}
-              className="rounded-lg bg-teal/20 px-3 py-1.5 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+              className="oui-button oui-button-primary"
             >
               {busy === "schedule" ? "Scheduling…" : recurring ? "Add weekly" : "Add to calendar"}
             </button>
@@ -287,7 +286,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               <button
                 type="button"
                 onClick={() => { stopRef.current = true; }}
-                className="rounded-lg border border-warm/50 px-3 py-2 text-xs font-medium text-warm hover:bg-warm/15"
+                className="oui-button oui-button-tonal"
               >
                 Stop
               </button>
@@ -295,17 +294,17 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               <button
                 type="button"
                 onClick={() => setConfirmAll(true)}
-                className="rounded-lg bg-teal/20 px-3 py-2 text-xs font-medium text-teal hover:bg-teal/30"
+                className="oui-button oui-button-primary"
               >
                 Sync all
               </button>
             ) : (
               <span className="flex items-center gap-2">
                 <span className="text-xs text-text-muted">Sync {filtered.length} to Garmin?</span>
-                <button type="button" onClick={syncAll} className="rounded-lg bg-teal px-3 py-2 text-xs font-medium text-on-accent">
+                <button type="button" onClick={syncAll} className="oui-button oui-button-primary">
                   Start
                 </button>
-                <button type="button" onClick={() => setConfirmAll(false)} className="text-xs text-text-muted underline">
+                <button type="button" onClick={() => setConfirmAll(false)} className="oui-button oui-button-text">
                   Cancel
                 </button>
               </span>

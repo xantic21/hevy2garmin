@@ -49,7 +49,7 @@ export function SessionsCard() {
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active"
+            className="oui-button oui-button-tonal"
           >
             Sign out everywhere
           </button>
@@ -60,7 +60,7 @@ export function SessionsCard() {
               type="button"
               onClick={signOutAll}
               disabled={busy}
-              className="rounded-lg bg-danger/15 px-3 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-danger/25 disabled:opacity-50"
+              className="oui-button oui-button-danger"
             >
               {busy ? "Signing out…" : "Confirm"}
             </button>
@@ -68,7 +68,7 @@ export function SessionsCard() {
               type="button"
               onClick={() => setConfirming(false)}
               disabled={busy}
-              className="text-xs text-text-muted underline"
+              className="oui-button oui-button-text"
             >
               Cancel
             </button>

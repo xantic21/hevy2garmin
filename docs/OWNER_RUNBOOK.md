@@ -32,6 +32,7 @@ Expo app in `universal/` are not deployed.
 | --- | --- |
 | Security: semver 7.8.5 → 7.8.6 in `web/` (#39, GHSA-rfgr-cjwv-66j6) | None reachable: only `sharp` uses it there, never with request data |
 | Sync reliability (bounded Hevy retries, a retry for workouts where nothing was sent, a run stops when Garmin cannot be read) | Production still behaves as before |
+| Surface: light and dark mode, larger text, 48 px targets, five-entry phone navigation, own confirmation dialogs | Production still shows the previous surface |
 
 Changes to `universal/` (#40, Expo SDK 58) and to documentation need no deployment.
 Update this section with each release and each merge that changes the web runtime.

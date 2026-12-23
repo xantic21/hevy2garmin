@@ -1,5 +1,5 @@
 /**
- * xantform Design System 2.0 — hevy2garmin, light (One UI 9.5 inspired).
+ * xantform Design System 2.0 — hevy2garmin, light and dark (One UI 9.5 inspired).
  *
  * Replaces the upstream `soma-style` package (a dark blue-slate theme that
  * also pulled react-native, metro and image-size into the web install). The
@@ -9,92 +9,120 @@
  * Palette (docs/brand/ICON_PROVENANCE.md, DS 2.0, 25 Nov 2026):
  *   tile #E6F3EE · ink #1F5A4D (7.01:1 on tile) · medium #A4C7B7 · dark #253F38
  *
- * One UI principles applied: a quiet light-grey canvas, content in white
- * rounded cards (26 px, the icon's own corner ratio), a large title area at
- * the top of each page, pill-shaped controls, generous touch targets, and
- * navigation within thumb reach on phones.
+ * One UI principles applied: a quiet canvas, content in flat rounded cards, a
+ * large title area at the top of each page, pill-shaped controls, 48 px touch
+ * targets, and navigation within thumb reach on phones.
  *
- * Contrast (WCAG 2.2, computed; on #FFFFFF / on canvas #F3F6F5 / on tile #E6F3EE):
- *   text #14201C 16.8 / 15.4 / 14.7 · secondary #3F4E48 8.8 / 8.1 / 7.7
- *   muted #56655F 6.1 / 5.6 / 5.4 · faint #606E68 5.3 / 4.9 / 4.7
- *   accent #1F5A4D 8.0 / 7.4 / 7.0 · success #17663F 7.0 · warning #8A5300 6.3
- *   danger #B42318 6.6 · white on accent 8.0 · signal #309780 3.6 (non-text only)
- *   input border #76867F 3.8 / 3.5 / 3.4 (non-text, WCAG 1.4.11: a field's edge
- *   is the only thing that shows where it is). Hairline #D6E1DC 1.3 is for
- *   dividers and card edges only, never a form field.
+ * Contrast of the colour roles in both modes is measured by
+ * lib/color-roles.test.ts, not listed here.
  */
 @theme {
-  /* Surfaces: canvas → card → raised */
-  --color-base: #f3f6f5;
-  --color-surface: #ffffff;
-  --color-surface-elevated: #ffffff;
-  --color-surface-hover: #eef4f1;
-  --color-surface-active: #e6f3ee;
+  /* One token set, both modes: light-dark() follows `color-scheme` on the root,
+     which follows the system unless the user chose light or dark.
+     Surfaces: canvas → card → raised. Not "base": text-base is the size class. */
+  --color-canvas: light-dark(#f3f6f5, #141b1b);
+  --color-surface: light-dark(#ffffff, #1d2a28);
+  --color-surface-elevated: light-dark(#ffffff, #1d2a28);
+  --color-surface-subtle: light-dark(#f8fbfa, #1a2423);
+  --color-surface-hover: light-dark(#eef4f1, #243532);
+  --color-surface-active: light-dark(#e6f3ee, #253f38);
 
   /* Hairlines: dividers and card edges (decorative, no contrast minimum) */
-  --color-border: #d6e1dc;
-  --color-border-subtle: #e6ece9;
-  --color-border-glow: #cfe0d8;
-  /* Form-field edge: 3:1 or more against every surface a field sits on (lib/input-border-contrast.test.ts) */
-  --color-border-input: #76867f;
+  --color-border: light-dark(#d6e1dc, #35504a);
+  --color-border-subtle: light-dark(#e6ece9, #2b403b);
+  --color-border-glow: light-dark(#cfe0d8, #35504a);
+  /* Form-field edge: 3:1 or more against every surface a field sits on (lib/color-roles.test.ts) */
+  --color-border-input: light-dark(#76867f, #8b8e97);
 
   /* Text */
-  --color-text: #14201c;
-  --color-text-secondary: #3f4e48;
-  --color-text-muted: #56655f;
-  --color-text-faint: #606e68;
-  --color-on-accent: #ffffff;
+  --color-text: light-dark(#14201c, #ededf0);
+  --color-text-secondary: light-dark(#3f4e48, #c9d3cf);
+  --color-text-muted: light-dark(#56655f, #b6b7bf);
+  --color-text-faint: light-dark(#606e68, #a9b0ad);
+  --color-on-accent: light-dark(#ffffff, #182924);
 
   /* Primary accent: the brand ink. The class names say "teal" for upstream compatibility. */
-  --color-teal: #1f5a4d;
-  --color-teal-light: #2b6f60;
-  --color-teal-dim: #a4c7b7;
-  --color-teal-bg: #e6f3ee;
-  --color-accent-signal: #309780; /* graphics and focus only (3.6:1), never body text */
+  --color-teal: light-dark(#1f5a4d, #a4c7b7);
+  --color-teal-light: light-dark(#2b6f60, #b9d8c9);
+  --color-teal-dim: light-dark(#a4c7b7, #3d6156);
+  --color-teal-bg: light-dark(#e6f3ee, #253f38);
+  --color-teal-hover: light-dark(#d8ece3, #2f4e45);
+  --color-accent-signal: light-dark(#309780, #5cc2a8); /* graphics and focus only, never body text */
 
   /* Secondary hues for data and categories */
-  --color-warm: #8f4f22;
-  --color-warm-light: #a8622f;
-  --color-warm-dim: #d9b8a0;
-  --color-warm-bg: #f8eee6;
-  --color-indigo: #3e4b8b;
-  --color-indigo-light: #5361a8;
-  --color-indigo-dim: #b9c0e3;
-  --color-indigo-bg: #eceefa;
-  --color-lime: #4a6d1f;
-  --color-lime-dim: #b7d08f;
-  --color-lime-bg: #eff6e4;
+  --color-warm: light-dark(#8f4f22, #e5b48f);
+  --color-warm-light: light-dark(#a8622f, #efc4a3);
+  --color-warm-dim: light-dark(#d9b8a0, #6a4a33);
+  --color-warm-bg: light-dark(#f8eee6, #33261a);
+  --color-indigo: light-dark(#3e4b8b, #b0c8ee);
+  --color-indigo-light: light-dark(#5361a8, #c5d6f2);
+  --color-indigo-dim: light-dark(#b9c0e3, #3b4a6b);
+  --color-indigo-bg: light-dark(#eceefa, #1a2638);
+  --color-lime: light-dark(#4a6d1f, #bcd993);
+  --color-lime-dim: light-dark(#b7d08f, #4a5f2a);
+  --color-lime-bg: light-dark(#eff6e4, #23301a);
 
   /* Status */
-  --color-success: #17663f;
-  --color-warning: #8a5300;
-  --color-danger: #b42318;
+  --color-success: light-dark(#17663f, #a5dbb3);
+  --color-success-bg: light-dark(#e5f0e8, #182d1f);
+  --color-warning: light-dark(#8a5300, #f0d08a);
+  --color-warning-bg: light-dark(#fbf0d9, #33280f);
+  --color-danger: light-dark(#b42318, #ffb4ab);
+  --color-danger-bg: light-dark(#fdecea, #3b1a18);
 
   /* Data aliases */
-  --color-calories: #1f5a4d;
-  --color-protein: #8f4f22;
-  --color-carbs: #3e4b8b;
-  --color-fat: #4a6d1f;
-  --color-fiber: #2b6f60;
+  --color-calories: light-dark(#1f5a4d, #a4c7b7);
+  --color-protein: light-dark(#8f4f22, #e5b48f);
+  --color-carbs: light-dark(#3e4b8b, #b0c8ee);
+  --color-fat: light-dark(#4a6d1f, #bcd993);
+  --color-fiber: light-dark(#2b6f60, #b9d8c9);
+
+  /* One type scale, in rem so the system font size works. Short labels 13-14,
+     sentences at least 14, body 16. */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.2;
+
+  /* Three weights: 400, 600, 700 */
+  --font-weight-medium: 600;
 
   /* One UI geometry: rounder containers, pill controls */
   --radius-lg: 0.875rem;
   --radius-xl: 1.25rem;
   --radius-2xl: 1.625rem;
-  --radius-3xl: 2rem;
+  --radius-3xl: 1.75rem;
 
   --font-sans: "SamsungOne", "One UI Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --shadow-card: 0 1px 2px rgba(20, 32, 28, 0.04), 0 10px 28px -18px rgba(20, 32, 28, 0.22);
   --shadow-raised: 0 2px 6px rgba(20, 32, 28, 0.06), 0 18px 40px -22px rgba(20, 32, 28, 0.28);
   --focus-ring: 0 0 0 3px rgba(48, 151, 128, 0.35);
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 
 body {
-  background: var(--color-base);
+  background: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -107,7 +135,7 @@ body {
 }
 
 ::selection {
-  background: #cfe7dc;
+  background: var(--color-teal-hover);
   color: var(--color-text);
 }
 
@@ -124,7 +152,7 @@ input[type="range"]::-webkit-slider-thumb {
   height: 22px;
   border-radius: 50%;
   background: var(--color-teal);
-  border: 3px solid #ffffff;
+  border: 3px solid var(--color-surface);
   box-shadow: var(--shadow-card);
   cursor: pointer;
 }
@@ -141,60 +169,53 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 999px;
 }
 
-/* === Typography (same class names as soma-style) ======================== */
+/* === Typography (same class names as soma-style, same scale as above) === */
 .t-display {
-  font-size: 2.75rem;
-  line-height: 1.02;
+  font-size: var(--text-4xl);
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-@media (min-width: 768px) {
-  .t-display {
-    font-size: 3.5rem;
-  }
-}
 .t-headline {
-  font-size: 1.5rem;
-  line-height: 1.15;
+  font-size: var(--text-xl);
+  line-height: 1.3;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 .t-title {
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
   line-height: 1.3;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .t-body {
-  font-size: 0.9375rem;
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: 1.5;
   font-weight: 400;
 }
 .t-caption {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  font-weight: 400;
+}
+.t-eyebrow,
+.t-micro {
   font-size: 0.8125rem;
-  line-height: 1.4;
-  font-weight: 500;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--color-text-muted);
 }
 .t-eyebrow {
-  font-size: 0.75rem;
-  line-height: 1.1;
-  font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-.t-micro {
-  font-size: 0.6875rem;
-  line-height: 1.25;
-  font-weight: 500;
-  color: var(--color-text-muted);
 }
 .tnum {
   font-variant-numeric: tabular-nums;
 }
 
-/* === Surfaces: One UI cards replace the frosted dark glass ============== */
+/* === Surfaces: flat cards. The .glass names are upstream's; here they are plain
+   cards, kept as aliases so that upstream merges stay possible. ============ */
 .glass,
 .glass-elevated,
 .glass-subtle {
@@ -206,12 +227,35 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: var(--shadow-raised);
 }
 .glass-subtle {
-  background: #f8fbfa;
+  background: var(--color-surface-subtle);
   box-shadow: none;
 }
 .border-glow {
   border: 1px solid var(--color-border-glow);
   box-shadow: var(--shadow-card);
+}
+
+/* Text at 200 % on a 320 px screen: nothing keeps its min-content width, and a
+   word longer than its line breaks instead of widening the page. */
+fieldset {
+  min-width: 0;
+}
+body {
+  overflow-wrap: break-word;
+}
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* A row of actions wraps instead of widening the page. */
+:has(> button + button),
+:has(> button + a.oui-button),
+:has(> a.oui-button + button),
+:has(> a.oui-button + a.oui-button) {
+  flex-wrap: wrap;
 }
 
 /* === One UI page frame ================================================== */
@@ -228,15 +272,15 @@ input[type="range"]::-webkit-slider-thumb {
   }
 }
 .oui-title {
-  font-size: 2rem;
-  line-height: 1.1;
+  font-size: var(--text-3xl);
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--color-text);
 }
 @media (min-width: 768px) {
   .oui-title {
-    font-size: 2.375rem;
+    font-size: 2rem;
   }
 }
 @media (max-width: 767px) {
@@ -276,17 +320,22 @@ input[type="range"]::-webkit-slider-thumb {
   font-weight: 600;
   line-height: 1.4;
 }
+/* One button family: primary filled, secondary tonal, danger, text. */
 .oui-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-height: 3rem;
   border-radius: 999px;
   padding: 0.625rem 1.25rem;
-  font-weight: 650;
-  font-size: 0.9375rem;
-  transition: background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+  font-weight: 600;
+  font-size: var(--text-base);
+  line-height: 1.3;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: break-word;
+  transition: background-color 150ms ease, opacity 150ms ease;
 }
 .oui-button-primary {
   background: var(--color-teal);
@@ -300,15 +349,75 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--color-teal);
 }
 .oui-button-tonal:hover {
-  background: #d8ece3;
+  background: var(--color-teal-hover);
 }
 .oui-button-danger {
-  background: #fdecea;
+  background: var(--color-danger-bg);
   color: var(--color-danger);
+}
+.oui-button-text {
+  color: var(--color-teal);
+  padding-inline: 0.75rem;
+}
+.oui-button-text:hover {
+  background: var(--color-surface-hover);
 }
 .oui-button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* === Touch targets and fields: at least 48 px =============================
+   Unlayered on purpose, so upstream's py-1.5 / text-xs utilities do not win. */
+button,
+summary,
+select,
+textarea,
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
+  min-height: 3rem;
+}
+button {
+  min-width: 3rem;
+}
+select,
+textarea,
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
+  font-size: var(--text-base);
+  border-radius: 0.875rem;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+input:is([type="checkbox"], [type="radio"]) {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+label:has(input:is([type="checkbox"], [type="radio"])) {
+  min-height: 3rem;
+  align-items: center;
+}
+td,
+th {
+  height: 3rem;
+}
+
+/* Dialogs: native <dialog>, so focus stays inside, Escape closes, focus returns. */
+.oui-dialog {
+  margin: auto;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-3xl);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 1.5rem;
+}
+.oui-dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
 }
 
 @media (prefers-reduced-motion: reduce) {

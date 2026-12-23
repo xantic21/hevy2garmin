@@ -58,7 +58,7 @@ export function DangerZone({ syncedCount }: { syncedCount: number }) {
             onClick={() => setConfirming(true)}
             disabled={busy || syncedCount === 0}
             title={syncedCount === 0 ? "Nothing is synced yet" : undefined}
-            className="rounded-lg border border-danger/50 px-3 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-danger/15 disabled:opacity-50"
+            className="oui-button oui-button-danger"
           >
             Unsync all
           </button>
@@ -68,7 +68,7 @@ export function DangerZone({ syncedCount }: { syncedCount: number }) {
               type="button"
               onClick={unsyncAll}
               disabled={busy}
-              className="rounded-lg bg-danger/20 px-3 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-danger/30 disabled:opacity-50"
+              className="oui-button oui-button-danger"
             >
               {busy ? "Clearing…" : `Yes, unsync all ${syncedCount}`}
             </button>
@@ -76,7 +76,7 @@ export function DangerZone({ syncedCount }: { syncedCount: number }) {
               type="button"
               onClick={() => setConfirming(false)}
               disabled={busy}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+              className="oui-button oui-button-tonal"
             >
               Cancel
             </button>

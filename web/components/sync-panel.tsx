@@ -120,7 +120,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
             type="button"
             onClick={() => run(false)}
             disabled={busy !== null}
-            className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+            className="oui-button oui-button-tonal"
           >
             {busy === "preview" ? "Previewing…" : "Preview"}
           </button>
@@ -130,7 +130,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               onClick={() => setConfirmLive(true)}
               disabled={busy !== null || !ready || (strict && !previewed)}
               title={!ready ? "Connect Hevy and Garmin first" : strict && !previewed ? "Preview first: Sync now confirms exactly the previewed workout" : undefined}
-              className="rounded-lg bg-teal/20 px-3 py-1.5 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+              className="oui-button oui-button-primary"
             >
               Sync now
             </button>
@@ -140,7 +140,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 type="button"
                 onClick={() => run(true)}
                 disabled={busy !== null}
-                className="rounded-lg bg-teal/30 px-3 py-1.5 text-sm font-medium text-teal transition-colors hover:bg-teal/40 disabled:opacity-50"
+                className="oui-button oui-button-primary"
               >
                 {busy === "live" ? "Syncing…" : strict ? "Confirm merge" : "Confirm upload"}
               </button>
@@ -148,7 +148,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 type="button"
                 onClick={() => setConfirmLive(false)}
                 disabled={busy !== null}
-                className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+                className="oui-button oui-button-tonal"
               >
                 Cancel
               </button>

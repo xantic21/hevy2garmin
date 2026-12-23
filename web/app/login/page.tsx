@@ -46,7 +46,7 @@ function LoginForm() {
       <h1 className="oui-title mb-1">hevy2garmin</h1>
       <p className="mb-6 text-sm text-text-secondary">Enter your dashboard password.</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <label htmlFor="login-password" className="sr-only">
+        <label htmlFor="login-password" className="text-sm font-semibold text-text">
           Password
         </label>
         <input
@@ -57,7 +57,6 @@ function LoginForm() {
           autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
           className="rounded-lg border border-border-input bg-surface px-4 py-3 text-text outline-none focus:border-teal"
         />
         {error && (
@@ -69,7 +68,7 @@ function LoginForm() {
           type="submit"
           data-testid="login-submit"
           disabled={loading || password.length === 0}
-          className="rounded-lg bg-teal px-4 py-3 font-medium text-on-accent transition-opacity disabled:opacity-50"
+          className="oui-button oui-button-primary"
         >
           {loading ? "Signing in…" : "Sign in"}
         </button>

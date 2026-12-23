@@ -281,7 +281,7 @@ export default async function DashboardPage() {
           </p>
           <a
             href={withBasePath("/setup")}
-            className="rounded-lg border border-warm/40 bg-warm-bg px-3 py-1.5 text-xs font-medium text-warm transition-colors hover:bg-warm-dim/40"
+            className="oui-button oui-button-tonal"
           >
             {!data.garminConnected ? "Connect Garmin" : "Connect Hevy"} →
           </a>
@@ -344,10 +344,10 @@ export default async function DashboardPage() {
 
       {/* Recent synced workouts */}
       <section className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-text">Recent workouts</h2>
           {data.recent.length > 0 && (
-            <a href={withBasePath("/history")} className="text-xs font-medium text-teal underline">
+            <a href={withBasePath("/history")} className="oui-button oui-button-text">
               All →
             </a>
           )}
