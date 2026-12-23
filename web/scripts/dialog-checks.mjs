@@ -33,6 +33,7 @@ export async function checkDialogs(page, base) {
   await page.route("**/api/strict/status", async (route) => {
     const response = await route.fetch();
     const data = await response.json();
+    data.status.credentials = { configured: true, currentKid: "k1", rows: 1, encryptedCurrent: 0, encryptedPrevious: 0, plaintext: 1, unreadable: [] };
     data.status.openJournal = [{ id: "999999", phase: "needs_review", step: "exercise_sets", activityId: 9100001, hevyId: "syn-legs", lastError: null }];
     await route.fulfill({ response, json: data });
   });
@@ -70,6 +71,7 @@ export async function checkDialogs(page, base) {
   }
   await guarded("Mark reviewed…", "Mark reviewed", "mark reviewed");
   await guarded("Lift stop…", "Lift the stop", "lift");
+  await guarded("Encrypt stored credentials…", "Encrypt", "encrypt");
 
   // The same wrong phrase twice: each time the message must be on the screen. On a
   // small phone and from the topmost entry, so that button and message are far apart.
@@ -83,7 +85,9 @@ export async function checkDialogs(page, base) {
     await message.waitFor();
     await page.waitForTimeout(300);
     const box = await message.boundingBox();
-    expect(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, `restore: the message is off the screen after the ${attempt} wrong phrase`);
+    // The phone bar covers the bottom of the screen: the message must end above it.
+    const below = await page.evaluate(() => Math.min(innerHeight, ...[...document.querySelectorAll("nav")].filter((n) => getComputedStyle(n).position === "fixed" && n.getBoundingClientRect().top > innerHeight / 2).map((n) => n.getBoundingClientRect().top)));
+    expect(box && box.y >= 0 && box.y + box.height <= below, `restore: the message is off the screen or behind the bar after the ${attempt} wrong phrase`);
     expect(sent.length === before, "restore: a wrong phrase sent a request");
   }
 
@@ -99,5 +103,40 @@ export async function checkDialogs(page, base) {
   await dialog.getByRole("button", { name: "Delete mapping" }).click();
   await remove.waitFor({ state: "detached" });
   expect(sent.length === count + 1, "delete mapping: confirming did not send exactly one request");
+
+  // The page keeps room for the phone bar, so its end is not covered.
+  const room = await page.evaluate(() => {
+    const bar = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "fixed" && n.getBoundingClientRect().top > innerHeight / 2);
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const main = document.querySelector("main");
+    return bar && main ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-space")) - bar.getBoundingClientRect().height : null;
+  });
+  expect(room !== null && room >= 0, `bar: the page leaves no room for the phone bar (${room})`);
+
+  // A forced mode also colours the browser's own bar, on the next page too.
+  const colors = () => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content).join(","));
+  await open(page, base, "/settings", { waitUntil: "networkidle" });
+  await page.getByText("Dark", { exact: true }).click();
+  expect((await colors()).split(",").every((c) => c === "#141b1b"), `theme-color: not dark after choosing dark (${await colors()})`);
+  await page.locator('nav a[href$="/dashboard"]:visible').first().click();
+  await page.waitForURL(/dashboard/);
+  await page.waitForTimeout(500);
+  expect((await colors()).split(",").every((c) => c === "#141b1b"), `theme-color: forced mode lost on the next page (${await colors()})`);
+  await open(page, base, "/settings", { waitUntil: "networkidle" });
+  await page.getByText("Automatic", { exact: true }).click();
+
+  // The two-step "Sync all" stays within a narrow screen at large text.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, base, "/dashboard", { waitUntil: "networkidle" });
+  await page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  const syncAll = page.getByRole("button", { name: "Sync all", exact: true });
+  if (await syncAll.isEnabled().catch(() => false)) {
+    await syncAll.click();
+    const confirm = page.getByRole("button", { name: "Confirm sync all" });
+    await confirm.waitFor();
+    const box = await confirm.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 320, "sync all: the confirmation is wider than the screen");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  } else expect(false, "sync all: not offered, nothing to test");
   return broken;
 }
