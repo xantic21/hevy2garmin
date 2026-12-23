@@ -207,6 +207,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Does this change reach a page?
+        # Only a pull request may skip, and only when every changed file is one
+        # that no page is built from. Anything else, unknown or unreadable counts.
+        id: scope
+        working-directory: .
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          run=true
+          if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" && changed=$(git diff --no-renames --name-only "$BASE" HEAD) && [ -n "$changed" ]; then
+            grep -qvE '^(docs/|tools/|universal/|[^/]+\.md$)' <<< "$changed" || run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "reaches a page: $run"
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
@@ -240,6 +255,7 @@ jobs:
         run: npm test
 
       - name: Playwright smoke (desktop + mobile)
+        if: steps.scope.outputs.run == 'true'
         # A production build started with only a password: no database, every page must still render.
         #
         # Both projects, not just desktop. The two navs are separate markup: a top
@@ -555,25 +571,44 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Does this change reach a page?
+        # Only a pull request may skip, and only when every changed file is one
+        # that no page is built from. Anything else, unknown or unreadable counts.
+        id: scope
+        working-directory: .
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          run=true
+          if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" && changed=$(git diff --no-renames --name-only "$BASE" HEAD) && [ -n "$changed" ]; then
+            grep -qvE '^(docs/|tools/|universal/|[^/]+\.md$)' <<< "$changed" || run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "reaches a page: $run"
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.scope.outputs.run == 'true'
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       - name: Build the fork-local engine
+        if: steps.scope.outputs.run == 'true'
         working-directory: typescript
         run: |
           npm ci
           npm run build
 
       - name: Install and build the web app
+        if: steps.scope.outputs.run == 'true'
         working-directory: web
         run: |
           npm ci
           npm run build
 
       - name: Rehearse every scenario over HTTP
+        if: steps.scope.outputs.run == 'true'
         working-directory: web
         run: |
           npx next start --port 8120 --hostname 127.0.0.1 > start.log 2>&1 &
@@ -585,6 +620,7 @@ jobs:
           H2G_REHEARSAL_URL=http://127.0.0.1:8120 H2G_REHEARSAL_PASSWORD="$H2G_PASSWORD" H2G_REHEARSAL_CRON_SECRET="$CRON_SECRET" node scripts/staging-rehearsal.mjs || { cat start.log; exit 1; }
 
       - name: Pointed at a database with a credential, staging refuses and creates nothing
+        if: steps.scope.outputs.run == 'true'
         working-directory: web
         run: |
           psql postgresql://test:test@localhost:5432/postgres -v ON_ERROR_STOP=1 -qc "CREATE DATABASE h2g_foreign"
@@ -606,6 +642,7 @@ jobs:
           echo "isolation proven: refused before any change"
 
       - name: Accessibility (WCAG 2.1 A/AA, reflow) and page performance over the rehearsed pages
+        if: steps.scope.outputs.run == 'true'
         # Automated axe checks of every page's initial state, desktop, mobile and
         # 320 px reflow, on the staging data the rehearsal left behind (including
         # the strict panel's recent merges and the go-live notice): any WCAG A/AA
