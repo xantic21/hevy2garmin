@@ -1,5 +1,6 @@
 """Network-free tests for the portfolio GitHub-only monitoring control plane."""
 
+import base64
 import contextlib
 import http.client
 import io
@@ -21,7 +22,7 @@ PROFILES = {
     "ci.yml": {
         "push main": {
             "full": ["classify", "build :: Real build"],
-            "reuse": ["classify", "reuse", "@green pull request tree"],
+            "reuse": ["classify", "reuse", "@green pull request tree: gate"],
             "docs": [
                 "classify",
                 "build :: Nothing to build | Still nothing to build",
@@ -92,6 +93,20 @@ class SafetyTests(unittest.TestCase):
 
     def test_cancelled_is_not_sustained_failure(self):
         self.assertFalse(ops.failing_twice([run("cancelled"), run("failure", 1)], NOW))
+        self.assertFalse(ops.failing_twice([run("cancelled"), run("cancelled", 1)], NOW))
+
+    def test_a_cancelled_run_does_not_hide_a_row_of_failures(self):
+        row = [run("failure"), run("cancelled", 1), run("failure", 2)]
+        self.assertTrue(ops.failing_twice(row, NOW))
+        self.assertTrue(ops.failing_twice([run("cancelled"), *row], NOW))
+        row[2] = run("success", 2)
+        self.assertFalse(ops.failing_twice(row, NOW))
+
+    def test_a_workflow_that_cannot_start_is_a_failure(self):
+        self.assertTrue(ops.failing_twice([run("startup_failure"), run("startup_failure", 1)], NOW))
+        self.assertFalse(
+            ops.failing_twice([run("success"), run("failure", 1), run("failure", 2)], NOW)
+        )
 
     def test_stale_results_do_not_page(self):
         self.assertFalse(ops.failing_twice([run("failure", 20), run("failure", 21)], NOW))
@@ -575,13 +590,13 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("truncated by the time budget", text)
         self.assertIn("**truncated**: 500 of 650 runs listed", text)
 
-    def health_main(self, mode, ledger_effect, skipped=None, skip_rows=None):
+    def health_main(self, mode, ledger_effect, skipped=None, skip_rows=None, out=None):
         env = {
             "GITHUB_REPOSITORY": "xantic21/stride",
             "GITHUB_REF": "refs/heads/main",
             "GITHUB_EVENT_NAME": "schedule" if mode == "health" else "workflow_dispatch",
         }
-        out = io.StringIO()
+        out = out or io.StringIO()
         blocker = ({"qa:stride-ci.yml": True}, [("QA stride-ci.yml", "BLOCKER")])
         with (
             patch.dict(os.environ, env),
@@ -619,11 +634,22 @@ class LedgerTests(unittest.TestCase):
         self.assertIn("Runner-minutes ledger unavailable: RuntimeError", text)
         # The health result is written before the ledger.
         self.assertLess(text.index("Opened #7"), text.index("ledger unavailable"))
-        text, _ = self.health_main("health-audit", RuntimeError("boom"))
-        self.assertIn("**QA stride-ci.yml**: BLOCKER", text)
         # A truncated response while the ledger reads is an API failure, not a defect.
         text, _ = self.health_main("health", http.client.IncompleteRead(b"", 5))
         self.assertIn("Runner-minutes ledger unavailable: IncompleteRead", text)
+
+    def test_the_audit_opens_no_issue_so_a_blocker_turns_it_red(self):
+        out = io.StringIO()
+        with self.assertRaises(SystemExit) as stop:
+            self.health_main("health-audit", RuntimeError("boom"), {"skipped:x": False}, out=out)
+        self.assertEqual(str(stop.exception), "Blocker: qa:stride-ci.yml")
+        self.assertIn("**QA stride-ci.yml**: BLOCKER", out.getvalue())
+        for state in (False, None):
+            text, sync = self.health_main(
+                "health-audit", RuntimeError("boom"), {"qa:stride-ci.yml": state}
+            )
+            sync.assert_not_called()
+            self.assertIn("ledger unavailable", text)
 
     def test_a_ledger_defect_fails_loudly_after_the_health_result(self):
         # This fork's API_ERRORS semantics: an exception outside the expected API failures is a
@@ -775,6 +801,8 @@ class MandatoryStepTests(unittest.TestCase):
         runs=None,
         only_run=None,
         expect=None,
+        gate="success",
+        rules=None,
         **change,
     ):
         """skipped_steps() for one commit; `jobs` are those of every run, or a table by run number."""
@@ -787,6 +815,13 @@ class MandatoryStepTests(unittest.TestCase):
         def answer(repository, path, method="GET", payload=None):
             self.assertEqual((repository, method), ("xantic21/stride", "GET"))
             self.paths.append(path)
+            if path.startswith("contents/tools/portfolio/policy.json?ref="):
+                rule = (rules or {}).get(int(path[-40:], 16), {"run_profiles": self.profiles})
+                if isinstance(rule, int):
+                    raise urllib.error.HTTPError(path, rule, "x", {}, None)
+                return {"content": base64.encodebytes(json.dumps(rule).encode()).decode()}
+            if path == "actions/runs/9/jobs?filter=latest&per_page=100":
+                return {"jobs": [self.job("gate", gate)]}
             if path.endswith("/jobs?filter=latest&per_page=100"):
                 return {"jobs": jobs[int(path.split("/")[2])] if isinstance(jobs, dict) else jobs}
             if path == "commits/" + head:
@@ -927,11 +962,59 @@ class MandatoryStepTests(unittest.TestCase):
             ({"same_tree": True}, False),
             ({"same_tree": False}, True),
             ({"same_tree": True, "green_head": False}, True),
+            ({"same_tree": True, "gate": "skipped"}, True),
             ({"same_tree": True, "parents": 1}, True),
             ({"same_tree": True, "parents": 3}, True),
         ):
             with self.subTest(change=change):
                 self.assertEqual(self.blocked("ci.yml", "push", "main", jobs, **change), expected)
+
+    def test_a_gate_is_asked_for_only_where_the_rule_names_one(self):
+        self.profiles = {"ci.yml": {"push main": {"reuse": ["reuse", "@green pull request tree"]}}}
+        for gate in ("success", "skipped"):
+            jobs = [self.job("reuse")]
+            change = {"same_tree": True, "gate": gate}
+            self.assertFalse(self.blocked("ci.yml", "push", "main", jobs, **change))
+
+    def test_a_run_is_also_accepted_by_the_rule_of_its_own_commit(self):
+        good, bad = self.jobs(["classify", "build :: Real build"]), [self.job("classify")]
+        runs = [self.row("ci.yml", "push", "main", n, n - 1) for n in (1, 2)]
+        before = {"run_profiles": {"ci.yml": {"push main": {"all": ["classify"]}}}}
+        other = {"run_profiles": {"ci.yml": {"push main": {"all": ["classify", "lint"]}}}}
+
+        def found(first, second, **change):
+            jobs = {1: first, 2: second}
+            blockers, rows = self.check("ci.yml", "push", "main", jobs, runs=runs, **change)
+            return blockers.get("skipped:ci.yml:push main"), [r[1] for r in rows]
+
+        # A job that became mandatory later was not skipped before; a job that was mandatory then was.
+        self.assertEqual(found(good, bad, rules={2: before}), (False, ["run 1: complete, full"]))
+        self.assertEqual(
+            found(bad, bad, rules={1: before, 2: before}),
+            (False, ["run 1: complete, all by the rule of its own commit"]),
+        )
+        # A condition that this version does not know proves nothing, and the other runs are still read.
+        gone = {"run_profiles": {"ci.yml": {"push main": {"all": ["classify", "@gone: x"]}}}}
+        state, rows = found(good, bad, rules={2: gone})
+        self.assertEqual((state, rows[0]), (True, "run 1: complete, full"))
+        self.assertTrue(rows[1].endswith("policy.json has an unknown condition: @gone: x"), rows)
+        state, rows = found(good, bad, rules={2: other})
+        self.assertEqual(
+            (state, rows[1]), (True, "run 2: BLOCKER: green, but skipped or not proven: lint")
+        )
+        self.assertTrue(found(good, bad)[0])
+        self.assertTrue(found(bad, bad, rules={2: before})[0])
+        # No rule yet: every such run is named, and an open issue stays as it is.
+        text = "older than the first rule, not judged"
+        for rule in (404, {}, {"run_profiles": {"ci.yml": {}}}):
+            state, rows = found(good, bad, rules={2: rule})
+            self.assertEqual((state, rows[1:]), (False, ["run 2: " + text]))
+            state, rows = found(bad, bad, rules={1: rule, 2: rule})
+            self.assertEqual((state, rows), (None, ["run 1: " + text, "run 2: " + text]))
+        _, rows = found(good, bad, rules={2: 500})
+        self.assertIn("unknown; API error HTTPError", rows)
+        # A person who names a run asks about today's rule.
+        self.assertTrue(found(bad, good, rules={1: before}, only_run=1)[0])
 
     def test_the_report_names_what_the_nearest_profile_misses(self):
         jobs = self.jobs(["classify", "reuse"])
