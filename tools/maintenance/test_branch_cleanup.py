@@ -163,7 +163,14 @@ class CleanupPolicyTest(unittest.TestCase):
 
     def test_kept_list_is_strict(self):
         self.assertEqual(kept_names("# note\n\nfix/a\tnamed in a record\n"), {"fix/a"})
-        for bad in ("fix/a\n", "fix/a\t \n", "fix a\treason\n", "", "# note\n"):
+        for bad in (
+            "fix/a\n",
+            "fix/a\t \n",
+            "fix a\treason\n",
+            "",
+            "# note\n",
+            "fix/a\treason\nfix/b\n",
+        ):
             with self.subTest(bad=bad), self.assertRaises(SystemExit):
                 kept_names(bad)
 
@@ -198,11 +205,13 @@ class RunTest(unittest.TestCase):
         ends="2999-01-01",
         compare="diverged",
         weekly=0,
+        named=(),
         missing_kept=False,
         ref="refs/heads/main",
         repository=REPO,
         tags="",
         push_fails=False,
+        refused="fix/refused",
         late=None,
     ):
         heads = dict(LISTED, main="0" * 40)
@@ -215,6 +224,11 @@ class RunTest(unittest.TestCase):
         for i in range(weekly):
             heads[f"fix/w{i}"] = f"{i + 1:040x}"
             merged = pr(name=f"fix/w{i}", sha=f"{i + 1:040x}", number=100 + i)
+            merged["merged_at"] = "2026-01-01T00:00:00Z"
+            prs.append(merged)
+        for i, name in enumerate(named):
+            heads[name] = f"{i + 5000:040x}"
+            merged = pr(name=name, sha=heads[name], number=500 + i)
             merged["merged_at"] = "2026-01-01T00:00:00Z"
             prs.append(merged)
         pushed, reads = [], []
@@ -232,10 +246,12 @@ class RunTest(unittest.TestCase):
                     re.findall(r"--force-with-lease=refs/heads/(\S+?):([0-9a-f]{40})", line)
                 )
                 for name in refs:
-                    if leases.get(name) == heads.get(name) and name != "fix/refused":
+                    if leases.get(name) == heads.get(name) and name != refused:
                         pushed.append(name)
                         del heads[name]
-                return out(code=1, err=" ! [remote rejected] fix/refused (protected)\n")
+                if set(refs) <= set(pushed):
+                    return out()
+                return out(code=1, err=f" ! [remote rejected] {refused} (protected)\n")
             if command[:2] == ["git", "ls-remote"]:
                 return out(
                     "".join(f"{s}\trefs/heads/{n}\n" for n, s in heads.items())
@@ -329,6 +345,14 @@ class RunTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as stop:
             self.run_main(push_fails=True)
         self.assertIn("could not read from remote", str(stop.exception))
+        with self.assertRaises(SystemExit) as stop:  # the weekly rule as well
+            self.run_main(push_fails=True, reviewed=False, weekly=2)
+        self.assertIn("could not read from remote", str(stop.exception))
+
+    def test_a_branch_that_git_refuses_does_not_stop_the_weekly_rule(self):
+        pushed, text = self.run_main(reviewed=False, weekly=2, refused="fix/w0")
+        self.assertEqual(pushed, ["fix/w1"])
+        self.assertIn("SKIP Git rejected leased deletion: fix/w0", text)
 
     def test_the_weekly_rule_keeps_tagged_moved_and_reopened_branches(self):
         def new_commit(heads, prs):
@@ -347,6 +371,23 @@ class RunTest(unittest.TestCase):
                 pushed, text = self.run_main(reviewed=False, weekly=2, **change)
                 self.assertEqual(pushed, ["fix/w1"] if reason else ["fix/w0", "fix/w1"])
                 self.assertIn(reason or "eligible=2;", text)
+
+    def test_every_merged_branch_is_named_even_if_its_name_protects_it(self):
+        """The weekly report leaves out nothing that the retired hacc-maintenance.yml listed."""
+        prefixes = ("feat", "fix", "chore", "hacc", "dependabot")
+        names = [f"{p}/{w}" for p in prefixes for w in ("plain", "old-release-space", "evidence")]
+        for mode in ("audit", "apply"):
+            pushed, text = self.run_main(mode=mode, reviewed=False, named=names)
+            plain = [n for n in names if safe_name(n)]
+            self.assertEqual(sorted(pushed), sorted(plain) if mode == "apply" else [])
+            self.assertEqual(len(plain), 4)
+            for name in names:
+                self.assertRegex(
+                    text, rf"(?m)^(ELIGIBLE only|DELETED|KEPT by its name).* {name} \("
+                )
+        _, text = self.run_main(reviewed=False, named=names, kept="hacc/plain\trecord\n")
+        self.assertNotIn("KEPT by its name: hacc/plain", text)
+        self.assertNotIn("KEPT by its name: main", text)
 
     def test_the_weekly_rule_has_a_limit_and_respects_the_kept_list(self):
         pushed, _ = self.run_main(reviewed=False, weekly=28, kept="fix/w3\trecord\n")

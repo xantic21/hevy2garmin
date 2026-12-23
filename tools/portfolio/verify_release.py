@@ -19,7 +19,6 @@ writes nothing to GitHub and downloads no artifact except, on request, sidecars 
 Expectations come from a baseline JSON (products[].release, schema of docs/governance/baseline) or from --expect.
 Standard library only.
 """
-
 import argparse
 import base64
 import datetime
@@ -42,7 +41,7 @@ def gh_get(path, raw=False):
     cmd = ["gh", "api", "-X", "GET", path]
     if raw:
         cmd[2:2] = ["-H", "Accept: application/octet-stream"]
-    proc = subprocess.run(cmd, capture_output=True, check=False)
+    proc = subprocess.run(cmd, capture_output=True)
     if proc.returncode != 0:
         raise ApiError(f"GET {path}: {proc.stderr.decode(errors='replace').strip()[:200]}")
     return proc.stdout if raw else json.loads(proc.stdout)
@@ -72,37 +71,23 @@ def verify(repo, expected, get=None, records=(), read_sidecars=False):
     add("not a pre-release", rel.get("prerelease") is False, f"prerelease={rel.get('prerelease')}")
     add("immutable", rel.get("immutable") is True, f"immutable={rel.get('immutable')}")
     if expected.get("release_id") is not None:
-        add(
-            "release id",
-            rel.get("id") == expected["release_id"],
-            f"{rel.get('id')} vs expected {expected['release_id']}",
-        )
+        add("release id", rel.get("id") == expected["release_id"], f"{rel.get('id')} vs expected {expected['release_id']}")
     if not expected.get("tag_commit"):
         out.append(("tag commit", "FAIL", "the expectation names no tag commit (fail closed)"))
     else:
         try:
             commit = resolve_tag(repo, tag, get)
-            add(
-                "tag commit",
-                commit == expected["tag_commit"],
-                f"{commit} vs expected {expected['tag_commit']}",
-            )
+            add("tag commit", commit == expected["tag_commit"], f"{commit} vs expected {expected['tag_commit']}")
         except ApiError as exc:
             add("tag commit", False, str(exc))
     assets = {a["name"]: a for a in rel.get("assets", [])}
     want = {a["name"]: a for a in expected.get("assets", [])}
     if want:
         missing, extra = sorted(set(want) - set(assets)), sorted(set(assets) - set(want))
-        add(
-            "asset set",
-            not missing and not extra,
-            f"missing {missing or 'none'}; extra {extra or 'none'}",
-        )
+        add("asset set", not missing and not extra, f"missing {missing or 'none'}; extra {extra or 'none'}")
         for name in sorted(set(want) & set(assets)):
             got, exp = assets[name], want[name]
-            ok = got.get("digest") == f"sha256:{exp['sha256']}" and (
-                exp.get("size") is None or got.get("size") == exp["size"]
-            )
+            ok = got.get("digest") == f"sha256:{exp['sha256']}" and (exp.get("size") is None or got.get("size") == exp["size"])
             add(f"asset {name}", ok, f"digest {got.get('digest')} size {got.get('size')}")
     else:
         out.append(("asset set", "FAIL", "the expectation lists no assets (fail closed)"))
@@ -112,52 +97,26 @@ def verify(repo, expected, get=None, records=(), read_sidecars=False):
         if sidecars and read_sidecars:
             for a in sidecars:
                 if (a.get("size") or 0) > SIDECAR_LIMIT:
-                    add(
-                        f"signer pin {a['name']}",
-                        False,
-                        f"sidecar larger than {SIDECAR_LIMIT} bytes, not read",
-                    )
+                    add(f"signer pin {a['name']}", False, f"sidecar larger than {SIDECAR_LIMIT} bytes, not read")
                     continue
                 try:
                     body = get(f"repos/{repo}/releases/assets/{a['id']}", raw=True)
-                    tokens = re.findall(
-                        r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])",
-                        body.decode(errors="replace").lower(),
-                    )
-                    add(
-                        f"signer pin {a['name']}",
-                        bool(pin) and pin.lower() in tokens,
-                        f"expected {pin}; sidecar holds {tokens or 'no SHA-256'}",
-                    )
+                    tokens = re.findall(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])", body.decode(errors="replace").lower())
+                    add(f"signer pin {a['name']}", bool(pin) and pin.lower() in tokens, f"expected {pin}; sidecar holds {tokens or 'no SHA-256'}")
                 except ApiError as exc:
                     add(f"signer pin {a['name']}", False, str(exc))
         else:
-            out.append(
-                (
-                    f"signer pin {pin[:12]}…",
-                    "INFO",
-                    "pinned transitively by the artifact digest above (no sidecar read)"
-                    if want
-                    else "not verifiable",
-                )
-            )
+            out.append((f"signer pin {pin[:12]}…", "INFO",
+                        "pinned transitively by the artifact digest above (no sidecar read)" if want else "not verifiable"))
     for spec in records:
         path, _, digest = spec.partition("=")
         try:
             body = get(f"repos/{repo}/contents/{path}?ref={expected.get('tag_commit') or tag}")
-            content = (
-                base64.b64decode(body.get("content", ""))
-                if body.get("encoding") == "base64"
-                else None
-            )
+            content = base64.b64decode(body.get("content", "")) if body.get("encoding") == "base64" else None
             if content is None:
                 add(f"record {path}", False, "contents API returned no base64 content")
             else:
-                add(
-                    f"record {path}",
-                    _sha(content) == digest.lower(),
-                    f"sha256 {_sha(content)} vs expected {digest}",
-                )
+                add(f"record {path}", _sha(content) == digest.lower(), f"sha256 {_sha(content)} vs expected {digest}")
         except ApiError as exc:
             add(f"record {path}", False, str(exc))
     return out
@@ -203,9 +162,7 @@ def main(argv=None):
     ap.add_argument("--repo")
     ap.add_argument("--expect")
     ap.add_argument("--record", action="append", default=[], metavar="PATH=SHA256")
-    ap.add_argument(
-        "--read-sidecars", action="store_true", help="read *.cert-sha256 sidecars of at most 4 KiB"
-    )
+    ap.add_argument("--read-sidecars", action="store_true", help="read *.cert-sha256 sidecars of at most 4 KiB")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     if a.baseline and (a.all or a.product):
@@ -220,32 +177,19 @@ def main(argv=None):
         ap.error("use --baseline with --all or --product, or --repo with --expect")
     results = []
     for label, repo, exp in targets:
-        results.append(
-            (
-                f"{label} {exp.get('tag', '?')}",
-                verify(repo, exp, records=a.record, read_sidecars=a.read_sidecars),
-            )
-        )
+        results.append((f"{label} {exp.get('tag', '?')}", verify(repo, exp, records=a.record, read_sidecars=a.read_sidecars)))
     sys.stdout.write(render(results))
     failed = sum(1 for _, rows in results for r in rows if r[1] == "FAIL")
     if a.json:
-        record = {
-            "tool": "tools/portfolio/verify_release.py",
-            "tool_sha256": hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest(),
-            "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
-                timespec="seconds"
-            ),
-            "expectations": source,  # the file actually used, never the other one
-            "expectations_sha256": hashlib.sha256(pathlib.Path(source).read_bytes()).hexdigest(),
-            "record_expectations": list(a.record),
-            "read_sidecars": a.read_sidecars,
-            "results": [{"release": l, "checks": [list(r) for r in rows]} for l, rows in results],
-            "failed": failed,
-        }
+        record = {"tool": "tools/portfolio/verify_release.py", "tool_sha256": hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest(),
+                  "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                  "expectations": source,  # the file actually used, never the other one
+                  "expectations_sha256": hashlib.sha256(pathlib.Path(source).read_bytes()).hexdigest(),
+                  "record_expectations": list(a.record),
+                  "read_sidecars": a.read_sidecars,
+                  "results": [{"release": l, "checks": [list(r) for r in rows]} for l, rows in results], "failed": failed}
         pathlib.Path(a.json).write_text(json.dumps(record, indent=1) + "\n")
-    print(
-        f"\n{'RELEASES VERIFIED' if not failed else 'RELEASE VERIFICATION FAILED'}: {len(results)} release(s), {failed} failed check(s)"
-    )
+    print(f"\n{'RELEASES VERIFIED' if not failed else 'RELEASE VERIFICATION FAILED'}: {len(results)} release(s), {failed} failed check(s)")
     return 1 if failed else 0
 
 
