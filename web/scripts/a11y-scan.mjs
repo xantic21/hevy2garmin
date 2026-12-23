@@ -71,7 +71,7 @@ async function reflow(page) {
         range.setStart(n, m.index);
         range.setEnd(n, m.index + m[0].length);
         const rects = [...range.getClientRects()].filter((x) => x.width > 0);
-        if (new Set(rects.map((x) => Math.round(x.top))).size > 1 && rects.reduce((sum, x) => sum + x.width, 0) < window.innerWidth * 0.8) cut.add(m[0]);
+        if (new Set(rects.map((x) => Math.round(x.top))).size > 1 && rects.reduce((sum, x) => sum + x.width, 0) < window.innerWidth * 0.8) cut.add(`${m[0]} in "${n.textContent.trim().slice(0, 40)}" (${Math.round(box.width)} px)`);
       }
     }
     const bars = [...document.querySelectorAll("nav, header")]
@@ -153,9 +153,10 @@ try {
   for (const vp of viewports) {
     const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: vp.colorScheme ?? "light" });
     // The user's larger system text: the root size grows, px sizes do not.
+    // Set in a wide face, so that what fits here also fits a device's own font.
     if (vp.textPercent) {
       await context.addInitScript((percent) => {
-        document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${percent}%`));
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${percent}%`; const w = document.createElement("style"); w.textContent = '* { font-family: "DejaVu Sans" !important }'; document.head.append(w); });
       }, vp.textPercent);
     }
     const page = await context.newPage();

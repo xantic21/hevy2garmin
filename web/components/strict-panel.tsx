@@ -296,7 +296,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         </span>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
         <Fact label="Network firewall" value={status.firewall.installed ? `On · ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
         <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
         <Fact

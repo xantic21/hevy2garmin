@@ -209,10 +209,6 @@ input[type="range"]::-webkit-slider-thumb {
   font-weight: 600;
   color: var(--color-text-muted);
 }
-.t-eyebrow {
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 .tnum {
   font-variant-numeric: tabular-nums;
 }
