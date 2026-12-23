@@ -147,6 +147,8 @@ must report `firewall.installed: true`, `schema.ready: true`,
 - **Undo a verified merge**: open the journal entry → "Restore backup…" →
   choose original or pre-write → type `RESTORE <id>`. One sets PUT and, if
   needed, one name/description PUT, both read back.
+  If Garmin's answer to the sets PUT is lost, the restore reads the activity
+  back and writes the name and description only when it shows the restored sets.
 
 ## 7. Isolated staging with synthetic data (gate E)
 

@@ -849,3 +849,47 @@ describe("an unverified write anywhere stops every live sync", () => {
     expect(t.garmin.writes()).toBe(0);
   });
 });
+
+describe("a restore whose sets answer is lost", () => {
+  const before = () => [{ setType: "ACTIVE", repetitionCount: 3, weight: 1000, exercises: [{ category: "CURL", name: null }] }];
+  /** A verified merge, then the restore of the original with the given Garmin behaviour. */
+  async function restoreAfterMerge(put: "timeout_applied" | "timeout_not_applied", stop?: (t: ReturnType<typeof setup>) => void) {
+    const t = setup({ activities: [nativeActivity({ sets: before() })] });
+    const merged = await t.run({ dryRun: false });
+    expect(merged.status).toBe("synced");
+    expect(t.garmin.state.get(9001)!.activityName).toBe("Push Day");
+    const sent = { ...t.garmin.calls };
+    t.garmin.behaviour.put = put;
+    stop?.(t);
+    const r = await restoreStrictBackup(t.deps, { journalId: merged.journalIds[0], source: "original", confirm: true }, { verifyDelayMs: 0 });
+    return { t, r, putSets: t.garmin.calls.putSets - sent.putSets, putMeta: t.garmin.calls.putMeta - sent.putMeta };
+  }
+
+  it("goes on with the name and description once the read-back shows the restored sets", async () => {
+    const { t, r, putSets, putMeta } = await restoreAfterMerge("timeout_applied");
+    expect(r.status).toBe("restored");
+    expect([putSets, putMeta]).toEqual([1, 1]);
+    expect(t.garmin.state.get(9001)!.activityName).toBe("Strength");
+    expect(t.garmin.state.get(9001)!.description ?? "").toBe("");
+    expect((await t.ledger.getControl()).frozen).toBe(false);
+  });
+
+  it("writes nothing more when the sets did not arrive", async () => {
+    const { t, r, putSets, putMeta } = await restoreAfterMerge("timeout_not_applied");
+    expect(r.status).not.toBe("restored");
+    expect([putSets, putMeta]).toEqual([1, 0]);
+    expect(t.garmin.state.get(9001)!.activityName).toBe("Push Day");
+  });
+
+  it("writes nothing more when the read-back fails", async () => {
+    const { r, putSets, putMeta } = await restoreAfterMerge("timeout_applied", (t) => {
+      const read = t.garmin.port.exerciseSets;
+      t.garmin.port.exerciseSets = async (id) => {
+        if (t.garmin.behaviour.put === "timeout_applied" && t.garmin.calls.putSets > 1) throw new Error("connectapi → 503");
+        return read(id);
+      };
+    });
+    expect(r.status).toBe("uncertain");
+    expect([putSets, putMeta]).toEqual([1, 0]);
+  });
+});

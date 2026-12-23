@@ -1135,12 +1135,33 @@ export async function restoreStrictBackup(
         throw e;
       }
     };
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const verifyDelayMs = options.verifyDelayMs ?? STRICT_VERIFY_DELAY_MS;
+    // A lost answer is not a lost write. As the live sync does, read back: the
+    // name and description follow only when Garmin shows exactly the restored
+    // sets and this run may still write. The sets are never sent again.
+    const setsArrived = async (): Promise<boolean> => {
+      if (verifyDelayMs > 0) await sleep(verifyDelayMs);
+      try {
+        const now = await garmin.exerciseSets(activityId);
+        if (compareSetSequences(setsPayload, now, { activityId, absentMeansNull: true }).length) return false;
+        return !strictHardStopActive() && Boolean(await fenced());
+      } catch {
+        return false;
+      }
+    };
     try {
       await withGarminWriteCapability({ activityId, allow }, async () => {
-        await attempt(() => garmin.putExerciseSets(activityId, setsPayload as StrictSetsPayload));
-        if (Object.keys(metaFields).length) await attempt(() => garmin.updateActivityMetadata(activityId, metaFields));
+        const followUp = Object.keys(metaFields).length > 0;
+        try {
+          await attempt(() => garmin.putExerciseSets(activityId, setsPayload as StrictSetsPayload));
+        } catch (e) {
+          if (!followUp || isStrictModeViolation(e) || !(await setsArrived())) throw e;
+          sendError = (e as Error).message;
+        }
+        if (followUp) await attempt(() => garmin.updateActivityMetadata(activityId, metaFields));
       });
-      if (!(await ledger.advanceJournal(restoreEntry.id, ["put_sent"], "put_acknowledged"))) {
+      if (!(await ledger.advanceJournal(restoreEntry.id, ["put_sent"], sendError ? "uncertain" : "put_acknowledged", sendError ? { error: sendError } : undefined))) {
         await ledger.setFrozen(true, `restore journal ${restoreEntry.id} changed during its write`);
       }
     } catch (e) {
@@ -1156,8 +1177,8 @@ export async function restoreStrictBackup(
       garmin,
       restoreEntry.id,
       specOf("restore", activityId, setsPayload, snapshot, snapshot.preservedMetrics, { metaFields }),
-      deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
-      options.verifyDelayMs ?? STRICT_VERIFY_DELAY_MS,
+      sleep,
+      verifyDelayMs,
       sendError,
     );
     if (out.status === "verified") {
