@@ -4,7 +4,7 @@
  * The in-memory fake in lock-keep.test.ts answers with the rules the SQL is
  * meant to follow, so it cannot catch a statement that breaks them. These run
  * the real statements. They need a database, so they run only when
- * H2G_TEST_DATABASE_URL is set (CI sets it for its Postgres service). They
+ * H2G_TEST_DATABASE_URL is set (see test-db.ts; CI must set it). They
  * work in a schema of their own, dropped at the end, so nothing else in that
  * database is touched. A pool of separate connections makes the races real:
  * one client would send the "racing" statements one after another.
@@ -12,8 +12,9 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { acquireSyncLock, appCacheLockBackend, LOCK_ROW_PREFIX, type TaggedSql } from "../../src/sync/lock";
+import { throwawayDatabase } from "../test-db";
 
-const url = process.env.H2G_TEST_DATABASE_URL;
+const url = throwawayDatabase(process.env);
 const MIN = 60_000;
 const T0 = 1_000_000;
 

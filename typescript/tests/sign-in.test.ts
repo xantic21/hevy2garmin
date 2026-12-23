@@ -21,6 +21,7 @@ import {
   signInWithCooldown,
   type SignInResult,
 } from "../src/sign-in";
+import { throwawayDatabase } from "./test-db";
 
 const T0 = Date.parse("2026-12-05T10:00:00.000Z");
 const HOUR = 3600;
@@ -326,7 +327,7 @@ it("keeps the cooldown bounds the web app has always used", () => {
   expect(SIGN_IN_COOLDOWN_MAX_SECONDS).toBe(24 * HOUR);
 });
 
-const url = process.env.H2G_TEST_DATABASE_URL;
+const url = throwawayDatabase(process.env);
 
 describe.skipIf(!url)("the sign-in cooldown on Postgres", () => {
   const schema = `h2g_signin_test_${process.pid}_${Date.now()}`;

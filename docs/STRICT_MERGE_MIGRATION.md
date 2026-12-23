@@ -63,6 +63,16 @@ is library code here: the network boundary refuses those writes in strict mode
 (`typescript/tests/strict/port-boundary.test.ts`), and the routine routes answer
 423 as before.
 
+Way back (checked on synthetic data for the port of 23.12.2026): the port adds no
+table and changes none. After the new version had run the staging rehearsal and
+saved a weight unit, the build of `fa994c1c` started on the same database, listed
+both unrestored merges and restored the clean one. The other, whose simulated
+sets answer is lost, ends in `needs_review` with writes frozen: the old version
+does the same with data it wrote itself, and so does the new one.
+
+The engine's Postgres tests take only a local database whose name ends in `_test`
+and fail in CI without one (`typescript/tests/test-db.ts`).
+
 This fork does not carry the Expo app in `universal/` (removed on 23.12.2026;
 upstream keeps it, and it stays in this repository's history). A port therefore
 leaves out every upstream change to that directory:

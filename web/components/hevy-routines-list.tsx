@@ -93,7 +93,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="truncate text-sm font-medium text-text">{r.title}</div>
+          <div className="break-words text-sm font-medium text-text">{r.title}</div>
           <div className="mt-0.5 text-xs text-text-muted">
             {r.exercises} exercise{r.exercises === 1 ? "" : "s"}
             {synced && <span className="text-success"> · on Garmin</span>}

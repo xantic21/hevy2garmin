@@ -16,8 +16,9 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appCacheLockBackend, LOCK_ROW_PREFIX, type TaggedSql } from "../src/sync/lock";
 import { clearSignInCooldown, recordSignInRateLimit, SIGN_IN_COOLDOWN_KEY, signInCooldownRemaining } from "../src/sign-in";
+import { throwawayDatabase } from "./test-db";
 
-const url = process.env.H2G_TEST_DATABASE_URL;
+const url = throwawayDatabase(process.env);
 const T0 = Date.parse("2026-12-05T10:00:00.000Z");
 
 describe.skipIf(!url)("app_cache writes through postgres.js", () => {
