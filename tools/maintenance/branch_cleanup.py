@@ -308,15 +308,20 @@ def main():
         if found and ref_snapshot.get("refs/heads/" + found["branch"]) == found["sha"]:
             eligible.append(found)
     eligible.sort(key=lambda x: (x["merged_at"], x["branch"]))
-    # Merged work that only its name protects: reported, never removed here (a reviewed list can take it).
+    # Merged work that stays: reported with the reason, never removed here (a reviewed list can take it).
+    taken = {item["branch"] for item in eligible}
     for branch in branches:
-        if branch.get("name") in kept or safe_name(branch.get("name")):
-            continue
-        found = candidate(branch, prs, repository, now, set(), any_name=True)
+        name = branch.get("name")
+        found = name not in taken and candidate(branch, prs, repository, now, set(), any_name=True)
         if found:
-            print(
-                f"KEPT by its name: {found['branch']} (PR #{found['pr']}, SHA {found['sha'][:12]})"
+            reason = (
+                "the kept list"
+                if name in kept
+                else "its name"
+                if not safe_name(name)
+                else "a tag or a protected branch on the same commit, or a tip that moved"
             )
+            print(f"KEPT by {reason}: {name} (PR #{found['pr']}, SHA {found['sha'][:12]})")
     print(
         f"Mode={args.mode}; repository={repository}; branches={len(branches)}; eligible={len(eligible)}; max_deletions={MAX_REMOVALS}"
     )
