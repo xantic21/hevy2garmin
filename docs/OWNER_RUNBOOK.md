@@ -23,8 +23,8 @@ database. Every strict safeguard stays in place.
 ## Production and development
 
 **Production** is the web dashboard on Vercel at `b9eae32` (20.12.2026). Nothing
-on `main` reaches it without a `GO Deploy` (block D). The Python package and the
-Expo app in `universal/` are not deployed.
+on `main` reaches it without a `GO Deploy` (block D). The Python package is not
+deployed.
 
 **On `main`, waiting for the next approved deployment** (as of 22.12.2026):
 
@@ -33,7 +33,7 @@ Expo app in `universal/` are not deployed.
 | Security: semver 7.8.5 → 7.8.6 in `web/` (#39, GHSA-rfgr-cjwv-66j6) | None reachable: only `sharp` uses it there, never with request data |
 | Sync reliability (bounded Hevy retries, a retry for workouts where nothing was sent, a run stops when Garmin cannot be read) | Production still behaves as before |
 
-Changes to `universal/` (#40, Expo SDK 58) and to documentation need no deployment.
+Changes to documentation and CI need no deployment.
 Update this section with each release and each merge that changes the web runtime.
 
 ## A — Production hardening (done)

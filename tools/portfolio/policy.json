@@ -18,7 +18,6 @@
      "Web against an empty database",
      "Synthetic staging rehearsal (gate E)",
      "Lint (ruff)",
-     "Tests (Universal)",
      "Fresh fork (web, Vercel-style install)",
      "Container image (web, strict engine)"
     ]

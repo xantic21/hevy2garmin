@@ -145,38 +145,6 @@ jobs:
       - name: Test
         run: npm test
 
-  check-universal:
-    # The Expo app was in no job at all (#551): tsc failed on a fresh checkout and nothing ran
-    # its tests. `expo lint` is not used here on purpose: it rewrites package.json, the lockfile
-    # and writes an eslint config before reporting, so a CI run would dirty the tree.
-    name: Tests (Universal)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: universal
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: "22"
-
-      - name: Install exactly from the lockfile
-        run: npm ci
-
-      - name: Typecheck
-        run: npm run typecheck
-
-      - name: Lint
-        # The committed flat config (#549); `expo lint` would scaffold and rewrite, eslint does not.
-        run: npm run lint -- --max-warnings 0
-
-      - name: Test
-        run: npm test
-
   check-web:
     name: Tests (Web)
     runs-on: ubuntu-latest
@@ -217,7 +185,7 @@ jobs:
         run: |
           run=true
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" && changed=$(git diff --no-renames --name-only "$BASE" HEAD) && [ -n "$changed" ]; then
-            grep -qvE '^(docs/|tools/|universal/|[^/]+\.md$)' <<< "$changed" || run=false
+            grep -qvE '^(docs/|tools/|[^/]+\.md$)' <<< "$changed" || run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "reaches a page: $run"
@@ -581,7 +549,7 @@ jobs:
         run: |
           run=true
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" && changed=$(git diff --no-renames --name-only "$BASE" HEAD) && [ -n "$changed" ]; then
-            grep -qvE '^(docs/|tools/|universal/|[^/]+\.md$)' <<< "$changed" || run=false
+            grep -qvE '^(docs/|tools/|[^/]+\.md$)' <<< "$changed" || run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "reaches a page: $run"
