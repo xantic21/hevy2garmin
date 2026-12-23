@@ -50,7 +50,18 @@ Recorded by the single writer of `migration/strict-inplace-20261127`. The inputs
 
 Rhythm (owner decision of 04.12.2026): at most one qualified port a month, which
 bundles all upstream engine releases since the last one and is filtered by the
-strict contract.
+strict contract. The owner lifted that rhythm once on 23.12.2026 for the port of
+engine releases 0.19 to 0.24, planned for January.
+
+| Port | Upstream up to | Left out |
+| --- | --- | --- |
+| 04.12.2026, engine 0.18.0 | `b44bdc7` | Hevy photo upload (#237), a new Garmin write class |
+| 23.12.2026, engine 0.24.0 | `c953107` | Hevy photo upload; `universal/`; upstream's workflows and README |
+
+Ported code that writes planned workouts, calendar entries or a resent activity
+is library code here: the network boundary refuses those writes in strict mode
+(`typescript/tests/strict/port-boundary.test.ts`), and the routine routes answer
+423 as before.
 
 This fork does not carry the Expo app in `universal/` (removed on 23.12.2026;
 upstream keeps it, and it stays in this repository's history). A port therefore

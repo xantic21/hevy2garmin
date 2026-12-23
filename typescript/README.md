@@ -101,24 +101,6 @@ re-uploaded), and an atomic claim on the in-flight row so two workers never
 race. `reconcilePending` and `retryPending` recover a stuck upload the same
 way, checking Garmin before ever re-uploading.
 
-### Workout photos on the Garmin activity
-
-
-```ts
-import { uploadActivityImage } from "garmin-auth"; // 0.9.0 or later
-
-// once: await sql.query(SYNCED_MEDIA_TABLE)
-if (activityId) {
-    store: sqlPhotoStore(sql), // or your own PhotoStore
-    hevyId: workout.id,
-    activityId,
-    workout, // the Hevy workout as fetched, with its `media`
-    client: async () => garminClient, // only called when there is something to upload
-    upload: uploadActivityImage,
-  });
-}
-```
-
 ## API
 
 Every module is also a subpath (`hevy2garmin/muscle-groups`, `hevy2garmin/match`, `hevy2garmin/fit`, `hevy2garmin/sync`, ...), so a consumer that only needs a table does not load the Garmin client and its `garmin-auth` peer.
