@@ -830,7 +830,7 @@ M = [
     (
         "N39 a completed automatic run is not recorded",
         "web/lib/strict-routes.ts",
-        "    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n",
+        "    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);\n",
         "",
         web("lib/strict-automatic-record.strict.test.ts"),
     ),
@@ -851,8 +851,8 @@ M = [
     (
         "N42 the log line carries the workout title",
         "web/lib/strict-routes.ts",
-        "    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n",
-        '    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n    console.info(`[strict] automatic run: ${result.title ?? ""}`);\n',
+        "    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);\n",
+        '    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);\n    console.info(`[strict] automatic run: ${result.title ?? ""}`);\n',
         web("lib/strict-automatic-record.strict.test.ts"),
     ),
     (
