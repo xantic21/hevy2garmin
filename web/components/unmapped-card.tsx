@@ -115,7 +115,7 @@ function UnmappedRow({
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}
           aria-label={`Category for ${item.name}`}
-          className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+          className="max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>

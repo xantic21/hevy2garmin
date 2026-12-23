@@ -170,6 +170,9 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     }
   }
 
+  /** A message can sit far below the button that caused it: bring it into view. */
+  const showMessage = useCallback((node: HTMLParagraphElement | null) => node?.scrollIntoView({ block: "nearest" }), []);
+
   /** Says why a confirmed dialog did nothing; a cancelled one stays silent. */
   const refused = (typed: string | null) => {
     if (typed !== null) setMessage({ kind: "error", text: "Nothing was sent: the confirmation text did not match." });
@@ -183,7 +186,11 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     });
 
   const restore = async (id: string, source: RestoreSource | null) => {
-    if (!source) return setRestoreChoice(null);
+    if (!source) {
+      // The choice closes: the focus goes back to the button that opened it.
+      document.getElementById(`restore-toggle-${id}`)?.focus();
+      return setRestoreChoice(null);
+    }
     // The choice stays open until something is sent, so Cancel and Escape give
     // the focus back to the button that asked.
     const typed = await ask({ title: "Restore to Garmin", text: restorePrompt(id, source), field: "Confirmation", confirmLabel: "Restore", danger: true });
@@ -390,6 +397,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                         type="button"
                         className="oui-button oui-button-danger"
                         disabled={busy !== null}
+                        id={`restore-toggle-${e.id}`}
                         aria-expanded={restoreChoice === e.id}
                         onClick={() => setRestoreChoice(restoreChoice === e.id ? null : e.id)}
                       >
@@ -447,7 +455,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       {message && (
-        <p role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
+        <p key={message.text} ref={showMessage} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
           {message.text}
         </p>
       )}

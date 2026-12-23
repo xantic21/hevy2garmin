@@ -16,7 +16,8 @@ export function useFitsAsBar(ref: RefObject<HTMLElement | null>, pathname: strin
     if (!bar || typeof ResizeObserver === "undefined") return;
     const measure = () => {
       const height = bar.getBoundingClientRect().height;
-      const next = height <= window.innerHeight * BAR_SHARE;
+      // The layout viewport: it stays put when a phone hides its address bar.
+      const next = height <= document.documentElement.clientHeight * BAR_SHARE;
       setFits(next);
       // Height 0: the bar belongs to the other breakpoint.
       if (space && height) document.documentElement.style.setProperty(space, next ? `${height + 16}px` : "0px");

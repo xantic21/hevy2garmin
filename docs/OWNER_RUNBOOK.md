@@ -26,7 +26,7 @@ database. Every strict safeguard stays in place.
 on `main` reaches it without a `GO Deploy` (block D). The Python package and the
 Expo app in `universal/` are not deployed.
 
-**On `main`, waiting for the next approved deployment** (as of 22.12.2026):
+**On `main`, waiting for the next approved deployment** (as of 23.12.2026):
 
 | What | Effect in production today |
 | --- | --- |

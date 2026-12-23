@@ -102,7 +102,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
               : `Preview all counts what would sync. Sync all uploads every pending workout${onServer ? " now, on this server" : " (via the scheduled job when deployed)"}.`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => run(false)}
@@ -122,7 +122,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
               Sync all
             </button>
           ) : (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => run(true)}

@@ -28,17 +28,51 @@ export async function checkDialogs(page, base) {
     }
   }
 
+  // The rehearsal leaves no write in review: the status read is given one, and
+  // downloading one evidence file (read-only) makes the panel read it.
+  await page.route("**/api/strict/status", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.status.openJournal = [{ id: "999999", phase: "needs_review", step: "exercise_sets", activityId: 9100001, hevyId: "syn-legs", lastError: null }];
+    await route.fulfill({ response, json: data });
+  });
   await open(page, base, "/dashboard", { waitUntil: "networkidle" });
-  const original = page.getByRole("button", { name: "Restore original…" }).first();
-  if (!(await original.count())) {
-    const backup = page.getByRole("button", { name: "Restore backup…" }).first();
-    expect((await backup.count()) > 0, "restore: no button to test with");
-    if (broken.length) return broken;
+  await page.getByRole("button", { name: "Evidence" }).first().click();
+  await page.getByText("Writes waiting for verification").waitFor();
+  // Both ways to a restore: the choice behind "Restore backup…" (a write in
+  // review) and the direct button (a recent merge).
+  const backup = page.getByRole("button", { name: "Restore backup…" }).first();
+  const original = page.getByRole("button", { name: "Restore original…" });
+  expect((await backup.count()) > 0, "restore: no write in review to test with");
+  if (await backup.count()) {
     await backup.click();
+    const choice = page.getByRole("group", { name: /^Restore journal/ });
+    await leaves(choice.getByRole("button", { name: "Restore original…" }), "restore from a write in review");
+    await choice.getByRole("button", { name: "Cancel" }).click();
+    expect((await focused()) === "Restore backup…", "restore choice: focus did not return after Cancel");
   }
-  await leaves(original, "restore");
+  expect((await original.count()) > 0, "restore: no recent merge to test with");
+  if (!(await original.count())) return broken;
+  await leaves(original.last(), "restore");
+
+  /** A dialog with a field: left without a request, also on a wrong entry. */
+  async function guarded(name, confirmLabel, label) {
+    const opener = page.getByRole("button", { name }).first();
+    if (!(await opener.count())) return;
+    await leaves(opener, label);
+    const sentBefore = sent.length;
+    await opener.click();
+    await dialog.getByRole("textbox").fill(label === "mark reviewed" ? "" : "wrong");
+    await dialog.getByRole("button", { name: confirmLabel }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.waitForTimeout(300);
+    expect(sent.length === sentBefore, `${label}: a wrong entry sent a request`);
+  }
+  await guarded("Mark reviewed…", "Mark reviewed", "mark reviewed");
+  await guarded("Lift stop…", "Lift the stop", "lift");
+
   const before = sent.length;
-  await original.click();
+  await original.last().click();
   await dialog.getByLabel("Confirmation").fill("RESTORE wrong");
   await dialog.getByRole("button", { name: "Restore" }).click();
   await page.getByText("Nothing was sent: the confirmation text did not match.").waitFor();

@@ -63,11 +63,11 @@ async function reflow(page) {
       const el = n.parentElement;
       if (!el || el.ownerSVGElement || ["SCRIPT", "STYLE", "OPTION", "TITLE"].includes(el.tagName)) continue;
       const box = el.getBoundingClientRect();
-      if (box.width <= 1 || getComputedStyle(el).visibility === "hidden" || getComputedStyle(el).hyphens === "auto") continue;
+      if (box.width <= 1 || getComputedStyle(el).visibility === "hidden") continue;
       for (const m of n.textContent.matchAll(/\p{L}{2,}/gu)) {
-        // An identifier such as A_SETTING_NAME, a path or raw JSON may break.
+        // An identifier (A_SETTING_NAME, hevy2garmin), a path or raw JSON may break.
         const around = n.textContent.slice(0, m.index).split(/\s/).pop() + n.textContent.slice(m.index).split(/\s/)[0];
-        if (/[_{}/=]/.test(around)) continue;
+        if (/[_{}/=0-9]/.test(around)) continue;
         range.setStart(n, m.index);
         range.setEnd(n, m.index + m[0].length);
         const rects = [...range.getClientRects()].filter((x) => x.width > 0);
@@ -156,9 +156,13 @@ try {
     // Set in a wide face, so that what fits here also fits a device's own font.
     if (vp.textPercent) {
       await context.addInitScript((percent) => {
-        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${percent}%`; const w = document.createElement("style"); w.textContent = '* { font-family: "DejaVu Sans" !important }'; document.head.append(w); });
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${percent}%`; const w = document.createElement("style"); w.textContent = '* { font-family: "DejaVu Sans" !important; hyphens: manual !important }'; document.head.append(w); });
       }, vp.textPercent);
     }
+    // The staging data has no unmapped exercise; the card they show is part of /mappings.
+    await context.route("**/api/unmapped-exercises", (route) =>
+      route.fulfill({ json: { unmapped: [{ name: "Single Arm Landmine Rotational Press (synthetic)", count: 3 }] } }),
+    );
     const page = await context.newPage();
     const record = (key, { violations, incomplete }) => {
       report.results[key] = violations;
