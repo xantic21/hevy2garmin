@@ -128,6 +128,10 @@ Rolling back works as described in the next section: in Vercel, promote the reco
 
 ### After a deployment: your check on the device
 
+**Scope by change class.** A change of documentation, tests or CI only leaves
+every deployed byte as it is: nothing is deployed, so there is no device check.
+Every change that is deployed gets all five steps; there is no shortened list.
+
 1. Open the dashboard on your phone and sign in.
 2. **Status:** the Strict panel says **Ready**, and the pages load without an error.
 3. **One sync,** if a workout is waiting: **Preview**, then **Sync now**, and look at the activity in Garmin Connect.

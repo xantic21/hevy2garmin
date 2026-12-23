@@ -17,6 +17,7 @@ jobs:
   check-version:
     if: github.repository == 'drkostas/hevy2garmin'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       should_publish: ${{ steps.check.outputs.changed }}
       version: ${{ steps.check.outputs.version }}
@@ -48,6 +49,7 @@ jobs:
     needs: check-version
     if: github.repository == 'drkostas/hevy2garmin' && needs.check-version.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: pypi
     permissions:
       id-token: write  # Required for trusted publishing
