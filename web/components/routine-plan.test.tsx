@@ -14,6 +14,14 @@ const html = renderToStaticMarkup(
 );
 
 describe("RoutinePlan", () => {
+  it("marks only the exercise names with the device's language, for hyphenation", () => {
+    const de = renderToStaticMarkup(
+      <RoutinePlan title="Push" lang="de-DE" plan={[{ superset: false, rounds: null, uneven: false, rest: null, exercises: [{ name: "Schulterdrücken", sets: ["8 reps"] }] }]} />,
+    );
+    expect(de).toContain('<span lang="de-DE" class="hyphens-auto font-medium text-text">Schulterdrücken</span>');
+    expect(de.match(/lang=/g)).toHaveLength(1);
+  });
+
   it("groups a superset and names its rounds only when they are all the same", () => {
     expect(html).toContain("Superset · 3 rounds</span>");
     expect(html).toContain("Superset · rounds differ</span>");

@@ -37,7 +37,7 @@ import { fetchAllWorkouts, fetchAllWorkoutsReadOnly, type HevyWorkout } from "./
 import type { Sql } from "./pending-store";
 import { postgresSyncStore } from "./sync-store";
 import { loadCustomMappings, loadSyncSettings, loadSyncStartDate } from "./sync-settings";
-import { loadWeightUnit } from "./weight-unit-settings";
+import { readWeightUnit } from "./weight-unit-settings";
 import { parseStartDate, withinSyncWindow } from "./sync-window";
 import { postgresStrictLedger, strictSchemaReady } from "./strict-ledger-store";
 import { strictAutomaticEnabled, strictModeActive } from "./strict-mode";
@@ -138,7 +138,7 @@ function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminCli
 
 /** The user's mapping, timing and description choices, in strict-engine terms. */
 async function strictOptions(sql: Sql): Promise<Pick<StrictSyncOptions, "customMappings" | "timing" | "metadata">> {
-  const [settings, custom, weightUnit] = await Promise.all([loadSyncSettings(sql), loadCustomMappings(sql), loadWeightUnit(sql)]);
+  const [settings, custom, weightUnit] = await Promise.all([loadSyncSettings(sql), loadCustomMappings(sql), readWeightUnit(sql)]);
   return {
     customMappings: Object.keys(custom).length ? custom : undefined,
     timing: settings.merge.timing,

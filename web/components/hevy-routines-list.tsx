@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { withBasePath } from "@/lib/base-path";
 import type { PlannedUnit } from "@/lib/routine-plan";
 import { RoutinePlan } from "@/components/routine-plan";
@@ -15,8 +15,16 @@ interface Routine {
 
 const btn = "oui-button oui-button-tonal";
 
+/**
+ * The device's language, for the user's own titles: the page is English, so long
+ * words in another language only get hyphens when the text says which it is.
+ */
+const noChange = () => () => {};
+const useDeviceLang = () => useSyncExternalStore<string | undefined>(noChange, () => navigator.language, () => undefined);
+
 export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
   const router = useRouter();
+  const lang = useDeviceLang();
   const [busy, setBusy] = useState<null | "sync" | "schedule">(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +101,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="break-words text-sm font-medium text-text">{r.title}</div>
+          <div lang={lang} className="hyphens-auto break-words text-sm font-medium text-text">{r.title}</div>
           <div className="mt-0.5 text-xs text-text-muted">
             {r.exercises} exercise{r.exercises === 1 ? "" : "s"}
             {synced && <span className="text-success"> · on Garmin</span>}
@@ -115,7 +123,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
           </div>
         )}
       </div>
-      {r.plan && r.plan.length > 0 && <RoutinePlan plan={r.plan} title={r.title} />}
+      {r.plan && r.plan.length > 0 && <RoutinePlan plan={r.plan} title={r.title} lang={lang} />}
       {showSchedule && !readOnly && (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">

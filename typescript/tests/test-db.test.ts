@@ -23,6 +23,10 @@ describe("throwawayDatabase", () => {
     expect(() => throwawayDatabase({ CI: "true" })).toThrow(/must run/);
   });
 
+  it.each(["", "false", "0"])("does not take CI=%j for CI", (CI) => {
+    expect(throwawayDatabase({ CI })).toBeUndefined();
+  });
+
   it.each([
     "postgresql://t:t@db.example.com:5432/hevy2garmin_test",
     "postgresql://t:t@localhost:5432/neondb",

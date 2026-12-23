@@ -35,6 +35,34 @@ def web(*files, project="strict"):
 
 
 M = [
+    (
+        "V01 a lost restore answer is trusted without comparing the sets",
+        "typescript/src/strict/strict-sync.ts",
+        "        if (compareSetSequences(setsPayload, now, { activityId, absentMeansNull: true }).length) return false;\n",
+        "",
+        ENG,
+    ),
+    (
+        "V02 a lost restore answer writes on although the lock lapsed",
+        "typescript/src/strict/strict-sync.ts",
+        "        return !strictHardStopActive() && Boolean(await fenced());",
+        "        return !strictHardStopActive();",
+        ENG,
+    ),
+    (
+        "V03 a lost restore answer writes on although H2G_STRICT_STOP was set",
+        "typescript/src/strict/strict-sync.ts",
+        "        return !strictHardStopActive() && Boolean(await fenced());",
+        "        return Boolean(await fenced());",
+        ENG,
+    ),
+    (
+        "V04 an explicit refusal of the restore counts as a lost answer",
+        "typescript/src/strict/strict-sync.ts",
+        "      if (status >= 400 && status < 500 && status !== 408) return false;\n",
+        "",
+        ENG,
+    ),
     # finding 1: hard stop
     (
         "R1a firewall ignores H2G_STRICT_STOP",

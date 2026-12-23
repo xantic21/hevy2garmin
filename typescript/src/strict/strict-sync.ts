@@ -1139,12 +1139,18 @@ export async function restoreStrictBackup(
     const verifyDelayMs = options.verifyDelayMs ?? STRICT_VERIFY_DELAY_MS;
     // A lost answer is not a lost write. As the live sync does, read back: the
     // name and description follow only when Garmin shows exactly the restored
-    // sets and this run may still write. The sets are never sent again.
-    const setsArrived = async (): Promise<boolean> => {
+    // sets on the same activity, with its recorded values unchanged, and this
+    // run may still write. The sets are never sent again.
+    const setsArrived = async (error: unknown): Promise<boolean> => {
+      // An explicit refusal is an answer, not a lost one (408 is a timeout).
+      const status = Number((error as { status?: unknown }).status ?? /→ (\d{3})\b/.exec((error as Error).message)?.[1] ?? 0);
+      if (status >= 400 && status < 500 && status !== 408) return false;
       if (verifyDelayMs > 0) await sleep(verifyDelayMs);
       try {
         const now = await garmin.exerciseSets(activityId);
         if (compareSetSequences(setsPayload, now, { activityId, absentMeansNull: true }).length) return false;
+        const seen = await garmin.activityDetail(activityId);
+        if (!seen || Number(seen.activityId) !== activityId || comparePreservedMetrics(snapshot.preservedMetrics, seen).length) return false;
         return !strictHardStopActive() && Boolean(await fenced());
       } catch {
         return false;
@@ -1156,12 +1162,12 @@ export async function restoreStrictBackup(
         try {
           await attempt(() => garmin.putExerciseSets(activityId, setsPayload as StrictSetsPayload));
         } catch (e) {
-          if (!followUp || isStrictModeViolation(e) || !(await setsArrived())) throw e;
+          if (!followUp || isStrictModeViolation(e) || !(await setsArrived(e))) throw e;
           sendError = (e as Error).message;
         }
         if (followUp) await attempt(() => garmin.updateActivityMetadata(activityId, metaFields));
       });
-      if (!(await ledger.advanceJournal(restoreEntry.id, ["put_sent"], sendError ? "uncertain" : "put_acknowledged", sendError ? { error: sendError } : undefined))) {
+      if (!(await ledger.advanceJournal(restoreEntry.id, ["put_sent"], sendError === null ? "put_acknowledged" : "uncertain", sendError === null ? undefined : { error: sendError }))) {
         await ledger.setFrozen(true, `restore journal ${restoreEntry.id} changed during its write`);
       }
     } catch (e) {

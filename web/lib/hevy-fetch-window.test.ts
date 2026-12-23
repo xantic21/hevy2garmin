@@ -108,4 +108,10 @@ describe("pageIsBefore", () => {
   it("is false when any workout is on or after the date", () => {
     expect(pageIsBefore([w("a", "2026-12-07"), w("b", "2026-12-01")] as never, START)).toBe(false);
   });
+
+  it("counts a workout that starts exactly at the date as on it", () => {
+    const at = [{ id: "a", start_time: START.toISOString() }] as never;
+    expect(pageIsBefore(at, START)).toBe(false);
+    expect(pageIsBefore(at, new Date(START.getTime() + 1))).toBe(true);
+  });
 });

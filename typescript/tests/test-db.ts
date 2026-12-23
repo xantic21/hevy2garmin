@@ -8,7 +8,7 @@
 export function throwawayDatabase(env: Record<string, string | undefined>): string | undefined {
   const raw = env.H2G_TEST_DATABASE_URL;
   if (!raw) {
-    if (env.CI) throw new Error("H2G_TEST_DATABASE_URL is not set: CI must run the Postgres tests");
+    if (env.CI && !["false", "0"].includes(env.CI)) throw new Error("H2G_TEST_DATABASE_URL is not set: CI must run the Postgres tests");
     return undefined;
   }
   const url = new URL(raw);

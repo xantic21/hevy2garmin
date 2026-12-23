@@ -1,16 +1,16 @@
 import type { PlannedExercise, PlannedUnit } from "@/lib/routine-plan";
 
-function Exercise({ e }: { e: PlannedExercise }) {
+function Exercise({ e, lang }: { e: PlannedExercise; lang?: string }) {
   return (
     <>
-      <span className="font-medium text-text">{e.name}</span>
+      <span lang={lang} className="hyphens-auto font-medium text-text">{e.name}</span>
       <span className="block tabular-nums text-text-secondary">{e.sets.join(", ") || "no sets"}</span>
     </>
   );
 }
 
 /** A routine's planned order, closed until asked for. A superset is one group. */
-export function RoutinePlan({ plan, title }: { plan: PlannedUnit[]; title: string }) {
+export function RoutinePlan({ plan, title, lang }: { plan: PlannedUnit[]; title: string; lang?: string }) {
   return (
     <details className="mt-1">
       <summary className="inline-flex min-h-12 cursor-pointer items-center gap-1 text-base font-semibold text-teal">
@@ -26,7 +26,7 @@ export function RoutinePlan({ plan, title }: { plan: PlannedUnit[]; title: strin
               <ul className="mt-2 space-y-1.5 border-l-2 border-teal pl-3" aria-label="Superset, done back to back">
                 {unit.exercises.map((e, j) => (
                   <li key={j}>
-                    <Exercise e={e} />
+                    <Exercise e={e} lang={lang} />
                   </li>
                 ))}
               </ul>
@@ -34,7 +34,7 @@ export function RoutinePlan({ plan, title }: { plan: PlannedUnit[]; title: strin
             </li>
           ) : (
             <li key={i} className="px-3">
-              <Exercise e={unit.exercises[0]} />
+              <Exercise e={unit.exercises[0]} lang={lang} />
               {unit.rest && <span className="block text-text-muted">{unit.rest}</span>}
             </li>
           ),
