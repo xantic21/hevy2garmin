@@ -14,8 +14,6 @@ export * from "./rate-limit";
 export * from "./intervals";
 export * from "./exercise-sets";
 export * from "./hr";
-export * from "./unmapped";
-export * from "./exercise-categories";
 export * from "./engine-identity";
 export * from "./strict-merge-policy";
 export * from "./strict";

@@ -30,12 +30,14 @@ describe("routinePlan", () => {
     expect(superset).toEqual({
       superset: true,
       rounds: 3,
+      uneven: false,
+      rest: "Rest 90 s after each round",
       exercises: [
-        { name: "Bench Press (Barbell)", sets: ["3 × 10 reps · 40 kg"] },
-        { name: "Bent Over Row (Barbell)", sets: ["3 × 8 reps · 30 kg"] },
+        { name: "Bench Press (Barbell)", sets: ["10 reps · 40 kg"] },
+        { name: "Bent Over Row (Barbell)", sets: ["8 reps · 30 kg"] },
       ],
     });
-    expect(plank).toEqual({ superset: false, rounds: null, exercises: [{ name: "Plank", sets: ["60 s"] }] });
+    expect(plank).toEqual({ superset: false, rounds: null, uneven: false, rest: null, exercises: [{ name: "Plank", sets: ["60 s"] }] });
     expect(garminSupersetRounds(uniform)).toEqual([3]);
   });
 
@@ -45,9 +47,56 @@ describe("routinePlan", () => {
       routine([set(10, 40), set(8, 40)], [set(8, 30), set(8, 30)]),
       routine([set(10, 40, "warmup"), set(10, 40)], [set(8, 30), set(8, 30)]),
     ]) {
-      expect(routinePlan(r)[0]).toMatchObject({ superset: true, rounds: null });
+      expect(routinePlan(r)[0]).toMatchObject({ superset: true, rounds: null, uneven: true });
       expect(garminSupersetRounds(r)).toEqual([]);
     }
+  });
+
+  it("shows the rests the planned workout has, none after its last set (#730)", () => {
+    const r: HevyRoutine = {
+      exercises: [
+        { title: "Bench", superset_id: 1, rest_seconds: 30, sets: [set(10, 40), set(10, 40)] },
+        { title: "Row", superset_id: 1, rest_seconds: 60, sets: [set(8, 30), set(8, 30)] },
+        { title: "Curl", rest_seconds: 45, sets: [set(10, 10), set(10, 10)] },
+        { title: "Raise", rest_seconds: 20, sets: [set(10, 5)] },
+        { title: "Dip", rest_seconds: 0, sets: [set(10, 0)] },
+        { title: "Plank", rest_seconds: 60, sets: [{ duration_seconds: 60 }] },
+      ],
+    };
+    expect(routinePlan(r).map((u) => u.rest)).toEqual([
+      "Rest 60 s after each round",
+      "Rest 45 s after each set",
+      "Rest 20 s after the set",
+      null,
+      null,
+    ]);
+    const ending = (title: string) => routinePlan({ exercises: r.exercises!.filter((e) => e.title === title) })[0].rest;
+    expect(ending("Curl")).toBe("Rest 45 s between sets");
+    expect(routinePlan({ exercises: r.exercises!.slice(0, 2) })[0].rest).toBe("Rest 60 s between rounds");
+  });
+
+  it("does not show a superset for a lone superset id", () => {
+    const [only] = routinePlan({ exercises: [{ title: "Bench", superset_id: 3, sets: [set(10, 40)] }] });
+    expect(only).toMatchObject({ superset: false, rounds: null, uneven: false });
+  });
+
+  it("marks warm-up, drop and failure sets, and reads distance, a zero range and reps before time", () => {
+    const r = {
+      exercises: [
+        {
+          title: "Mix",
+          sets: [
+            { type: "warmup", reps: 10 },
+            { type: "dropset", reps: 8 },
+            { type: "failure", reps: 6 },
+            { distance_meters: 400 },
+            { rep_range: { start: 0, end: 0 } },
+            { reps: 5, duration_seconds: 30 },
+          ],
+        },
+      ],
+    } as HevyRoutine;
+    expect(routinePlan(r)[0].exercises[0].sets).toEqual(["Warm-up 10 reps", "Drop set 8 reps", "Failure set 6 reps", "400 m", "open set", "5 reps"]);
   });
 
   it("writes rep ranges and pounds", () => {

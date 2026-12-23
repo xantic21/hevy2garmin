@@ -4,10 +4,14 @@
  * The library carries it; a strict deployment's network boundary still refuses
  * all of it, inside a write capability too. And the photo upload stays out.
  */
+import { GarminClient } from "garmin-auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as engine from "../../src";
+import { routineGateway } from "../../src/routines";
 import { classifyGarminRequest, installStrictGarminFirewall, StrictModeViolation, withGarminWriteCapability } from "../../src/strict";
-import { deleteConnectApi } from "../../src/garmin";
+import { deleteConnectApi, pushExerciseSets, renameActivity } from "../../src/garmin";
+import { resendIntoActivity } from "../../src/sync";
+import { mockGateway, WORKOUT } from "../sync/helpers";
 
 const API = "https://connectapi.garmin.com";
 const fakeClient = () => ({ domain: "garmin.com", di_token: "t", refreshDiToken: async () => {} }) as never;
@@ -43,6 +47,56 @@ describe("the port adds no Garmin write to a strict deployment", () => {
         withGarminWriteCapability({ activityId: 5, allow: new Set(["exercise_sets", "metadata"] as const) }, () => deleteConnectApi(fakeClient(), path)),
       ).rejects.toBeInstanceOf(StrictModeViolation);
     }
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  /** Every request the engine would send, behind the strict firewall. */
+  function guardedNetwork() {
+    const network = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response("{}", { status: 200 }));
+    const original = globalThis.fetch;
+    globalThis.fetch = network as unknown as typeof fetch;
+    const uninstall = installStrictGarminFirewall(globalThis);
+    restore = () => {
+      uninstall();
+      globalThis.fetch = original;
+    };
+    return network;
+  }
+
+  it("the routine gateway's create and schedule never reach the network", async () => {
+    const network = guardedNetwork();
+    const client = new GarminClient();
+    client.di_token = "synthetic";
+    const gateway = routineGateway(client, { minIntervalMs: 0 });
+    await expect(gateway.createWorkout({ workoutName: "x" })).rejects.toBeInstanceOf(StrictModeViolation);
+    await expect(gateway.schedule("7", "2026-12-24")).rejects.toBeInstanceOf(StrictModeViolation);
+    await expect(gateway.unschedule("9")).rejects.toBeInstanceOf(StrictModeViolation);
+    await expect(gateway.deleteWorkout("7")).rejects.toBeInstanceOf(StrictModeViolation);
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("a resend through the engine writes nothing without a capability", async () => {
+    const network = guardedNetwork();
+    const listed = {
+      activityId: 4242,
+      activityName: "Old",
+      startTimeGMT: "2026-08-01 10:00:00",
+      duration: 3600,
+      activityType: { typeKey: "strength_training" },
+      manufacturer: "GARMIN",
+    };
+    const gw = mockGateway();
+    gw.activity.mockResolvedValue(listed);
+    gw.activitiesByDate.mockResolvedValue([listed]);
+    const putSets = vi.fn((id: number, payload: unknown) => pushExerciseSets(fakeClient(), id, payload as never));
+    const rename = vi.fn((id: number, name: string) => renameActivity(fakeClient(), id, name));
+    const outcome = await resendIntoActivity(
+      { ...gw, putExerciseSets: putSets, rename },
+      WORKOUT,
+      4242,
+    ).catch((error: unknown) => ({ status: "error", error }));
+    expect(outcome.status).toBe("error");
+    expect(putSets.mock.calls.length + rename.mock.calls.length).toBeGreaterThan(0);
     expect(network).not.toHaveBeenCalled();
   });
 

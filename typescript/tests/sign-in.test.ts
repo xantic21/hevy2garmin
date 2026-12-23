@@ -21,7 +21,7 @@ import {
   signInWithCooldown,
   type SignInResult,
 } from "../src/sign-in";
-import { throwawayDatabase } from "./test-db";
+import { assertTestSchema, throwawayDatabase } from "./test-db";
 
 const T0 = Date.parse("2026-12-05T10:00:00.000Z");
 const HOUR = 3600;
@@ -347,6 +347,7 @@ describe.skipIf(!url)("the sign-in cooldown on Postgres", () => {
       `CREATE TABLE ${schema}.app_cache (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`,
     );
     client = new pg.Pool({ connectionString: url, max: 4, options: `-c search_path=${schema}` });
+    await assertTestSchema(async () => (await client.query("SELECT current_schema() AS schema")).rows, schema);
   });
   afterAll(async () => {
     await client?.end();
@@ -354,7 +355,7 @@ describe.skipIf(!url)("the sign-in cooldown on Postgres", () => {
     await admin?.end();
   });
   beforeEach(async () => {
-    await client.query("TRUNCATE app_cache");
+    await client.query(`TRUNCATE ${schema}.app_cache`);
   });
 
   it("records, reads, doubles and clears through the real statements", async () => {

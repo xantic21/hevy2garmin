@@ -12,7 +12,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { acquireSyncLock, appCacheLockBackend, LOCK_ROW_PREFIX, type TaggedSql } from "../../src/sync/lock";
-import { throwawayDatabase } from "../test-db";
+import { assertTestSchema, throwawayDatabase } from "../test-db";
 
 const url = throwawayDatabase(process.env);
 const MIN = 60_000;
@@ -39,6 +39,7 @@ describe.skipIf(!url)("appCacheLockBackend on Postgres", () => {
       `CREATE TABLE ${schema}.app_cache (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())`,
     );
     client = new pg.Pool({ connectionString: url, max: 20, options: `-c search_path=${schema}` });
+    await assertTestSchema(async () => (await client.query("SELECT current_schema() AS schema")).rows, schema);
   });
   afterAll(async () => {
     await client?.end();
@@ -46,7 +47,7 @@ describe.skipIf(!url)("appCacheLockBackend on Postgres", () => {
     await admin?.end();
   });
   beforeEach(async () => {
-    await client.query("TRUNCATE app_cache");
+    await client.query(`TRUNCATE ${schema}.app_cache`);
   });
 
   it("lets exactly one of many runs take a free lock", async () => {
@@ -93,7 +94,7 @@ describe.skipIf(!url)("appCacheLockBackend on Postgres", () => {
     await client.query("INSERT INTO app_cache (key, value) VALUES ($1, '{}'::jsonb)", [LOCK_ROW_PREFIX + "sync"]);
     expect(await acquireSyncLock({ backend: b, now: () => 5 })).not.toBeNull();
 
-    await client.query("TRUNCATE app_cache");
+    await client.query(`TRUNCATE ${schema}.app_cache`);
     await client.query("INSERT INTO app_cache (key, value) VALUES ($1, $2::jsonb)", [
       LOCK_ROW_PREFIX + "sync",
       JSON.stringify({ token: "webapp-1", takenAt: T0 }),

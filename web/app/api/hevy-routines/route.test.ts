@@ -23,7 +23,7 @@ describe("GET /api/hevy-routines", () => {
         id: "r1",
         title: "Push",
         exercises: 2,
-        plan: [{ superset: true, rounds: null, exercises: [{ name: "Bench", sets: [] }, { name: "Row", sets: [] }] }],
+        plan: [{ superset: true, rounds: null, uneven: false, rest: null, exercises: [{ name: "Bench", sets: [] }, { name: "Row", sets: [] }] }],
       },
       { id: "r2", title: "Pull", exercises: 0, plan: [] },
     ]);

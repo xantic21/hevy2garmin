@@ -15,7 +15,7 @@ interface Routine {
 
 const btn = "oui-button oui-button-tonal";
 
-function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
+export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<null | "sync" | "schedule">(null);
   const [msg, setMsg] = useState<string | null>(null);

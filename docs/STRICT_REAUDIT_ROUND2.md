@@ -123,3 +123,15 @@ identity verified; web tsc, eslint clean; web vitest 964/964 (106 files, real
 Postgres and pg_dump); negative controls A17, A18, A21, E01, E02 all caught;
 GitHub Actions CI and the Vercel preview rehearsal as recorded in
 STRICT_OPERATIONS.md §7a.
+
+## 6. Controls for the upstream port (23.12.2026)
+
+| Control | Safeguard broken on purpose | Result |
+| --- | --- | --- |
+| U01 | A Hevy list paged back to the start date also answers a caller that needs the whole history | caught |
+| U02 | Paging back to the start date ignores the live run's deadline | caught |
+| U03 | The password sign-in ignores Garmin's cooldown | caught |
+
+The full run has 131 controls: 130 caught, R1e is the documented equivalent.
+N39 and N42 had not matched their target since `runOutcome` replaced
+`automaticOutcome`; both are refreshed and caught.

@@ -21,7 +21,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/garmin-login-worker", async (orig) => ({ ...(await orig<object>()), workerLogin: h.workerLogin, workerLoginMfa: h.workerLoginMfa, exchangeTicket: h.exchangeTicket }));
 vi.mock("@/lib/hevy-sync", async (orig) => ({ ...(await orig<object>()), fetchWorkoutCount: h.fetchWorkoutCount }));
-vi.mock("@/lib/garmin-cooldown", () => ({ cooldownRemaining: async () => 0, formatCooldown: () => "", clearCooldown: async () => {} }));
 vi.mock("@/lib/strict-routes", async (orig) => ({ ...(await orig<object>()), strictAuthorized: async () => h.authorized }));
 vi.mock("@/lib/db", () => {
   const tag = (async (strings: TemplateStringsArray, ...values: unknown[]) => {

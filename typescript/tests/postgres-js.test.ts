@@ -16,7 +16,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appCacheLockBackend, LOCK_ROW_PREFIX, type TaggedSql } from "../src/sync/lock";
 import { clearSignInCooldown, recordSignInRateLimit, SIGN_IN_COOLDOWN_KEY, signInCooldownRemaining } from "../src/sign-in";
-import { throwawayDatabase } from "./test-db";
+import { assertTestSchema, throwawayDatabase } from "./test-db";
 
 const url = throwawayDatabase(process.env);
 const T0 = Date.parse("2026-12-05T10:00:00.000Z");
@@ -41,6 +41,7 @@ describe.skipIf(!url)("app_cache writes through postgres.js", () => {
     // The web app's settings: prepare off, for a pooled connection.
     pgjs = postgres(url!, { prepare: false, max: 2, onnotice: () => {}, connection: { search_path: schema } });
     sql = pgjs as unknown as TaggedSql;
+    await assertTestSchema(() => sql`SELECT current_schema() AS schema`, schema);
   });
   afterAll(async () => {
     await pgjs?.end();
