@@ -64,8 +64,7 @@ function HrChart({ samples }: { samples: number[] }) {
   );
 }
 
-const actionBtn =
-  "rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50";
+const actionBtn = "oui-button oui-button-tonal";
 
 /**
  * A workout row with an on-demand heart-rate chart and, for in-flight (pending)
@@ -303,9 +302,9 @@ export function WorkoutRow({
   } as const;
 
   return (
-    <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-base/60" : ""}`}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+    <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-canvas/60" : ""}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-40 flex-1">
           <div className="truncate text-sm font-medium text-text">{item.title || "Untitled workout"}</div>
           <div className="mt-0.5 text-xs text-text-muted">
             {fmtDate(item.when)}
@@ -404,7 +403,7 @@ export function WorkoutRow({
               type="button"
               onClick={resync}
               disabled={acting}
-              className="rounded-lg bg-teal/20 px-3 py-1.5 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+              className="oui-button oui-button-primary"
             >
               {acting ? "Resyncing…" : "Resync"}
             </button>
@@ -432,7 +431,7 @@ export function WorkoutRow({
               type="button"
               onClick={unsync}
               disabled={acting}
-              className="rounded-lg bg-danger/15 px-3 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-danger/25 disabled:opacity-50"
+              className="oui-button oui-button-danger"
             >
               {acting ? "Working…" : "Unsync"}
             </button>
@@ -466,7 +465,7 @@ export function WorkoutRow({
               type="button"
               onClick={() => resolve("mark-synced")}
               disabled={acting}
-              className="rounded-lg border border-warm/40 bg-warm-bg px-3 py-1.5 text-xs font-medium text-warm transition-colors hover:bg-warm-dim/40 disabled:opacity-50"
+              className="oui-button oui-button-tonal"
             >
               {acting ? "Working…" : "Mark as synced"}
             </button>
@@ -474,7 +473,7 @@ export function WorkoutRow({
               type="button"
               onClick={() => resolve("skip")}
               disabled={acting}
-              className="rounded-lg bg-surface-active px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-border disabled:opacity-50"
+              className="oui-button oui-button-tonal"
             >
               Skip
             </button>
@@ -483,7 +482,7 @@ export function WorkoutRow({
               onClick={abandon}
               disabled={acting}
               title="Drop the stuck attempt so it can be retried later"
-              className="rounded-lg px-3 py-1.5 text-xs font-medium text-text-muted underline-offset-2 transition-colors hover:text-text-secondary hover:underline disabled:opacity-50"
+              className="oui-button oui-button-text"
             >
               Abandon
             </button>
@@ -521,7 +520,7 @@ export function WorkoutRow({
                   type="button"
                   onClick={retry}
                   disabled={acting}
-                  className="rounded-lg bg-teal/20 px-3 py-1.5 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+                  className="oui-button oui-button-primary"
                 >
                   {acting ? "Retrying…" : "Confirm re-upload"}
                 </button>

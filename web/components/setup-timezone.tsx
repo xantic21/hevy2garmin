@@ -69,20 +69,22 @@ export function SetupTimezone({ current }: { current: string | null }) {
         3am once Garmin passes it to Strava. Prefilled from your browser when empty.
       </p>
       <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="setup-timezone" className="w-full text-sm font-semibold text-text">
+          Timezone (IANA)
+        </label>
         <input
           ref={ref}
           id="setup-timezone"
           type="text"
           defaultValue={current ?? ""}
           placeholder="e.g. Europe/Athens"
-          aria-label="Timezone (IANA)"
-          className="min-w-[16rem] flex-1 rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
+          className="min-w-0 flex-1 basis-64 rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
         />
         <button
           type="button"
           onClick={save}
           disabled={busy}
-          className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+          className="oui-button oui-button-tonal"
         >
           {busy ? "Saving…" : "Save"}
         </button>

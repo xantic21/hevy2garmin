@@ -102,12 +102,12 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
               : `Preview all counts what would sync. Sync all uploads every pending workout${onServer ? " now, on this server" : " (via the scheduled job when deployed)"}.`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => run(false)}
             disabled={busy !== null}
-            className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+            className="oui-button oui-button-tonal"
           >
             {busy === "preview" ? "Checking…" : "Preview all"}
           </button>
@@ -117,17 +117,17 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
               onClick={() => setConfirm(true)}
               disabled={busy !== null || !ready}
               title={ready ? undefined : "Connect Hevy and Garmin first"}
-              className="rounded-lg bg-teal/20 px-3 py-1.5 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+              className="oui-button oui-button-primary"
             >
               Sync all
             </button>
           ) : (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => run(true)}
                 disabled={busy !== null}
-                className="rounded-lg bg-teal/30 px-3 py-1.5 text-sm font-medium text-teal transition-colors hover:bg-teal/40 disabled:opacity-50"
+                className="oui-button oui-button-primary"
               >
                 {busy === "live" ? "Starting…" : "Confirm sync all"}
               </button>
@@ -135,7 +135,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
                 type="button"
                 onClick={() => setConfirm(false)}
                 disabled={busy !== null}
-                className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+                className="oui-button oui-button-tonal"
               >
                 Cancel
               </button>

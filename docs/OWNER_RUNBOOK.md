@@ -26,12 +26,13 @@ database. Every strict safeguard stays in place.
 on `main` reaches it without a `GO Deploy` (block D). The Python package is not
 deployed.
 
-**On `main`, waiting for the next approved deployment** (as of 22.12.2026):
+**On `main`, waiting for the next approved deployment** (as of 23.12.2026):
 
 | What | Effect in production today |
 | --- | --- |
 | Security: semver 7.8.5 → 7.8.6 in `web/` (#39, GHSA-rfgr-cjwv-66j6) | None reachable: only `sharp` uses it there, never with request data |
 | Sync reliability (bounded Hevy retries, a retry for workouts where nothing was sent, a run stops when Garmin cannot be read) | Production still behaves as before |
+| Surface: light and dark mode, larger text, 48 px targets, five-entry phone navigation, own confirmation dialogs | Production still shows the previous surface |
 
 Changes to documentation and CI need no deployment.
 Update this section with each release and each merge that changes the web runtime.
@@ -129,6 +130,14 @@ A merge to `main` changes no production deployment, because Vercel's Git deploym
 | 5 | Claude | One comment on the pull request with the five results, the rollback candidate, the GO comment's id, `performed_via_github_app`, `created_at`, `updated_at` and `body_sha256` (the SHA-256 of the body read in step 2), and the build it actually executed: the commit and the deployment id (henning-hub `ACCEPTANCE_POLICY.md`, rule 4) |
 
 Rolling back works as described in the next section: in Vercel, promote the recorded rollback candidate.
+
+### After a deployment: your check on the device
+
+1. Open the dashboard on your phone and sign in.
+2. **Status:** the Strict panel says **Ready**, and the pages load without an error.
+3. **One sync,** if a workout is waiting: **Preview**, then **Sync now**, and look at the activity in Garmin Connect.
+4. **One refused action:** Recent merges → **Restore original…**, type a wrong text and confirm. Nothing is sent, and the dashboard says so.
+5. **Result:** your own comment on the merged pull request, for example "checked on the device: ok".
 
 ## Stop and roll back (any time)
 

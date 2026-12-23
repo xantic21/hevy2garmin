@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useDialog } from "@/components/use-dialog";
 
 interface CategoryOption {
   id: number;
@@ -115,8 +116,8 @@ function MappingFields({
           </button>
         </div>
       )}
-      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-      <div className="flex-1">
+      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="sm:min-w-48 sm:flex-1">
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-name">
           Hevy exercise name (exact)
         </label>
@@ -162,7 +163,7 @@ function MappingFields({
       <button
         type="submit"
         disabled={busy}
-        className="rounded-lg bg-teal/20 px-4 py-2 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+        className="oui-button oui-button-primary"
       >
         {busy ? "Saving…" : "Save"}
       </button>
@@ -183,9 +184,11 @@ function MappingFields({
 export function DeleteMappingButton({ hevyName }: { hevyName: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [dialog, ask] = useDialog();
 
   async function remove() {
-    if (!confirm(`Delete custom mapping for "${hevyName}"?`)) return;
+    const ok = await ask({ title: "Delete mapping?", text: `Delete custom mapping for "${hevyName}"?`, confirmLabel: "Delete mapping", danger: true });
+    if (ok === null) return;
     setBusy(true);
     try {
       await fetch(withBasePath("/api/mapping/delete"), {
@@ -200,13 +203,11 @@ export function DeleteMappingButton({ hevyName }: { hevyName: string }) {
   }
 
   return (
-    <button
-      type="button"
-      onClick={remove}
-      disabled={busy}
-      className="rounded-lg border border-danger/30 px-3 py-1 text-xs font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
-    >
-      {busy ? "…" : "Delete"}
-    </button>
+    <>
+      {dialog}
+      <button type="button" onClick={remove} disabled={busy} className="oui-button oui-button-danger">
+        {busy ? "…" : "Delete"}
+      </button>
+    </>
   );
 }

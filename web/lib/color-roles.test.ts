@@ -1,13 +1,8 @@
 /**
- * Form fields show where they are only by their edge, so that edge needs 3:1
- * against the surface it sits on (WCAG 1.4.11 non-text contrast). The hairline
- * token --color-border (#d6e1dc, 1.34:1 on white) is right for dividers and
- * card edges and wrong for a field; fields use --color-border-input instead.
- *
- * Two checks: the token's contrast is computed from styles/xantform.css itself,
- * so retuning the palette cannot silently break it; and every bordered
- * <input>, <select> and <textarea> in app/ and components/ uses that token,
- * fail-closed (a className this check cannot resolve is a violation).
+ * The colour roles of styles/xantform.css, measured in both modes: text 4.5:1,
+ * field edges and focus 3:1 (WCAG 1.4.3 and 1.4.11). A field shows where it is
+ * only by its edge, so every bordered <input>, <select> and <textarea> uses the
+ * input-border token, fail-closed. No colour value lives outside the token set.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -16,10 +11,13 @@ import { describe, expect, it } from "vitest";
 const ROOT = path.resolve(__dirname, "..");
 const CSS = readFileSync(path.join(ROOT, "styles/xantform.css"), "utf8");
 
-export function token(name: string, css = CSS): string {
-  const m = new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(css);
+export type Mode = "light" | "dark";
+export const MODES: Mode[] = ["light", "dark"];
+
+export function token(name: string, mode: Mode = "light", css = CSS): string {
+  const m = new RegExp(`--color-${name}:\\s*light-dark\\((#[0-9a-fA-F]{6}),\\s*(#[0-9a-fA-F]{6})\\)\\s*;`).exec(css);
   if (!m) throw new Error(`--color-${name} not found`);
-  return m[1].toLowerCase();
+  return m[mode === "light" ? 1 : 2].toLowerCase();
 }
 
 /** WCAG 2.x relative luminance of a #rrggbb colour. */
@@ -36,20 +34,37 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// The surfaces a field or its card sits on.
-const SURFACES = ["surface", "surface-elevated", "base", "surface-hover", "surface-active", "teal-bg", "warm-bg"];
+const SURFACES = ["surface", "surface-elevated", "surface-subtle", "canvas", "surface-hover", "surface-active", "teal-bg", "warm-bg"];
+const TEXT = ["text", "text-secondary", "text-muted", "text-faint", "teal", "success", "warning", "danger", "warm", "indigo", "lime"];
+/** Text on its own area, and the filled buttons. */
+const PAIRS: [string, string][] = [
+  ["on-accent", "teal"],
+  ["on-accent", "teal-light"],
+  ["teal", "teal-bg"],
+  ["teal", "teal-hover"],
+  ["success", "success-bg"],
+  ["warning", "warning-bg"],
+  ["warning", "warm-bg"],
+  ["danger", "danger-bg"],
+];
 
-describe("the input-border token", () => {
-  it.each(SURFACES)("has 3:1 or more against --color-%s", (surface) => {
-    expect(contrast(token("border-input"), token(surface))).toBeGreaterThanOrEqual(3);
+describe.each(MODES)("the colour roles, %s", (mode) => {
+  it.each(SURFACES)("the field edge and the focus ring have 3:1 on --color-%s", (surface) => {
+    expect(contrast(token("border-input", mode), token(surface, mode))).toBeGreaterThanOrEqual(3);
+    expect(contrast(token("accent-signal", mode), token("surface", mode))).toBeGreaterThanOrEqual(3);
   });
 
-  it("leaves the divider hairline as it is (and it would fail as a field edge)", () => {
-    expect(token("border")).toBe("#d6e1dc");
-    expect(contrast(token("border"), token("surface"))).toBeLessThan(3);
+  it.each(TEXT)("--color-%s reads as text (4.5:1) on canvas and card", (role) => {
+    for (const surface of ["canvas", "surface"]) expect(contrast(token(role, mode), token(surface, mode))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("computes contrast the WCAG way (known pairs)", () => {
+  it.each(PAIRS)("--color-%s reads on --color-%s", (text, area) => {
+    expect(contrast(token(text, mode), token(area, mode))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("contrast", () => {
+  it("is computed the WCAG way (known pairs)", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 5);
     expect(contrast("#d6e1dc", "#ffffff")).toBeCloseTo(1.34, 2);
     expect(contrast("#14201c", "#ffffff")).toBeCloseTo(16.8, 1);
@@ -139,5 +154,23 @@ describe("every bordered form field uses the input-border token", () => {
     expect(fieldBorderViolations('<textarea onChange={(e) => x(e)} className="border border-border" />')).toHaveLength(1);
     expect(fieldBorderViolations("<input className={cn(a, b)} />")).toEqual(["unreadable className: <input className={cn(a, b)} />"]);
     expect(fieldBorderViolations("<input className={`${missing} border`} />")).toHaveLength(1);
+  });
+});
+
+describe("app/ and components/ use roles, not values", () => {
+  // Heart rate keeps its data colour (C-4 of the UI rules).
+  const DATA = ["#ef4444", "rgba(239,68,68"];
+
+  it.each(["app", "components"].flatMap((d) => sources(path.join(ROOT, d))).map((f) => [path.relative(ROOT, f), f]))("%s", (_rel, file) => {
+    const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, " ").replace(/\s*,\s*/g, ",");
+    const values = code.match(/#[0-9a-fA-F]{6}\b|\brgba?\(\d+,\d+,\d+/g) ?? [];
+    expect(values.filter((v) => !DATA.includes(v.toLowerCase()))).toEqual([]);
+  });
+
+  it("no browser dialog: the product's own dialog asks", () => {
+    for (const file of ["app", "components"].flatMap((d) => sources(path.join(ROOT, d)))) {
+      const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, " ");
+      expect(code, path.relative(ROOT, file)).not.toMatch(/\bwindow\.(alert|confirm|prompt)\b|(^|[^.\w])(alert|confirm|prompt)\(/m);
+    }
   });
 });

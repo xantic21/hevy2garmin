@@ -6,7 +6,7 @@ vi.mock("@/lib/db", () => ({ getDb: () => db.sql }));
 
 import { GET } from "./route";
 
-/** GET /api/workouts, which the Expo app reads, carries resynced_at (#709). */
+/** GET /api/workouts carries resynced_at (#709). */
 const row = (over: Record<string, unknown> = {}) => ({
   hevy_id: "w1",
   title: "Push",

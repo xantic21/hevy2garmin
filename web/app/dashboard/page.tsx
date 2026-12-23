@@ -281,7 +281,7 @@ export default async function DashboardPage() {
           </p>
           <a
             href={withBasePath("/setup")}
-            className="rounded-lg border border-warm/40 bg-warm-bg px-3 py-1.5 text-xs font-medium text-warm transition-colors hover:bg-warm-dim/40"
+            className="oui-button oui-button-tonal"
           >
             {!data.garminConnected ? "Connect Garmin" : "Connect Hevy"} →
           </a>
@@ -289,7 +289,7 @@ export default async function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <section className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
         <StatCard label="On Garmin" value={data.totalSynced} accent="text-teal" />
         <StatCard label="Marked synced" value={data.markedSynced} accent="text-warm" />
         <StatCard label="Skipped" value={data.skipped} accent="text-text-muted" />
@@ -307,7 +307,7 @@ export default async function DashboardPage() {
                 {data.routinesSynced} synced · {data.routinesScheduled} scheduled
               </p>
             </div>
-            <a href={withBasePath("/routines")} className="text-xs font-medium text-teal underline">
+            <a href={withBasePath("/routines")} className="inline-flex min-h-12 items-center text-xs font-medium text-teal underline">
               Manage →
             </a>
           </div>
@@ -344,10 +344,10 @@ export default async function DashboardPage() {
 
       {/* Recent synced workouts */}
       <section className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-text">Recent workouts</h2>
           {data.recent.length > 0 && (
-            <a href={withBasePath("/history")} className="text-xs font-medium text-teal underline">
+            <a href={withBasePath("/history")} className="oui-button oui-button-text">
               All →
             </a>
           )}

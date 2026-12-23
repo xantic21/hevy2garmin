@@ -9,8 +9,9 @@
  * signed-in /api/strict/* routes; the two that can change Garmin (restore) or
  * re-enable writes (lift the stop) need an explicit typed confirmation.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useDialog } from "@/components/use-dialog";
 
 export interface StrictStatusView {
   mode: "strict_inplace";
@@ -65,6 +66,10 @@ const RESTORE_PROMPT: Record<RestoreSource, string> = {
   pre_write: "This writes the verified pre-write backup (the activity as it was just before this write) back to Garmin and reads it back.",
 };
 
+export function restorePrompt(journalId: string, source: RestoreSource): string {
+  return `${RESTORE_PROMPT[source]}\nType RESTORE ${journalId} to confirm.`;
+}
+
 /**
  * The restore request body, or null when the operator stopped: no source
  * chosen (Cancel), or a typed phrase other than RESTORE <id>. Null sends
@@ -76,7 +81,7 @@ export function restoreBody(
   ask: (message: string) => string | null,
 ): { journalId: string; source: RestoreSource; confirm: string } | null {
   if (source !== "original" && source !== "pre_write") return null;
-  const typed = ask(`${RESTORE_PROMPT[source]}\nType RESTORE ${journalId} to confirm.`);
+  const typed = ask(restorePrompt(journalId, source));
   return typed === `RESTORE ${journalId}` ? { journalId, source, confirm: typed } : null;
 }
 
@@ -95,7 +100,7 @@ export function RestoreChoice({
   onChoose: (source: RestoreSource | null) => void;
 }) {
   return (
-    <div role="group" aria-label={`Restore journal ${journalId}`} className="flex w-full flex-col gap-2 rounded-2xl bg-base/70 px-4 py-3">
+    <div role="group" aria-label={`Restore journal ${journalId}`} className="flex w-full flex-col gap-2 rounded-2xl bg-canvas/70 px-4 py-3">
       <p className="t-caption text-text-secondary">Which backup goes back to Garmin? You type a confirmation next; the restore is checked by read-back.</p>
       <ul className="t-caption list-disc pl-4 text-text-muted">
         <li>Original: the watch&apos;s own sets, name and description. Everything strict mode wrote is undone.</li>
@@ -131,7 +136,7 @@ function Fact({ label, value, tone }: { label: string; value: string; tone: "ok"
   const toneClass =
     tone === "ok" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-danger" : "text-text-secondary";
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-base/70 px-4 py-3">
+    <div className="flex flex-col gap-1 rounded-2xl bg-canvas/70 px-4 py-3">
       <span className="t-eyebrow">{label}</span>
       <span className={`text-sm font-semibold ${toneClass}`}>{value}</span>
     </div>
@@ -144,6 +149,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [audit, setAudit] = useState<AuditReport | null>(null);
   const [restoreChoice, setRestoreChoice] = useState<string | null>(null);
+  const [dialog, ask] = useDialog();
 
   const refresh = useCallback(async () => {
     const res = await fetch(withBasePath("/api/strict/status"), { cache: "no-store" });
@@ -164,6 +170,19 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     }
   }
 
+  // A message can sit far below the button that caused it: bring it into view,
+  // also when the same text appears again.
+  const messageRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // Braces: scrollIntoView returns a promise in newer browsers, which is no cleanup.
+    messageRef.current?.scrollIntoView({ block: "center" });
+  }, [message]);
+
+  /** Says why a confirmed dialog did nothing; a cancelled one stays silent. */
+  const refused = (typed: string | null) => {
+    if (typed !== null) setMessage({ kind: "error", text: "Nothing was sent: the confirmation text did not match." });
+  };
+
   const reconcile = (id: string) =>
     act(`reconcile-${id}`, async () => {
       const d = await post("/api/strict/reconcile", { journalId: id });
@@ -171,10 +190,19 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return `Journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}. Read-back only; nothing was written to Garmin.`;
     });
 
-  const restore = (id: string, source: RestoreSource | null) => {
-    setRestoreChoice(null);
-    const body = restoreBody(id, source, (message) => window.prompt(message));
+  const restore = async (id: string, source: RestoreSource | null) => {
+    if (!source) {
+      // The choice closes: the focus goes back to the button that opened it.
+      document.getElementById(`restore-toggle-${id}`)?.focus();
+      return setRestoreChoice(null);
+    }
+    // The choice stays open until something is sent, so Cancel and Escape give
+    // the focus back to the button that asked.
+    const typed = await ask({ title: "Restore to Garmin", text: restorePrompt(id, source), field: "Confirmation", confirmLabel: "Restore", danger: true });
+    if (typed !== `RESTORE ${id}`) refused(typed);
+    const body = restoreBody(id, source, () => typed);
     if (!body) return; // Cancel, or the phrase was not typed: nothing is sent.
+    setRestoreChoice(null);
     void act(`restore-${id}`, async () => {
       const d = await post("/api/strict/restore", body);
       const r = d.result as { status: string; reason: string | null };
@@ -197,8 +225,8 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return `Evidence for activity ${activityId}: verdict ${bundle.verdict.ok ? "OK" : "NOT OK"} (${bundle.verdict.expected}). Read-only; nothing was written.`;
     });
 
-  const resolve = (id: string) => {
-    const note = window.prompt("What did you check, and what is the activity's state now? (kept in the journal)");
+  const resolve = async (id: string) => {
+    const note = await ask({ title: "Close this write", text: "What did you check, and what is the activity's state now? (kept in the journal)", field: "Your note", confirmLabel: "Mark reviewed" });
     if (!note?.trim()) return;
     void act(`resolve-${id}`, async () => {
       const d = await post("/api/strict/resolve", { journalId: id, note });
@@ -212,18 +240,18 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       return "All strict writes are stopped.";
     });
 
-  const lift = () => {
-    const typed = window.prompt("Lift the stop switch? Live merges become possible again. Type UNFREEZE to confirm.");
-    if (typed !== "UNFREEZE") return;
+  const lift = async () => {
+    const typed = await ask({ title: "Lift the stop switch?", text: "Live merges become possible again. Type UNFREEZE to confirm.", field: "Confirmation", confirmLabel: "Lift the stop", danger: true });
+    if (typed !== "UNFREEZE") return refused(typed);
     void act("lift", async () => {
       const d = await post("/api/strict/freeze", { frozen: false, confirm: typed });
       return d.frozen === false ? "Stop lifted." : `Still stopped: ${String(d.reason ?? "")}`;
     });
   };
 
-  const encrypt = () => {
-    const typed = window.prompt("Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.");
-    if (typed !== "ENCRYPT") return;
+  const encrypt = async () => {
+    const typed = await ask({ title: "Encrypt stored credentials?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
+    if (typed !== "ENCRYPT") return refused(typed);
     void act("encrypt", async () => {
       const d = await post("/api/strict/credentials", { confirm: typed });
       const r = d.result as { encrypted: string[]; rotated: string[]; failed: string[] };
@@ -262,6 +290,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
   return (
     <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5">
+      {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span className="t-eyebrow">Protection</span>
@@ -273,13 +302,13 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         </div>
         <span
           role="status"
-          className={`oui-pill ${stopped ? "bg-[#fdecea] text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-teal"}`}
+          className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-teal"}`}
         >
           {stopped ? "Writes stopped" : status.writeBlock.blocked ? "Writes blocked" : "Ready"}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
         <Fact label="Network firewall" value={status.firewall.installed ? `On · ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
         <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
         <Fact
@@ -373,6 +402,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                         type="button"
                         className="oui-button oui-button-danger"
                         disabled={busy !== null}
+                        id={`restore-toggle-${e.id}`}
                         aria-expanded={restoreChoice === e.id}
                         onClick={() => setRestoreChoice(restoreChoice === e.id ? null : e.id)}
                       >
@@ -430,7 +460,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       {message && (
-        <p role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
+        <p ref={messageRef} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
           {message.text}
         </p>
       )}

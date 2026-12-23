@@ -176,7 +176,7 @@ export default async function RoutinesPage() {
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-2 gap-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-4">
         <StatCard label="Synced routines" value={data.total} />
         <StatCard label="With a schedule" value={data.scheduled} />
       </div>

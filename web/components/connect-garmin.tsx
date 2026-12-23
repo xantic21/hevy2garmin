@@ -217,19 +217,19 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           <li>When it finishes, copy the full URL from the address bar.</li>
           <li>Paste it below and press Connect.</li>
         </ol>
-        <input
+        <label className="block text-sm font-semibold text-text">Garmin ticket URL<input
           type="text"
           value={ticketUrl}
           onChange={(e) => setTicketUrl(e.target.value)}
           placeholder="https://sso.garmin.com/sso/embed?ticket=ST-…"
-          className={inputCls}
-          aria-label="Garmin ticket URL"
-        />
+          className={`${inputCls} mt-1 font-normal`}
+         
+        /></label>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-teal/20 px-4 py-2 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+            className="oui-button oui-button-primary"
           >
             {busy ? "Connecting…" : "Connect"}
           </button>
@@ -237,7 +237,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
             type="button"
             onClick={() => { setManual(false); setError(null); }}
             disabled={busy}
-            className="text-xs text-text-muted underline hover:text-text-secondary disabled:opacity-50"
+            className="oui-button oui-button-text"
           >
             Back to password sign-in
           </button>
@@ -255,21 +255,20 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           This Garmin account uses two-factor authentication. Enter the
           verification code from your authenticator app or SMS.
         </p>
-        <input
+        <label className="block text-sm font-semibold text-text">Verification code<input
           type="text"
           inputMode="numeric"
           autoComplete="one-time-code"
           value={mfaCode}
           onChange={(e) => setMfaCode(e.target.value)}
-          placeholder="Verification code"
-          className={inputCls}
-          aria-label="Verification code"
-        />
+          className={`${inputCls} mt-1 font-normal`}
+         
+        /></label>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={busy} className="rounded-lg bg-teal/20 px-4 py-2 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="oui-button oui-button-primary">
             {busy ? "Verifying…" : "Verify code"}
           </button>
-          <button type="button" onClick={() => { setSessionId(null); setMfaCode(""); setError(null); }} disabled={busy} className="text-xs text-text-muted underline hover:text-text-secondary disabled:opacity-50">
+          <button type="button" onClick={() => { setSessionId(null); setMfaCode(""); setError(null); }} disabled={busy} className="oui-button oui-button-text">
             Start over
           </button>
           {error && <span className="text-xs text-danger" role="alert">{error}</span>}
@@ -289,10 +288,10 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
       <p className={`text-xs ${loginService === "none" ? "text-warning" : "text-text-muted"}`} role={loginService === "none" ? "note" : undefined}>
         {loginServiceText(loginService)}
       </p>
-      <input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Garmin email" className={inputCls} aria-label="Garmin email" />
-      <input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Garmin password" className={inputCls} aria-label="Garmin password" />
+      <label className="block text-sm font-semibold text-text">Garmin email<input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} mt-1 font-normal`} /></label>
+      <label className="block text-sm font-semibold text-text">Garmin password<input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} mt-1 font-normal`} /></label>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy} className="rounded-lg bg-teal/20 px-4 py-2 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="oui-button oui-button-primary">
           {busy ? "Connecting…" : "Connect Garmin"}
         </button>
         {okMsg && <span className="text-xs text-success">{okMsg}</span>}
@@ -301,7 +300,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
       <p className="text-xs text-text-muted">
         Two-factor accounts are supported. Having trouble, or Garmin asking for a
         captcha?{" "}
-        <button type="button" onClick={() => { setManual(true); setError(null); }} className="text-teal underline">
+        <button type="button" onClick={() => { setManual(true); setError(null); }} className="oui-button oui-button-text">
           Sign in on Garmin&apos;s site instead
         </button>
         .

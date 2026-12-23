@@ -38,7 +38,7 @@ test.describe("dashboard smoke (no database, password auth)", () => {
   test("every nav destination is reachable by clicking the nav", async ({ page }) => {
     // goto() proves a route renders; it says nothing about whether a user can
     // get there. Walk the nav itself so a broken Link, a wrong href or a nav
-    // that fails to render is caught. Both bars carry the same seven items and
+    // that fails to render is caught. The desktop bar has seven items, the phone bar five, and
     // CSS shows exactly one, so scope to the visible nav to stay correct on the
     // desktop and mobile projects alike.
     await page.goto("/login");
@@ -56,19 +56,29 @@ test.describe("dashboard smoke (no database, password auth)", () => {
     ];
 
     for (const [label, path] of destinations) {
-      // Not an exact name match: the mobile bar composes each link from an icon
-      // span and a label span, so its accessible name is "≡ Workouts" while the
-      // desktop bar's is "Workouts". Substring matching covers both, and no two
-      // labels are substrings of one another.
-      await page
-        .locator("nav:visible")
-        .getByRole("link", { name: label })
-        .click();
+      const nav = page.locator("nav:visible").getByRole("link", { name: label });
+      if (await nav.count()) await nav.click();
+      else {
+        await page.locator("nav:visible").getByRole("link", { name: "Settings" }).click();
+        await page.getByRole("main").getByRole("link", { name: label, exact: true }).click();
+      }
       await expect(page, `nav "${label}" should land on ${path}`).toHaveURL(
         new RegExp(`${path}$`),
       );
       await expect(page.locator("h1").first()).toBeVisible();
     }
+  });
+
+  test("an unknown address shows the product's page, and the colour choice is applied before paint", async ({ page }) => {
+    await page.goto("/login");
+    await signIn(page, "test-pw");
+    await expect(page).toHaveURL(/\/dashboard/);
+    await page.goto("/nowhere");
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await page.evaluate(() => localStorage.setItem("h2g-theme", "dark"));
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(20, 27, 27)");
   });
 
   test("a wrong password stays on login with an error", async ({ page }) => {

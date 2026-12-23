@@ -160,7 +160,7 @@ export default async function SetupPage() {
 
       {/* Hevy */}
       <section className="mb-6 rounded-xl border border-border bg-surface-elevated p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text">Hevy</h2>
           <StatusDot connected={hevyConnected} />
         </div>
@@ -174,7 +174,7 @@ export default async function SetupPage() {
 
       {/* Garmin */}
       <section className="rounded-xl border border-border bg-surface-elevated p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text">Garmin Connect</h2>
           <StatusDot connected={garminConnected} />
         </div>
@@ -193,7 +193,7 @@ export default async function SetupPage() {
           and first-time users should not meet a text field before the two
           connections that actually gate everything. */}
       <section className="mt-6 rounded-xl border border-border bg-surface-elevated p-5">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text">Timezone</h2>
           <StatusDot connected={data.timezone !== null} labels={["Set", "Not set"]} tone="bg-text-muted" />
         </div>

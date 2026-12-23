@@ -33,8 +33,7 @@ const DECISION_LABEL: Record<string, string> = {
   no_candidates: "No longer a candidate",
 };
 
-const btn =
-  "rounded-lg border border-border px-2.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50";
+const btn = "oui-button oui-button-tonal";
 
 function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
   const router = useRouter();
@@ -95,7 +94,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
                 if (p && !("refusal" in confirmablePlan(p))) setConfirm(true);
               }}
               disabled={busy !== null}
-              className="rounded-lg bg-teal/20 px-2.5 py-1 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50"
+              className="oui-button oui-button-primary"
             >
               Sync
             </button>
@@ -105,7 +104,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
                 type="button"
                 onClick={() => run(true)}
                 disabled={busy !== null}
-                className="rounded-lg bg-teal/30 px-2.5 py-1 text-xs font-medium text-teal transition-colors hover:bg-teal/40 disabled:opacity-50"
+                className="oui-button oui-button-primary"
               >
                 {busy === "live" ? "Syncing…" : "Confirm"}
               </button>

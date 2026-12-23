@@ -44,9 +44,13 @@ Recorded by the single writer of `migration/strict-inplace-20261127`. The inputs
 | 7 auth, credentials, schema, backup/restore, migration, rollback on synthetic data; #473/#475 | qualified on synthetic data; the Python CLI's `config.json` (Hevy key, Garmin credentials) is written owner-only and atomically (PES HEVY2GARMIN-F04) | `web/lib/db-qualification.db.test.ts`, login hardening, CI production checks, `src/hevy2garmin/config.py` with `tests/test_config.py` and controls P01–P04 |
 | 8 adversarial tests, CI incl. exact runtime, synthetic Postgres and integration | implemented | `typescript/tests/strict/*`, `web/**/*.strict.test.ts`, `*.db.test.ts` |
 | 9 isolated staging, one approved real activity, separate activation | E **done** (synthetic, separate Vercel Hobby project with its own Neon project; re-rehearsed 38/38 on every code candidate; isolation verified independently; production unchanged). F **retired** by owner amendment (28.11.2026): the approved real activity is the first manual sync after the cutover. G **done** (29.11.2026). Step 1, cutover with manual sync only: the first manual merge was accepted by the owner. Step 2, automatic sync: enabled by the owner's separate GO, released in code only after a verified manual merge | STRICT_OPERATIONS.md §7a, §8, §14; [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md); history [STRICT_GATE_F.md](STRICT_GATE_F.md) |
-| 10 follow-ups | partly | dashboard redesign done; accessible mobile dashboard: automated axe WCAG 2.1 A/AA checks of every page's initial state and 320 px reflow, 0 violations, gated in CI ([PES_EVIDENCE.md](PES_EVIDENCE.md)); a manual screen-reader pass is not done; Expo SDK major and mapping coverage growth remain |
+| 10 follow-ups | partly | dashboard redesign done; accessible mobile dashboard: automated axe WCAG 2.1 A/AA checks of every page's initial state and 320 px reflow, 0 violations, gated in CI ([PES_EVIDENCE.md](PES_EVIDENCE.md)); a manual screen-reader pass is not done; mapping coverage growth remains |
 
 ## Upstream ports
+
+Rhythm (owner decision of 04.12.2026): at most one qualified port a month, which
+bundles all upstream engine releases since the last one and is filtered by the
+strict contract.
 
 This fork does not carry the Expo app in `universal/` (removed on 23.12.2026;
 upstream keeps it, and it stays in this repository's history). A port therefore

@@ -9,6 +9,7 @@ import { SettingsForm } from "@/components/settings-form";
 import { strictModeActive } from "@/lib/strict-mode";
 import { DangerZone } from "@/components/danger-zone";
 import { SessionsCard } from "@/components/sessions-card";
+import { ThemeChoiceField } from "@/components/theme-choice";
 import { ScanDuplicates } from "@/components/scan-duplicates";
 import { serverSyncSchedule } from "@/lib/server-schedule";
 import { formatDate } from "@/lib/format-date";
@@ -156,12 +157,18 @@ export default async function SettingsPage() {
       </header>
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        To connect Hevy or Garmin, or to sign in to Garmin again, use{" "}
-        <Link href="/setup" className="text-teal underline">
-          Setup
-        </Link>
-        . Everything below is editable here.
+        To connect Hevy or Garmin, or to sign in to Garmin again, use Setup. Everything below is editable here.
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Link href="/setup" className="oui-button oui-button-tonal">
+            Setup
+          </Link>
+          <Link href="/mappings" className="oui-button oui-button-tonal">
+            Mappings
+          </Link>
+        </div>
       </div>
+
+      <ThemeChoiceField />
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">

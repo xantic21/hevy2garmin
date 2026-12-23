@@ -250,7 +250,7 @@ export function SettingsForm(p: Props) {
             <input id="sf-vo2max" type="number" min={1} max={99} step={0.1} value={vo2max} onChange={(e) => setVo2max(e.target.value)} placeholder="45" className={controlCls} />
           </div>
           <div className="col-span-full flex items-center gap-3">
-            <button type="button" onClick={pullFromGarmin} disabled={pulling} className="rounded-lg border border-border px-3 py-1.5 text-xs text-text disabled:opacity-50">{pulling ? "Pulling…" : "Pull from Garmin"}</button>
+            <button type="button" onClick={pullFromGarmin} disabled={pulling} className="oui-button oui-button-tonal">{pulling ? "Pulling…" : "Pull from Garmin"}</button>
             {pullMsg && <span className="text-xs text-text-muted">{pullMsg}</span>}
           </div>
         </div>
@@ -272,16 +272,16 @@ export function SettingsForm(p: Props) {
             logged older sessions in Garmin by hand. Leave it empty to consider your whole Hevy history.
           </p>
         </div>
-        <button type="button" onClick={() => setShowCalc((v) => !v)} className="mt-2 text-xs text-teal underline">
+        <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-2">
           {showCalc ? "Hide" : "How are calories calculated?"}
         </button>
         {showCalc && (
           <div className="mt-2 rounded-lg border border-border bg-surface p-3 text-xs text-text-secondary">
             <p>Calories use the Keytel (2005) heart-rate equation, per minute:</p>
-            <p className="my-1 font-mono text-[11px] text-text">
+            <p className="my-1 font-mono text-xs break-words text-text">
               male: (−55.0969 + 0.6309·HR + 0.1988·wt + 0.2017·age) / 4.184
             </p>
-            <p className="font-mono text-[11px] text-text">
+            <p className="font-mono text-xs break-words text-text">
               female: (−20.4022 + 0.4472·HR − 0.1263·wt + 0.074·age) / 4.184
             </p>
             <p className="mt-1">Weight, birth year, sex and VO₂max above feed this estimate.</p>
@@ -317,7 +317,7 @@ export function SettingsForm(p: Props) {
 
       {/* Advanced */}
       <div>
-        <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="text-sm font-semibold text-text underline">
+        <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="oui-button oui-button-text">
           {showAdvanced ? "▾ Advanced" : "▸ Advanced"}
         </button>
         {showAdvanced && (
@@ -365,7 +365,7 @@ export function SettingsForm(p: Props) {
       </div>
 
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={busy} className="rounded-lg bg-teal/20 px-4 py-2 text-sm font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="oui-button oui-button-primary">
           {busy ? "Saving…" : "Save settings"}
         </button>
         {saved && <span className="text-xs text-success">Saved.</span>}

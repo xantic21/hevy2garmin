@@ -74,8 +74,7 @@ async function readDeployedCommit(): Promise<string | null> {
 }
 
 const link = "font-medium text-teal underline";
-const button =
-  "rounded-lg bg-teal/20 px-3 py-1.5 text-xs font-medium text-teal transition-colors hover:bg-teal/30 disabled:opacity-60";
+const button = "oui-button oui-button-primary";
 
 export function UpdateBannerView({
   banner,
@@ -143,7 +142,7 @@ export function UpdateBannerView({
             See what&apos;s new
           </a>
         )}
-        <button type="button" onClick={onDismiss} className="text-xs font-medium text-text-muted hover:text-text">
+        <button type="button" onClick={onDismiss} className="oui-button oui-button-text">
           Dismiss
         </button>
       </div>

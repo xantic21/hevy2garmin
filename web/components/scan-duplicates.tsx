@@ -47,7 +47,7 @@ export function ScanDuplicates() {
           type="button"
           onClick={scan}
           disabled={busy}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-active disabled:opacity-50"
+          className="oui-button oui-button-tonal"
         >
           {busy ? "Scanning…" : "Scan"}
         </button>

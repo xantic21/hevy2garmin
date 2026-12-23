@@ -1,6 +1,6 @@
 /**
  * The sync pipeline "how it works" diagram on the dashboard — a modern data-flow
- * visualization (glowing nodes, light particles streaming along the connectors,
+ * visualization (flat nodes, particles streaming along the connectors,
  * the HR-enrichment loop) whose colours all come from the shared soma-style
  * tokens (var(--color-*) / currentColor), so restyling soma-style centrally
  * restyles this too. No hardcoded brand hex, no external fonts.
@@ -48,7 +48,7 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
           viewBox="0 0 852 352"
           role="img"
           aria-label="Hevy fetches the workout, exercises are mapped to Garmin FIT categories, a FIT file is generated with heart-rate and calories, and it is uploaded to Garmin. In a loop, Garmin's daily heart-rate is matched to the workout and its calories are computed, feeding back into the FIT."
-          className="block h-auto w-full min-w-[600px]"
+          className="block h-auto w-full min-w-[800px]"
           style={{ fontFamily: "inherit" }}
         >
           <defs>
@@ -58,7 +58,7 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
               .pl-warm { color: var(--color-warm); }
               .pl-success { color: var(--color-success); }
               .pl-danger { color: var(--color-danger); }
-              .pl-base { fill: var(--color-base); }
+              .pl-canvas { fill: var(--color-canvas); }
               .pl-sub { fill: var(--color-text-muted); }
               .pl-cbase { stroke: var(--color-border); }
               .pl-amb { stroke: var(--color-border-subtle); }
@@ -66,13 +66,6 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
               @keyframes plflow { to { stroke-dashoffset: -14; } }
               @media (prefers-reduced-motion: reduce) { .pl-flow, .pl-particle { display: none; } }
             `}</style>
-            <filter id="pl-glow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="3.2" result="b" />
-              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <filter id="pl-soft" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="8" />
-            </filter>
           </defs>
 
           {/* ambient guide lines */}
@@ -103,7 +96,7 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
           </g>
 
           {/* streaming light particles */}
-          <g filter="url(#pl-glow)" className="pl-particle">
+          <g className="pl-particle">
             <circle r="3" className="pl-teal" fill="currentColor"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#pl-c1" /></animateMotion></circle>
             <circle r="3" className="pl-warm" fill="currentColor"><animateMotion dur="1.6s" begin="0.5s" repeatCount="indefinite"><mpath href="#pl-c2" /></animateMotion></circle>
             <circle r="3" className="pl-success" fill="currentColor"><animateMotion dur="1.6s" begin="0.9s" repeatCount="indefinite"><mpath href="#pl-c3" /></animateMotion></circle>
@@ -115,12 +108,11 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
           {/* top-row stage cards */}
           {STAGES.map((s) => (
             <g key={s.key} className={s.cls}>
-              <rect x={s.x} y="76" width={s.w} height="88" rx="16" fill="currentColor" opacity="0.13" filter="url(#pl-soft)" />
-              <rect x={s.x} y="76" width={s.w} height="88" rx="16" className="pl-base" stroke="currentColor" strokeOpacity="0.55" />
+              <rect x={s.x} y="76" width={s.w} height="88" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.55" />
               <rect x={s.x} y="76" width={s.w} height="88" rx="16" fill="currentColor" opacity="0.07" />
               <rect x={s.x} y="76" width={s.w} height="3.5" rx="1.75" fill="currentColor" />
               <text x={s.x + s.w / 2} y="118" textAnchor="middle" fontSize="17" fontWeight="700" fill={s.titleVar}>{s.title}</text>
-              <text x={s.x + s.w / 2} y="140" textAnchor="middle" fontSize="11.5" className="pl-sub">
+              <text x={s.x + s.w / 2} y="140" textAnchor="middle" fontSize="13" className="pl-sub">
                 {s.dynamic ? mapSub : s.sub}
               </text>
             </g>
@@ -128,29 +120,28 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
 
           {/* Fetch HR data (teal-light, dashed, under Garmin) */}
           <g className="pl-tealL">
-            <rect x="656" y="262" width="188" height="76" rx="16" className="pl-base" stroke="currentColor" strokeOpacity="0.4" strokeDasharray="7 4" />
+            <rect x="656" y="262" width="188" height="76" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.4" strokeDasharray="7 4" />
             <text x="750" y="296" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="var(--color-teal-light)">Fetch HR data</text>
-            <text x="750" y="316" textAnchor="middle" fontSize="11" className="pl-sub">Daily watch monitoring</text>
+            <text x="750" y="316" textAnchor="middle" fontSize="13" className="pl-sub">Daily watch monitoring</text>
           </g>
 
           {/* Match HR & calories (danger, under Generate FIT) */}
           <g className="pl-danger">
-            <rect x="440" y="262" width="188" height="76" rx="16" fill="currentColor" opacity="0.11" filter="url(#pl-soft)" />
-            <rect x="440" y="262" width="188" height="76" rx="16" className="pl-base" stroke="currentColor" strokeOpacity="0.5" />
+            <rect x="440" y="262" width="188" height="76" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.5" />
             <rect x="440" y="262" width="188" height="76" rx="16" fill="currentColor" opacity="0.06" />
             <text x="534" y="296" textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--color-danger)">Match HR &amp; calories</text>
-            <text x="534" y="316" textAnchor="middle" fontSize="10.5" className="pl-sub">~90 bpm fallback</text>
+            <text x="534" y="316" textAnchor="middle" fontSize="13" className="pl-sub">~90 bpm fallback</text>
           </g>
         </svg>
       </div>
 
       {/* legend */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal" style={{ boxShadow: "0 0 10px var(--color-teal)" }} /> Workout data
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal" /> Workout data
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-danger" style={{ boxShadow: "0 0 10px var(--color-danger)" }} /> Heart-rate enrichment
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-danger" /> Heart-rate enrichment
         </span>
         <span>
           Runs when HR fusion is on — toggle it in{" "}

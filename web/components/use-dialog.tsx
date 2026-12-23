@@ -1,0 +1,100 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export interface DialogRequest {
+  title: string;
+  text: string;
+  confirmLabel: string;
+  /** With a field label the dialog asks for text and returns it. */
+  field?: string;
+  danger?: boolean;
+}
+
+/**
+ * The product's own dialog in place of window.confirm and window.prompt. `ask`
+ * resolves with the typed text ("" without a field) on confirm, and null on
+ * Cancel or Escape. What the text must be stays with the caller.
+ */
+export function useDialog(): [React.ReactNode, (request: DialogRequest) => Promise<string | null>] {
+  const [request, setRequest] = useState<DialogRequest | null>(null);
+  const answer = useRef<((value: string | null) => void) | null>(null);
+
+  const ask = useCallback((next: DialogRequest) => {
+    answer.current?.(null);
+    setRequest(next);
+    return new Promise<string | null>((resolve) => {
+      answer.current = resolve;
+    });
+  }, []);
+
+  const close = useCallback((value: string | null) => {
+    answer.current?.(value);
+    answer.current = null;
+    setRequest(null);
+  }, []);
+
+  return [request ? <Dialog key={request.title} request={request} onClose={close} /> : null, ask];
+}
+
+export function Dialog({ request, onClose }: { request: DialogRequest; onClose: (value: string | null) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [value, setValue] = useState("");
+
+  useEffect(() => {
+    const dialog = ref.current;
+    const opener = document.activeElement as HTMLElement | null;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      // No scroll: what the answer caused (a message) may just have been brought into view.
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="oui-dialog"
+      aria-labelledby="dialog-title"
+      aria-describedby="dialog-text"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose(null);
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onClose(value);
+        }}
+      >
+        <h2 id="dialog-title" className="t-headline text-text">{request.title}</h2>
+        <p id="dialog-text" className="mt-2 whitespace-pre-line break-words text-base text-text-secondary">{request.text}</p>
+        {request.field && (
+          <label className="mt-4 block text-sm font-semibold text-text">
+            {request.field}
+            <input
+              type="text"
+              autoComplete="off"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              className="mt-1 w-full border border-border-input bg-surface px-3 font-normal text-text"
+            />
+          </label>
+        )}
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <button type="button" className="oui-button oui-button-text" onClick={() => onClose(null)}>
+            Cancel
+          </button>
+          <button type="submit" className={`oui-button ${request.danger ? "oui-button-danger" : "oui-button-primary"}`}>
+            {request.confirmLabel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
