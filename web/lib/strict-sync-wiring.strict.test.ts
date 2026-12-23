@@ -44,6 +44,28 @@ describe("a strict run", () => {
     expect(r.stopBefore).toEqual(new Date("2026-12-01T00:00:00Z"));
   });
 
+  /** A database where reading `key` (or the custom mappings) fails. */
+  const failing = (key: string, code?: string) =>
+    (async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (values.includes(key) || strings.join("").includes(key)) throw Object.assign(new Error("database is down"), { code });
+      return [];
+    }) as never;
+
+  it.each(["display_units", "merge_settings", "hr_fusion", "user_profile", "timing", "custom_mappings"])(
+    "stops, and builds nothing for the engine, when %s cannot be read",
+    async (key) => {
+      engine.mockClear();
+      await expect(runStrictSync(failing(key), { dryRun: true, trigger: "manual", fetchWorkouts: async () => [] } as never)).rejects.toThrow("database is down");
+      expect(engine).not.toHaveBeenCalled();
+    },
+  );
+
+  it("takes a table that does not exist yet as nothing saved", async () => {
+    engine.mockClear();
+    await runStrictSync(failing("custom_mappings", "42P01"), { dryRun: true, trigger: "manual", fetchWorkouts: async () => [] } as never);
+    expect(engine).toHaveBeenCalledOnce();
+  });
+
   it("does not limit a resync by the start date", async () => {
     const r = await run({ resync: true });
     expect(r.ids).toEqual(["new", "old"]);

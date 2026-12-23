@@ -34,7 +34,8 @@ Routines stay read-only, and upstream's Hevy photo upload is not included.
 
 ### Fixed
 
-- Routine titles and exercise names in the device's language are hyphenated instead of cut mid-word at large text.
+- A strict run stops when the saved sync settings or custom mappings cannot be read, instead of running with defaults. A sets write refused with 401 stays a refusal when the token refresh then fails.
+- Routine titles and the user's own exercise names are hyphenated in the device's language instead of cut mid-word at large text.
 - Restore: when Garmin's answer to the sets write is lost, the restore reads the activity back and, if the restored sets are there, still puts the old name and description back instead of ending in review. The sets are not sent again, and nothing more is written if the read-back fails or differs.
 - With a sync start date set, listing candidates no longer reads the whole Hevy history. The fetch walked every page (10 workouts a page, a 1 s pause after each call) and filtered by the date afterwards, so a history of about 480 workouts took 50 to 70 seconds on every view that lists candidates, long enough that the Workouts page and Preview looked empty. `fetchAllWorkouts` now takes the start date and stops at the first page whose workouts all started before it. It keeps paging when a page is not newest-first or has a workout without a readable start time, so no candidate is hidden. Without a start date, and for a **Resync**, it reads everything as before.
 - A routine set planned as a rep range gets its rep target on the dashboard too. The dashboard built Garmin workouts with its own copy of the routine builder, which had drifted from the engine's, and now uses the engine's `routineToGarminWorkout`. For a routine without a range the workout is the same to the byte, so nothing is sent to Garmin again. The copy, its exercise-name table and the dashboard's direct `@garmin/fitsdk` dependency are removed (#848).

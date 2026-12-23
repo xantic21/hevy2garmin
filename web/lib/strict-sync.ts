@@ -138,7 +138,7 @@ function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminCli
 
 /** The user's mapping, timing and description choices, in strict-engine terms. */
 async function strictOptions(sql: Sql): Promise<Pick<StrictSyncOptions, "customMappings" | "timing" | "metadata">> {
-  const [settings, custom, weightUnit] = await Promise.all([loadSyncSettings(sql), loadCustomMappings(sql), readWeightUnit(sql)]);
+  const [settings, custom, weightUnit] = await Promise.all([loadSyncSettings(sql, true), loadCustomMappings(sql, true), readWeightUnit(sql)]);
   return {
     customMappings: Object.keys(custom).length ? custom : undefined,
     timing: settings.merge.timing,

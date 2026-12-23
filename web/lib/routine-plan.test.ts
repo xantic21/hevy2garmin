@@ -33,11 +33,11 @@ describe("routinePlan", () => {
       uneven: false,
       rest: "Rest 90 s after each round",
       exercises: [
-        { name: "Bench Press (Barbell)", sets: ["10 reps · 40 kg"] },
-        { name: "Bent Over Row (Barbell)", sets: ["8 reps · 30 kg"] },
+        { name: "Bench Press (Barbell)", builtIn: true, sets: ["10 reps · 40 kg"] },
+        { name: "Bent Over Row (Barbell)", builtIn: true, sets: ["8 reps · 30 kg"] },
       ],
     });
-    expect(plank).toEqual({ superset: false, rounds: null, uneven: false, rest: null, exercises: [{ name: "Plank", sets: ["60 s"] }] });
+    expect(plank).toEqual({ superset: false, rounds: null, uneven: false, rest: null, exercises: [{ name: "Plank", builtIn: true, sets: ["60 s"] }] });
     expect(garminSupersetRounds(uniform)).toEqual([3]);
   });
 
@@ -78,6 +78,11 @@ describe("routinePlan", () => {
   it("keeps every set of a uniform superset whose sets read differently", () => {
     const r = routine([set(10, 40), set(10, 40, "dropset")], [set(8, 30), set(8, 30)]);
     expect(routinePlan(r)[0]).toMatchObject({ rounds: 2, exercises: [{ sets: ["10 reps · 40 kg", "Drop set 10 reps · 40 kg"] }, { sets: ["8 reps · 30 kg"] }] });
+  });
+
+  it("tells Hevy's own English exercise names from the user's", () => {
+    const named = (title: string) => routinePlan({ id: "r", exercises: [{ title, sets: [] }] } as never)[0].exercises[0].builtIn;
+    expect([named("Bench Press (Barbell)"), named("Schulterdrücken"), named("toString")]).toEqual([true, undefined, undefined]);
   });
 
   it("does not show a superset for a lone superset id", () => {

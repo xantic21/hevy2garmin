@@ -477,7 +477,15 @@ export async function pushExerciseSets(
     body: JSON.stringify(payload),
   });
   let res = await req();
-  if (res.status === 401) { await client.refreshDiToken(); res = await req(); }
+  if (res.status === 401) {
+    try {
+      await client.refreshDiToken();
+    } catch (e) {
+      // The PUT was refused: a failed refresh must not read as a lost answer.
+      throw Object.assign(new Error(`PUT exerciseSets ${activityId} → 401: token refresh failed: ${(e as Error).message}`), { status: 401 });
+    }
+    res = await req();
+  }
   // 204 No Content is the success shape here.
   if (!res.ok && res.status !== 204) {
     const text = await res.text().catch(() => "");

@@ -132,6 +132,6 @@ STRICT_OPERATIONS.md §7a.
 | U02 | Paging back to the start date ignores the live run's deadline | caught |
 | U03 | The password sign-in ignores Garmin's cooldown | caught |
 
-The full run has 131 controls: 130 caught, R1e is the documented equivalent.
+The full run has 135 controls: 134 caught, R1e is the documented equivalent.
 N39 and N42 had not matched their target since `runOutcome` replaced
 `automaticOutcome`; both are refreshed and caught.

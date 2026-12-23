@@ -4,11 +4,13 @@
  * workout on Garmin would hold it (#806), with its rests. Presentation only:
  * nothing is written.
  */
-import { routineUnits, supersetBlockRounds, type HevyRoutine, type RoutineSet } from "hevy2garmin";
+import { HEVY_TO_GARMIN, routineUnits, supersetBlockRounds, type HevyRoutine, type RoutineSet } from "hevy2garmin";
 import { weightFromKg, type WeightUnit } from "./weight-units";
 
 export interface PlannedExercise {
   name: string;
+  /** The name is Hevy's English one, not the user's words. */
+  builtIn?: boolean;
   /** Each set in performed order; identical neighbours are counted ("3 × 10 reps · 40 kg"). */
   sets: string[];
 }
@@ -78,8 +80,10 @@ export function routinePlan(routine: HevyRoutine, unit: WeightUnit = "kg"): Plan
       rest: restText(members[members.length - 1].rest_seconds, superset, most, index === last),
       exercises: members.map((m) => {
         const texts = (m.sets ?? []).map((set) => setText(set, unit));
+        const name = m.title || m.name || "Exercise";
         return {
-          name: m.title || m.name || "Exercise",
+          name,
+          ...(Object.hasOwn(HEVY_TO_GARMIN, name) ? { builtIn: true } : {}),
           // A round of a uniform superset is one set of each member. Sets the engine
           // treats alike can still read differently (distance, drop, failure): show all.
           sets: rounds != null && texts.every((t) => t === texts[0]) ? texts.slice(0, 1) : counted(texts),

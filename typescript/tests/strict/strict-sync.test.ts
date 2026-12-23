@@ -905,7 +905,7 @@ describe("a restore after a lost sets answer writes the name only on proof", () 
    * A verified merge, then a restore whose sets PUT stores `stored(backup sets)`
    * and throws `error`. `during` runs inside the read-back that follows.
    */
-  async function restore(o: { stored?: (sets: Sets) => Sets; error?: Error; during?: (t: Setup, clock: { now: Date }) => void; detail?: Record<string, unknown>; setsId?: number } = {}) {
+  async function restore(o: { stored?: (sets: Sets) => Sets; error?: Error; during?: (t: Setup, clock: { now: Date }) => void; detail?: Record<string, unknown>; setsId?: number; gone?: boolean } = {}) {
     const t = setup({ activities: [nativeActivity({ sets: before() })] });
     const merged = await t.run({ dryRun: false });
     expect(merged.status).toBe("synced");
@@ -933,6 +933,7 @@ describe("a restore after a lost sets answer writes the name only on proof", () 
     };
     port.activityDetail = async (id) => {
       const answer = await activityDetail(id);
+      if (o.gone && putSets > 0) return null;
       return putSets > 0 && o.detail ? { ...answer, ...o.detail } : answer;
     };
     const advance = t.ledger.advanceJournal.bind(t.ledger);
@@ -972,6 +973,14 @@ describe("a restore after a lost sets answer writes the name only on proof", () 
   it.each([400, 401, 403, 404, 409, 429])("an explicit refusal (%i) writes nothing more, although the sets match", async (status) => {
     nothingMore(await restore({ error: new Error(`connectapi PUT /x → ${status}`) }));
     nothingMore(await restore({ error: Object.assign(new Error("refused"), { status }) }));
+  });
+
+  it("a request timeout (408) is a lost answer, not a refusal", async () => {
+    expect((await restore({ error: new Error("connectapi PUT /x → 408") })).r.status).toBe("restored");
+  });
+
+  it("an activity that is gone during the read-back gets nothing more", async () => {
+    nothingMore(await restore({ gone: true }));
   });
 
   it("a firewall refusal writes nothing more", async () => {

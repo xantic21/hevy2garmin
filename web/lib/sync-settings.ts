@@ -56,10 +56,20 @@ const PROFILE_KEYS: Array<[string, keyof FitProfile]> = [
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** One `app_cache` value, or null. Never throws: a missing table is not fatal. */
-async function readConfig(sql: Sql, key: string): Promise<Record<string, unknown> | null> {
+/**
+ * What a failed read of saved settings amounts to: nothing saved. For a write to
+ * Garmin (`strict`) only a table that does not exist yet counts as that; any
+ * other database error stops the run.
+ */
+const nothingSaved = (strict: boolean) => (e: unknown): [] => {
+  if (strict && (e as { code?: unknown }).code !== "42P01") throw e;
+  return [];
+};
+
+/** One `app_cache` value, or null. A missing table is not fatal. */
+async function readConfig(sql: Sql, key: string, strict = false): Promise<Record<string, unknown> | null> {
   const rows = (await sql`SELECT value FROM app_cache WHERE key = ${key} LIMIT 1`.catch(
-    () => [] as Array<{ value: unknown }>,
+    nothingSaved(strict),
   )) as Array<{ value: unknown }>;
   const value = rows[0]?.value;
   return isObj(value) ? value : null;
@@ -94,10 +104,10 @@ function num(v: unknown, fallback: number): number {
  * Merging pushes structured sets, and a set whose exercise the built-in table
  * does not cover would be dropped without these.
  */
-export async function loadCustomMappings(sql: Sql): Promise<Record<string, [number, number]>> {
+export async function loadCustomMappings(sql: Sql, strict = false): Promise<Record<string, [number, number]>> {
   const rows = (await sql`
     SELECT hevy_name, category, subcategory FROM custom_mappings
-  `.catch(() => [] as Array<{ hevy_name: string; category: number; subcategory: number }>)) as Array<{
+  `.catch(nothingSaved(strict))) as Array<{
     hevy_name: string;
     category: number;
     subcategory: number;
@@ -117,13 +127,13 @@ export async function loadCustomMappings(sql: Sql): Promise<Record<string, [numb
  * `app_cache` rows yet syncs the way a fresh install is meant to rather than
  * with merge silently off.
  */
-export async function loadSyncSettings(sql: Sql): Promise<SyncSettings> {
+export async function loadSyncSettings(sql: Sql, strict = false): Promise<SyncSettings> {
   const [mergeCfg, hrCfg, profileCfg, timingCfg, customMappings] = await Promise.all([
-    readConfig(sql, "merge_settings"),
-    readConfig(sql, "hr_fusion"),
-    readConfig(sql, "user_profile"),
-    readConfig(sql, "timing"),
-    loadCustomMappings(sql),
+    readConfig(sql, "merge_settings", strict),
+    readConfig(sql, "hr_fusion", strict),
+    readConfig(sql, "user_profile", strict),
+    readConfig(sql, "timing", strict),
+    loadCustomMappings(sql, strict),
   ]);
 
   // Only fields the user actually set are carried, so an absent one keeps the
