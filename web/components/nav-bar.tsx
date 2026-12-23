@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
+import { IntentLink } from "@/components/intent-link";
 import { useEffect, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { keepThemeColor } from "@/lib/theme";
@@ -66,9 +66,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         className={`hidden md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
         <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="inline-flex min-h-12 items-center text-lg font-bold tracking-tight text-text">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center text-lg font-bold tracking-tight text-text">
             hevy2garmin
-          </Link>
+          </IntentLink>
           {strictMode && (
             <span
               className="oui-pill whitespace-nowrap bg-teal-bg text-teal"
@@ -81,7 +81,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {NAV_ITEMS.map(({ href, label }) => (
-            <Link
+            <IntentLink
               key={href}
               href={href}
               aria-current={isActive(href) ? "page" : undefined}
@@ -92,7 +92,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               }`}
             >
               {label}
-            </Link>
+            </IntentLink>
           ))}
           {authEnabled && (
             <button
@@ -112,9 +112,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           320 px phone, and the bar clipped it off the right edge. */}
       <header className="md:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <Link href="/dashboard" className="inline-flex min-h-12 items-center text-base font-bold tracking-tight text-text">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center text-base font-bold tracking-tight text-text">
             hevy2garmin
-          </Link>
+          </IntentLink>
           {strictMode && (
             <span
               className="oui-pill bg-teal-bg text-teal"
@@ -147,7 +147,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         className={`md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
-          <Link
+          <IntentLink
             key={href}
             href={href}
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
@@ -159,7 +159,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               <NavIcon d={icon} />
             </span>
             <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{label}</span>
-          </Link>
+          </IntentLink>
         ))}
       </nav>
     </>

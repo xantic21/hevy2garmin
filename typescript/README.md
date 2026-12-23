@@ -122,6 +122,11 @@ Every module is also a subpath (`hevy2garmin/muscle-groups`, `hevy2garmin/match`
 | `matchHevyToGarmin` / `toUtcDate` | Pair Hevy workouts with activities Garmin already holds, by timestamp (exact, ±60 s, then closest within ±6 h), so they are never uploaded twice. |
 | `unmappedExercises` | The exercises across a list of workouts that would reach Garmin as Unknown, with how often each appears. Names with a user mapping are left out. |
 | `EXERCISE_CATEGORY_OPTIONS` / `exerciseCategoryName` | Garmin's exercise categories by id with readable names, for a mapping picker. |
+| `parseStartDate` / `withinSyncWindow` / `isWithinSyncWindow` | Read the sync start date (a stored `YYYY-MM-DD` value) and keep the workouts that started on or after it. |
+| `editedSinceSync` / `timestampSeconds` | Whether a synced workout was edited in Hevy after it synced, by comparing its `updated_at` with the one recorded at sync. |
+| `resendIntoActivity` / `nameActivity` | Send an edited workout again into the Garmin activity it synced to, and name and describe an activity after its workout, for a host that keeps its own record of what synced. |
+| `routineToGarminWorkout` / `routineGateway` / `syncRoutine` / `syncAllRoutines` / `scheduleRoutine` / `unscheduleRoutine` / `removeRoutine` / `reconcileMissingRoutines` | Send Hevy routines to Garmin as planned workouts, put them on calendar dates (`recurringDates` for a weekly series) and take them off, and remove them, over a `RoutineStore` the host keeps. |
+| `withSyncLock` / `acquireSyncLock` / `appCacheLockBackend` / `runStagedSync` / `startStagedSync` / `webhookRetryConfig` | Keep two sync runs apart with a lock in the `app_cache` table that a long run renews, and stage a webhook's sync (wait, try merge-only, upload only on the last attempt) in a long-running process. |
 | `getExerciseMuscles` / `aggregateMuscleVolumes` / `MUSCLE_LABELS` / `MUSCLE_HEX` | Exercise to muscle-group mapping (primary and secondary targets) and the per-workout volume every body map draws from. |
 
 ## Develop

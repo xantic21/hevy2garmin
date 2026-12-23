@@ -198,6 +198,15 @@ describe("description", () => {
   const intent = buildStrictIntent(hevyWorkout());
   const block = strictDescriptionBlock(intent);
 
+  it("writes the weights in pounds when asked, and byte for byte as before otherwise", () => {
+    expect(strictDescriptionBlock(intent, "kg")).toBe(block);
+    const lbs = strictDescriptionBlock(intent, "lb");
+    expect(lbs).toContain("W 10 reps · 88.18 lbs");
+    expect(lbs).toContain("D 5 reps · 0 lbs");
+    expect(lbs).toContain("10 reps · bodyweight");
+    expect(lbs).not.toMatch(/\d kg/);
+  });
+
   it("lists Hevy facts with set types and never an estimated heart rate or calories", () => {
     expect(block).toContain("W 10 reps · 40 kg");
     expect(block).toContain("F 6 reps · 80 kg");

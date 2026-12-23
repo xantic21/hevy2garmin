@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   agoIso,
   demoDashboard,
   demoStatus,
   demoHistory,
   demoWorkouts,
+  demoRoutines,
   demoMappings,
   demoSettings,
   demoSetup,
@@ -60,6 +61,20 @@ describe("demo data reads as current whenever it is read", () => {
     expect(w.items.every((i) => i.kind === "terminal")).toBe(true);
   });
 
+  it("routines are five synced rows, two with a date that is still ahead", () => {
+    const r = demoRoutines();
+    expect(r.dbConfigured).toBe(true);
+    expect(r.total).toBe(5);
+    expect(r.rows).toHaveLength(5);
+    expect(r.scheduled).toBe(2);
+    const dates = r.rows.flatMap((row) => row.schedules.map((s) => s.date));
+    expect(dates).toHaveLength(2);
+    const today = new Date().toISOString().slice(0, 10);
+    expect(dates.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d > today)).toBe(true);
+    const times = r.rows.map((row) => new Date(row.synced_at!).getTime());
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
   it("mappings are the five custom rows, sorted by name", () => {
     const m = demoMappings();
     expect(m).toHaveLength(5);
@@ -78,5 +93,32 @@ describe("demo data reads as current whenever it is read", () => {
     const s = demoSetup();
     expect(s.hevy.connected).toBe(true);
     expect(s.garmin.connected).toBe(true);
+  });
+});
+
+describe("one call reads the clock once (#877)", () => {
+  // A clock that moves one millisecond forward on every read, which a real one does between
+  // two rows now and then. NOW() in the seed SQL is one moment for the whole statement.
+  const tickingClock = () => {
+    let t = 1_800_000_000_000;
+    return vi.spyOn(Date, "now").mockImplementation(() => t++);
+  };
+  const builders = { demoDashboard, demoStatus, demoHistory, demoWorkouts, demoRoutines, demoSettings, demoSetup };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  for (const [name, build] of Object.entries(builders)) {
+    it(`${name} makes every date from one reading`, () => {
+      const now = tickingClock();
+      build();
+      expect(now).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("routines stay newest first, and two synced the same number of days ago share a time", () => {
+    tickingClock();
+    const times = demoRoutines().rows.map((row) => new Date(row.synced_at!).getTime());
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(times[3]).toBe(times[4]);
   });
 });

@@ -35,6 +35,34 @@ def web(*files, project="strict"):
 
 
 M = [
+    (
+        "V01 a lost restore answer is trusted without comparing the sets",
+        "typescript/src/strict/strict-sync.ts",
+        "        if (compareSetSequences(setsPayload, now, { activityId, absentMeansNull: true }).length) return false;\n",
+        "",
+        ENG,
+    ),
+    (
+        "V02 a lost restore answer writes on although the lock lapsed",
+        "typescript/src/strict/strict-sync.ts",
+        "        return !strictHardStopActive() && Boolean(await fenced());",
+        "        return !strictHardStopActive();",
+        ENG,
+    ),
+    (
+        "V03 a lost restore answer writes on although H2G_STRICT_STOP was set",
+        "typescript/src/strict/strict-sync.ts",
+        "        return !strictHardStopActive() && Boolean(await fenced());",
+        "        return Boolean(await fenced());",
+        ENG,
+    ),
+    (
+        "V04 an explicit refusal of the restore counts as a lost answer",
+        "typescript/src/strict/strict-sync.ts",
+        "      if (status >= 400 && status < 500 && status !== 408) return false;\n",
+        "",
+        ENG,
+    ),
     # finding 1: hard stop
     (
         "R1a firewall ignores H2G_STRICT_STOP",
@@ -830,7 +858,7 @@ M = [
     (
         "N39 a completed automatic run is not recorded",
         "web/lib/strict-routes.ts",
-        "    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n",
+        "    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);\n",
         "",
         web("lib/strict-automatic-record.strict.test.ts"),
     ),
@@ -851,8 +879,8 @@ M = [
     (
         "N42 the log line carries the workout title",
         "web/lib/strict-routes.ts",
-        "    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n",
-        '    await recordAutomaticRun(sql, trigger, automaticOutcome(result.status), passedOver.length);\n    console.info(`[strict] automatic run: ${result.title ?? ""}`);\n',
+        "    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);\n",
+        '    await recordAutomaticRun(sql, trigger, runOutcome(result), passedOver.length);\n    console.info(`[strict] automatic run: ${result.title ?? ""}`);\n',
         web("lib/strict-automatic-record.strict.test.ts"),
     ),
     (
@@ -965,6 +993,28 @@ M = [
             "app/api/strict/candidates/route.strict.test.ts",
             "app/api/strict/duplicate-audit/route.strict.test.ts",
         ),
+    ),
+    # upstream port of engine 0.19 to 0.24
+    (
+        "U01 a list paged back to the start date answers a caller that needs all of it",
+        "web/lib/strict-sync.ts",
+        "    const key = stopBefore?.getTime() ?? null;\n",
+        "    const key = null;\n",
+        web("lib/strict-history-deadline.strict.test.ts"),
+    ),
+    (
+        "U02 paging back to the start date ignores the live run's deadline",
+        "web/lib/hevy-sync.ts",
+        "    if (Date.now() >= until) throw new Error(`Hevy history not read in time (stopped before page ${page})`);\n",
+        "",
+        web("lib/hevy-fetch-window.test.ts", project="upstream"),
+    ),
+    (
+        "U03 the password sign-in ignores Garmin's cooldown",
+        "web/app/api/garmin-login/route.ts",
+        "const result = await signInWithCooldown(getDb(), () => workerLogin(email, password));",
+        "const result = await workerLogin(email, password);",
+        web("app/api/garmin-login/route.test.ts", project="upstream"),
     ),
 ]
 

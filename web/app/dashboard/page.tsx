@@ -21,6 +21,8 @@ import { strictStatus } from "@/lib/strict-sync";
 import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { ledgerStatusClass, ledgerStatusLabel, syncTriggerLabel } from "@/lib/status-labels";
+import { VersionFooterView } from "@/components/version-footer";
+import { getVersionInfo } from "@/lib/version";
 
 import { connection } from "next/server";
 
@@ -422,6 +424,8 @@ export default async function DashboardPage() {
           </div>
         )}
       </section>
+
+      <VersionFooterView version={getVersionInfo()} />
     </main>
   );
 }

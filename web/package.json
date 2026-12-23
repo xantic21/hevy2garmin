@@ -20,7 +20,6 @@
     "e2e:mobile": "playwright test --project=mobile"
   },
   "dependencies": {
-    "@garmin/fitsdk": "^21.212.0",
     "@types/libsodium-wrappers": "^0.7.14",
     "garmin-auth": "^0.8.0",
     "hash-wasm": "^4.12.0",

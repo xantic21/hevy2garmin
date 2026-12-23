@@ -13,6 +13,10 @@
  */
 import type { StrictIntent, StrictSetIntent } from "./intent";
 
+/** How weights are written in the block. Garmin's exercise sets are unaffected. */
+export type DescriptionWeightUnit = "kg" | "lb";
+const LB_PER_KG = 2.2046226218;
+
 export const BLOCK_START = "[hevy2garmin]";
 export const BLOCK_END = "[/hevy2garmin]";
 /** Garmin truncates long descriptions; refuse rather than cut the user's text. */
@@ -24,10 +28,13 @@ function fmtNumber(n: number): string {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 }
 
-export function formatSet(s: StrictSetIntent): string {
+export function formatSet(s: StrictSetIntent, unit: DescriptionWeightUnit = "kg"): string {
   const parts: string[] = [];
   if (s.reps != null) parts.push(`${fmtNumber(s.reps)} reps`);
-  if (s.weightKg != null) parts.push(s.weightKg === 0 ? "0 kg" : `${fmtNumber(s.weightKg)} kg`);
+  if (s.weightKg != null) {
+    const label = unit === "lb" ? "lbs" : "kg";
+    parts.push(`${fmtNumber(unit === "lb" ? s.weightKg * LB_PER_KG : s.weightKg)} ${label}`);
+  }
   else if (s.reps != null) parts.push("bodyweight");
   if (s.durationS != null) parts.push(`${fmtNumber(s.durationS)} s`);
   if (s.distanceM != null) parts.push(`${fmtNumber(s.distanceM)} m`);
@@ -35,11 +42,11 @@ export function formatSet(s: StrictSetIntent): string {
 }
 
 /** The block: Hevy facts only, no estimates. */
-export function strictDescriptionBlock(intent: StrictIntent): string {
+export function strictDescriptionBlock(intent: StrictIntent, unit: DescriptionWeightUnit = "kg"): string {
   const lines = [BLOCK_START, `Hevy: ${intent.title}`];
   for (const ex of intent.exercises) {
     if (!ex.sets.length) continue;
-    lines.push(`${ex.title}: ${ex.sets.map(formatSet).join(", ")}`);
+    lines.push(`${ex.title}: ${ex.sets.map((s) => formatSet(s, unit)).join(", ")}`);
   }
   lines.push("W = warm-up, F = failure, D = drop set", BLOCK_END);
   return lines.join("\n");

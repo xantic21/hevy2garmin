@@ -39,7 +39,7 @@ Recorded by the single writer of `migration/strict-inplace-20261127`. The inputs
 | 4 dashboard runs the exact local engine | implemented | `file:../typescript` copy install, `web/scripts/verify-engine.mjs`, CI |
 | 5 destructive routes and alternate paths off; dry run zero writes; automatic off | implemented; dry run: zero Garmin activity writes and zero sync-state/credential changes, with two residuals that cannot be removed without losing the login (Garmin token rotation/rejection) plus the schema bootstrap on the first query of a process — listed exactly in STRICT_OPERATIONS.md §12a | 423 routes and proxy, library guards, Python guard, owner gate; whole-database dry-run test |
 | 7a credentials encrypted at rest, separate key, migration, rotation, encrypted backups (review round 2) | implemented, qualified on synthetic data | `web/lib/credential-vault.ts`, `encrypted-token-store.ts`, `/api/strict/credentials`, `web/scripts/backup-crypt.mjs`, STRICT_OPERATIONS.md §13 |
-| 7b review round 2 and independent re-audit #2 (lock coverage and fencing, restore reconcile, full fidelity, runtime quarantine, synthetic staging) | closed; 119 negative controls (59 round 2, 2 gate E, 4 kept from gate F for the plan hash and the evidence, 4 config file rights, 44 go-live and operations N01–N44, 6 older gaps C01–C06). Of the 108 on the go-live candidate, 107 were caught and 1 is a documented equivalent. N34–N38 came after the go-live with #13 and #14, and N39–N44 with the automatic-run record (IIOA-HEVY2GARMIN-01); each was caught. The controls of the removed gate F code and launcher went with it. The final independent audit of the gate F candidate is closed ([STRICT_GATE_F.md](STRICT_GATE_F.md) §4a). The independent audit of the go-live candidate and its re-audit are closed (STRICT_OPERATIONS.md §8) | [STRICT_REAUDIT_ROUND2.md](STRICT_REAUDIT_ROUND2.md), [STRICT_GATE_F.md](STRICT_GATE_F.md), `tools/maintenance/strict_mutations.py` |
+| 7b review round 2 and independent re-audit #2 (lock coverage and fencing, restore reconcile, full fidelity, runtime quarantine, synthetic staging) | closed; 135 negative controls (59 round 2, 2 gate E, 4 kept from gate F for the plan hash and the evidence, 4 config file rights, 9 quality controls Q01–Q09, 3 upstream port controls U01–U03, 4 restore controls V01–V04, 44 go-live and operations N01–N44, 6 older gaps C01–C06). Of the 108 on the go-live candidate, 107 were caught and 1 is a documented equivalent. N34–N38 came after the go-live with #13 and #14, and N39–N44 with the automatic-run record (IIOA-HEVY2GARMIN-01); each was caught. The controls of the removed gate F code and launcher went with it. The final independent audit of the gate F candidate is closed ([STRICT_GATE_F.md](STRICT_GATE_F.md) §4a). The independent audit of the go-live candidate and its re-audit are closed (STRICT_OPERATIONS.md §8) | [STRICT_REAUDIT_ROUND2.md](STRICT_REAUDIT_ROUND2.md), [STRICT_GATE_F.md](STRICT_GATE_F.md), `tools/maintenance/strict_mutations.py` |
 | 6 read-only duplicate audit | implemented | `strict/duplicate-audit.ts`, `/api/strict/duplicate-audit` |
 | 7 auth, credentials, schema, backup/restore, migration, rollback on synthetic data; #473/#475 | qualified on synthetic data; the Python CLI's `config.json` (Hevy key, Garmin credentials) is written owner-only and atomically (PES HEVY2GARMIN-F04) | `web/lib/db-qualification.db.test.ts`, login hardening, CI production checks, `src/hevy2garmin/config.py` with `tests/test_config.py` and controls P01–P04 |
 | 8 adversarial tests, CI incl. exact runtime, synthetic Postgres and integration | implemented | `typescript/tests/strict/*`, `web/**/*.strict.test.ts`, `*.db.test.ts` |
@@ -50,7 +50,29 @@ Recorded by the single writer of `migration/strict-inplace-20261127`. The inputs
 
 Rhythm (owner decision of 04.12.2026): at most one qualified port a month, which
 bundles all upstream engine releases since the last one and is filtered by the
-strict contract.
+strict contract. The owner lifted that rhythm once on 23.12.2026 for the port of
+engine releases 0.19 to 0.24, planned for January.
+
+| Port | Upstream up to | Left out |
+| --- | --- | --- |
+| 04.12.2026, engine 0.18.0 | `43d6572` | Hevy photo upload (#237), a new Garmin write class |
+| 23.12.2026, engine 0.24.0 | `c953107` | Hevy photo upload; `universal/`; upstream's workflows and README |
+
+Ported code that writes planned workouts, calendar entries or a resent activity
+is library code here: the network boundary refuses those writes in strict mode
+(`typescript/tests/strict/port-boundary.test.ts`), and the routine routes answer
+423 as before.
+
+Way back (checked on synthetic data for the port of 23.12.2026): the port adds no
+table and changes none. After the new version had run the staging rehearsal and
+saved a weight unit, the build of `fa994c1c` started on the same database, listed
+both unrestored merges and restored the clean one. The other, whose simulated
+sets answer is lost, ends in `needs_review` with writes frozen: the old version
+does the same with data it wrote itself. Since then the new version reads back and
+finishes such a restore when the restored sets are there.
+
+The engine's Postgres tests take only a local database whose name ends in `_test`
+and fail in CI without one (`typescript/tests/test-db.ts`).
 
 This fork does not carry the Expo app in `universal/` (removed on 23.12.2026;
 upstream keeps it, and it stays in this repository's history). A port therefore

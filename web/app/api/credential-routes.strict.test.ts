@@ -21,7 +21,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/garmin-login-worker", async (orig) => ({ ...(await orig<object>()), workerLogin: h.workerLogin, workerLoginMfa: h.workerLoginMfa, exchangeTicket: h.exchangeTicket }));
 vi.mock("@/lib/hevy-sync", async (orig) => ({ ...(await orig<object>()), fetchWorkoutCount: h.fetchWorkoutCount }));
-vi.mock("@/lib/garmin-cooldown", () => ({ cooldownRemaining: async () => 0, formatCooldown: () => "", clearCooldown: async () => {} }));
 vi.mock("@/lib/strict-routes", async (orig) => ({ ...(await orig<object>()), strictAuthorized: async () => h.authorized }));
 vi.mock("@/lib/db", () => {
   const tag = (async (strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -94,10 +93,12 @@ describe("strict with a key: what is written is sealed", () => {
   });
 
   const assertSealedWrite = (secret: string) => {
-    expect(h.writes).toHaveLength(1);
-    const stored = JSON.stringify(h.writes[0].values);
-    expect(stored).toContain("h2g-aesgcm-v1");
-    expect(stored).not.toContain(secret);
+    // A sign-in that worked also clears Garmin's cooldown row (#843). No write carries the secret,
+    // exactly one is the sealed credential, and nothing else is written.
+    const writes = h.writes.map((w) => JSON.stringify(w.values));
+    for (const w of writes) expect(w).not.toContain(secret);
+    expect(writes.filter((w) => w.includes("h2g-aesgcm-v1"))).toHaveLength(1);
+    for (const w of writes.filter((w) => !w.includes("h2g-aesgcm-v1"))) expect(w).toContain("garmin_ratelimit");
   };
 
   it("Hevy key", async () => {

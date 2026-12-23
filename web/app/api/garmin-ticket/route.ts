@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GARMIN_TOKEN_PLATFORM, resetGarminClient } from "@/lib/garmin-upload";
 import { resolveDatabaseUrl } from "@/lib/database-url";
+import { clearSignInCooldown } from "hevy2garmin";
 import { EncryptedTokenStore } from "@/lib/encrypted-token-store";
 import { assertVaultWritable } from "@/lib/credential-vault";
 import { getDb } from "@/lib/db";
@@ -59,6 +60,9 @@ export async function POST(request: Request) {
     const store = new EncryptedTokenStore(getDb(), GARMIN_TOKEN_PLATFORM);
     await store.save({ di_token, di_refresh_token, di_client_id });
     resetGarminClient();
+    // Signed in, so Garmin is not limiting this account any more, and a later password sign-in
+    // must not be refused for the rest of the cooldown (#843). Best effort, it never throws.
+    await clearSignInCooldown(getDb());
     return NextResponse.json({ ok: true });
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);

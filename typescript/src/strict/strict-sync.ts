@@ -32,7 +32,7 @@ import type { CustomMappings } from "../mapper";
 import { selectStrictMergeMatch } from "../strict-merge-policy";
 import type { SyncStore } from "../sync/store";
 import type { DedupWorkout } from "../sync/types";
-import { mergeDescription, strictDescriptionBlock } from "./description";
+import { mergeDescription, strictDescriptionBlock, type DescriptionWeightUnit } from "./description";
 import { isStrictModeViolation, strictHardStopActive, withGarminWriteCapability, type GarminWriteKind } from "./firewall";
 import { blockingIssues, buildStrictIntent, type StrictIntentIssue } from "./intent";
 import { BLOCKING_PHASES, isJournalConflict, type JournalPhase, type JournalStep, type LockPurpose, type StrictBinding, type StrictLedger } from "./ledger";
@@ -119,7 +119,7 @@ export interface StrictSyncOptions {
   timing?: Partial<SetTiming>;
   includeWarmups?: boolean;
   /** Name and description updates, each separately journaled and verified. DEFAULT both on. */
-  metadata?: { rename?: boolean; description?: boolean };
+  metadata?: { rename?: boolean; description?: boolean; weightUnit?: DescriptionWeightUnit };
   verifyDelayMs?: number;
   leaseMs?: number;
   /**
@@ -453,7 +453,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   const currentName = activityNameOf(detail);
   const currentDescription = descriptionOf(detail);
   const newName = rename && intent.title !== currentName ? intent.title : null;
-  const mergedDescription = describe ? mergeDescription(currentDescription, strictDescriptionBlock(intent)) : null;
+  const mergedDescription = describe ? mergeDescription(currentDescription, strictDescriptionBlock(intent, options.metadata?.weightUnit)) : null;
   const issues = [...intent.issues];
   if (describe && mergedDescription === null) {
     issues.push({ code: "description_too_long", severity: "warn", message: "description left unchanged: it would exceed Garmin's length limit" });
@@ -1135,12 +1135,39 @@ export async function restoreStrictBackup(
         throw e;
       }
     };
+    const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const verifyDelayMs = options.verifyDelayMs ?? STRICT_VERIFY_DELAY_MS;
+    // A lost answer is not a lost write. As the live sync does, read back: the
+    // name and description follow only when Garmin shows exactly the restored
+    // sets on the same activity, with its recorded values unchanged, and this
+    // run may still write. The sets are never sent again.
+    const setsArrived = async (error: unknown): Promise<boolean> => {
+      // An explicit refusal is an answer, not a lost one (408 is a timeout).
+      const status = Number((error as { status?: unknown }).status ?? /→ (\d{3})\b/.exec((error as Error).message)?.[1] ?? 0);
+      if (status >= 400 && status < 500 && status !== 408) return false;
+      if (verifyDelayMs > 0) await sleep(verifyDelayMs);
+      try {
+        const now = await garmin.exerciseSets(activityId);
+        if (compareSetSequences(setsPayload, now, { activityId, absentMeansNull: true }).length) return false;
+        const seen = await garmin.activityDetail(activityId);
+        if (!seen || Number(seen.activityId) !== activityId || comparePreservedMetrics(snapshot.preservedMetrics, seen).length) return false;
+        return !strictHardStopActive() && Boolean(await fenced());
+      } catch {
+        return false;
+      }
+    };
     try {
       await withGarminWriteCapability({ activityId, allow }, async () => {
-        await attempt(() => garmin.putExerciseSets(activityId, setsPayload as StrictSetsPayload));
-        if (Object.keys(metaFields).length) await attempt(() => garmin.updateActivityMetadata(activityId, metaFields));
+        const followUp = Object.keys(metaFields).length > 0;
+        try {
+          await attempt(() => garmin.putExerciseSets(activityId, setsPayload as StrictSetsPayload));
+        } catch (e) {
+          if (!followUp || isStrictModeViolation(e) || !(await setsArrived(e))) throw e;
+          sendError = (e as Error).message;
+        }
+        if (followUp) await attempt(() => garmin.updateActivityMetadata(activityId, metaFields));
       });
-      if (!(await ledger.advanceJournal(restoreEntry.id, ["put_sent"], "put_acknowledged"))) {
+      if (!(await ledger.advanceJournal(restoreEntry.id, ["put_sent"], sendError === null ? "put_acknowledged" : "uncertain", sendError === null ? undefined : { error: sendError }))) {
         await ledger.setFrozen(true, `restore journal ${restoreEntry.id} changed during its write`);
       }
     } catch (e) {
@@ -1156,8 +1183,8 @@ export async function restoreStrictBackup(
       garmin,
       restoreEntry.id,
       specOf("restore", activityId, setsPayload, snapshot, snapshot.preservedMetrics, { metaFields }),
-      deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms))),
-      options.verifyDelayMs ?? STRICT_VERIFY_DELAY_MS,
+      sleep,
+      verifyDelayMs,
       sendError,
     );
     if (out.status === "verified") {

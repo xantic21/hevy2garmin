@@ -18,6 +18,7 @@ import {
   STRICT_FIRST_SYNC_REQUIRED,
   type StrictLedger,
   type StrictSyncOptions,
+  StrictModeViolation,
 } from "../../src/strict";
 import { createFakeGarmin, fakeLegacy, hevyWorkout, nativeActivity, NOW, type FakeActivity } from "./fake-garmin";
 
@@ -849,3 +850,170 @@ describe("an unverified write anywhere stops every live sync", () => {
     expect(t.garmin.writes()).toBe(0);
   });
 });
+
+describe("a restore whose sets answer is lost", () => {
+  const before = () => [{ setType: "ACTIVE", repetitionCount: 3, weight: 1000, exercises: [{ category: "CURL", name: null }] }];
+  /** A verified merge, then the restore of the original with the given Garmin behaviour. */
+  async function restoreAfterMerge(put: "timeout_applied" | "timeout_not_applied", stop?: (t: ReturnType<typeof setup>) => void) {
+    const t = setup({ activities: [nativeActivity({ sets: before() })] });
+    const merged = await t.run({ dryRun: false });
+    expect(merged.status).toBe("synced");
+    expect(t.garmin.state.get(9001)!.activityName).toBe("Push Day");
+    const sent = { ...t.garmin.calls };
+    t.garmin.behaviour.put = put;
+    stop?.(t);
+    const r = await restoreStrictBackup(t.deps, { journalId: merged.journalIds[0], source: "original", confirm: true }, { verifyDelayMs: 0 });
+    return { t, r, putSets: t.garmin.calls.putSets - sent.putSets, putMeta: t.garmin.calls.putMeta - sent.putMeta };
+  }
+
+  it("goes on with the name and description once the read-back shows the restored sets", async () => {
+    const { t, r, putSets, putMeta } = await restoreAfterMerge("timeout_applied");
+    expect(r.status).toBe("restored");
+    expect([putSets, putMeta]).toEqual([1, 1]);
+    expect(t.garmin.state.get(9001)!.activityName).toBe("Strength");
+    expect(t.garmin.state.get(9001)!.description ?? "").toBe("");
+    expect((await t.ledger.getControl()).frozen).toBe(false);
+  });
+
+  it("writes nothing more when the sets did not arrive", async () => {
+    const { t, r, putSets, putMeta } = await restoreAfterMerge("timeout_not_applied");
+    expect(r.status).not.toBe("restored");
+    expect([putSets, putMeta]).toEqual([1, 0]);
+    expect(t.garmin.state.get(9001)!.activityName).toBe("Push Day");
+  });
+
+  it("writes nothing more when the read-back fails", async () => {
+    const { r, putSets, putMeta } = await restoreAfterMerge("timeout_applied", (t) => {
+      const read = t.garmin.port.exerciseSets;
+      t.garmin.port.exerciseSets = async (id) => {
+        if (t.garmin.behaviour.put === "timeout_applied" && t.garmin.calls.putSets > 1) throw new Error("connectapi → 503");
+        return read(id);
+      };
+    });
+    expect(r.status).toBe("uncertain");
+    expect([putSets, putMeta]).toEqual([1, 0]);
+  });
+});
+
+describe("a restore after a lost sets answer writes the name only on proof", () => {
+  type Setup = ReturnType<typeof setup>;
+  type Sets = Array<Record<string, unknown>>;
+  const before = () => [{ setType: "ACTIVE", repetitionCount: 3, weight: 1000, exercises: [{ category: "CURL", name: null }] }];
+  const lost = () => new Error("The operation was aborted due to timeout");
+
+  /**
+   * A verified merge, then a restore whose sets PUT stores `stored(backup sets)`
+   * and throws `error`. `during` runs inside the read-back that follows.
+   */
+  async function restore(o: { stored?: (sets: Sets) => Sets; error?: Error; during?: (t: Setup, clock: { now: Date }) => void; detail?: Record<string, unknown>; setsId?: number; gone?: boolean } = {}) {
+    const t = setup({ activities: [nativeActivity({ sets: before() })] });
+    const merged = await t.run({ dryRun: false });
+    expect(merged.status).toBe("synced");
+    const clock = { now: NOW };
+    const order: string[] = [];
+    let putSets = 0;
+    let waited = 0;
+    let readsAfterPut = 0;
+    const meta = t.garmin.calls.putMeta;
+    const port = t.garmin.port;
+    const { exerciseSets, activityDetail } = port;
+    port.putExerciseSets = async (id, payload) => {
+      putSets += 1;
+      order.push("put");
+      const sets = structuredClone(payload.exerciseSets) as unknown as Sets;
+      t.garmin.state.get(id)!.sets = o.stored ? o.stored(sets) : sets;
+      throw o.error ?? lost();
+    };
+    port.exerciseSets = async (id) => {
+      const answer = await exerciseSets(id);
+      if (putSets === 0 || readsAfterPut++ > 0) return answer;
+      order.push("read");
+      o.during?.(t, clock);
+      return o.setsId === undefined ? answer : { ...answer, activityId: o.setsId };
+    };
+    port.activityDetail = async (id) => {
+      const answer = await activityDetail(id);
+      if (o.gone && putSets > 0) return null;
+      return putSets > 0 && o.detail ? { ...answer, ...o.detail } : answer;
+    };
+    const advance = t.ledger.advanceJournal.bind(t.ledger);
+    const phases: string[] = [];
+    t.ledger.advanceJournal = async (id, from, to, detail) => {
+      if (id !== merged.journalIds[0]) phases.push(to);
+      return advance(id, from, to, detail);
+    };
+    const deps = { ...t.deps, now: () => clock.now, sleep: async () => { waited += 1; order.push("wait"); } };
+    const r = await restoreStrictBackup(deps, { journalId: merged.journalIds[0], source: "original", confirm: true }, { verifyDelayMs: 5 });
+    return { t, r, putSets, putMeta: t.garmin.calls.putMeta - meta, order, phases, waited };
+  }
+
+  const nothingMore = (x: Awaited<ReturnType<typeof restore>>) => {
+    expect(x.r.status).not.toBe("restored");
+    expect([x.putSets, x.putMeta]).toEqual([1, 0]);
+    expect(x.t.garmin.state.get(9001)!.activityName).toBe("Push Day");
+  };
+
+  it("waits, reads, then finishes: put_sent, uncertain, verified", async () => {
+    const x = await restore();
+    expect(x.r.status).toBe("restored");
+    expect([x.putSets, x.putMeta]).toEqual([1, 1]);
+    expect(x.order.slice(0, 3)).toEqual(["put", "wait", "read"]);
+    expect(x.phases.slice(0, 3)).toEqual(["put_sent", "uncertain", "verified"]);
+  });
+
+  it("an error without a message is journaled as uncertain, not as acknowledged", async () => {
+    const x = await restore({ error: new Error("") });
+    expect(x.phases.slice(0, 2)).toEqual(["put_sent", "uncertain"]);
+  });
+
+  it("a server error still finishes", async () => {
+    expect((await restore({ error: new Error("connectapi PUT /x → 500") })).r.status).toBe("restored");
+  });
+
+  it.each([400, 401, 403, 404, 409, 429])("an explicit refusal (%i) writes nothing more, although the sets match", async (status) => {
+    nothingMore(await restore({ error: new Error(`connectapi PUT /x → ${status}`) }));
+    nothingMore(await restore({ error: Object.assign(new Error("refused"), { status }) }));
+  });
+
+  it("a request timeout (408) is a lost answer, not a refusal", async () => {
+    expect((await restore({ error: new Error("connectapi PUT /x → 408") })).r.status).toBe("restored");
+  });
+
+  it("an activity that is gone during the read-back gets nothing more", async () => {
+    nothingMore(await restore({ gone: true }));
+  });
+
+  it("a firewall refusal writes nothing more", async () => {
+    nothingMore(await restore({ error: new StrictModeViolation("refused at the network") }));
+  });
+
+  it("the same number of sets with one rep different is not the restored sets", async () => {
+    nothingMore(await restore({ stored: (sets) => [{ ...sets[0], repetitionCount: 4 }, ...sets.slice(1)] }));
+  });
+
+  it("a field the backup does not have is not the restored sets", async () => {
+    nothingMore(await restore({ stored: (sets) => [{ ...sets[0], duration: 45 }, ...sets.slice(1)] }));
+  });
+
+  it("sets or values named for another activity prove nothing", async () => {
+    nothingMore(await restore({ setsId: 1234 }));
+    nothingMore(await restore({ detail: { activityId: 1234 } }));
+  });
+
+  it("changed recorded values stop the follow-up", async () => {
+    nothingMore(await restore({ during: (t) => { t.garmin.state.get(9001)!.calories = 999; } }));
+  });
+
+  it("a lock that lapses during the read-back writes nothing more", async () => {
+    nothingMore(await restore({ during: (_t, clock) => { clock.now = new Date(clock.now.getTime() + 3_600_000); } }));
+  });
+
+  it("H2G_STRICT_STOP set during the read-back writes nothing more", async () => {
+    try {
+      nothingMore(await restore({ during: () => { process.env.H2G_STRICT_STOP = "1"; } }));
+    } finally {
+      delete process.env.H2G_STRICT_STOP;
+    }
+  });
+});
+
