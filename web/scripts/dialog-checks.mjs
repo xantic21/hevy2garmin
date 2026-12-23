@@ -59,7 +59,8 @@ export async function checkDialogs(page, base) {
   /** A dialog with a field: left without a request, also on a wrong entry. */
   async function guarded(name, confirmLabel, label) {
     const opener = page.getByRole("button", { name }).first();
-    if (!(await opener.count())) return;
+    // A button that is gone is a finding, not a skipped check.
+    if (!(await opener.count())) return expect(false, `${label}: no button to test`);
     await leaves(opener, label);
     const sentBefore = sent.length;
     await opener.click();
@@ -104,14 +105,25 @@ export async function checkDialogs(page, base) {
   await remove.waitFor({ state: "detached" });
   expect(sent.length === count + 1, "delete mapping: confirming did not send exactly one request");
 
-  // The page keeps room for the phone bar, so its end is not covered.
-  const room = await page.evaluate(() => {
+  // Scrolled to the end, the last text of a long page stays above the phone bar:
+  // measured on the screen, so that a lost padding shows.
+  await open(page, base, "/dashboard", { waitUntil: "networkidle" });
+  const end = await page.evaluate(() => {
     const bar = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "fixed" && n.getBoundingClientRect().top > innerHeight / 2);
-    window.scrollTo(0, document.documentElement.scrollHeight);
     const main = document.querySelector("main");
-    return bar && main ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-space")) - bar.getBoundingClientRect().height : null;
+    if (!bar || !main) return null;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    const range = document.createRange();
+    const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    let text = 0;
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      if (!node.textContent.trim() || !node.parentElement.checkVisibility({ visibilityProperty: true })) continue;
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) text = Math.max(text, r.bottom);
+    }
+    return { text: Math.round(text), bar: Math.round(bar.getBoundingClientRect().top), scrolls: scrollY > 0 };
   });
-  expect(room !== null && room >= 0, `bar: the page leaves no room for the phone bar (${room})`);
+  expect(end?.scrolls && end.text > 0 && end.text <= end.bar, `bar: the end of the page is covered or was not measured (${JSON.stringify(end)})`);
 
   // A forced mode also colours the browser's own bar, on the next page too.
   const colors = () => page.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content).join(","));
