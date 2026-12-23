@@ -2,6 +2,7 @@
 """Read-only portfolio health/release intelligence; optionally dedupe CI blocker issues."""
 
 import argparse
+import base64
 import http.client
 import json
 import math
@@ -22,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 #   "job (any result)"       the job ran, whatever its result
 #   "job :: step | step"     the job and one of these steps succeeded
 #   "@<condition>: <value>"  a fact about the commit, read here and not taken from the run (condition_met)
+#   "@green pull request tree: <job>"  the merge changed nothing, and this job succeeded in the pull request
 # A shorter path always carries a condition, because the job that chose it is part of what is checked. Only modes that a
 # person picks at the start (workflow_dispatch) have none; for them --expect names the profile that was meant.
 # A pull request that renames or adds a mandatory job changes this file as well.
@@ -57,11 +59,11 @@ def parse_date(raw):
 
 
 def failing_twice(runs, now):
-    completed = [
+    failed = ("failure", "timed_out", "startup_failure")
+    completed = [  # a cancelled run says nothing, so it does not end a row of failures
         run
         for run in runs
-        if run.get("status") == "completed"
-        and run.get("conclusion") in ("success", "failure", "timed_out", "cancelled")
+        if run.get("status") == "completed" and run.get("conclusion") in ("success", *failed)
     ]
     if len(completed) < 2:
         return False
@@ -69,7 +71,7 @@ def failing_twice(runs, now):
     return bool(
         when
         and now - when < timedelta(days=14)
-        and all(run.get("conclusion") in ("failure", "timed_out") for run in completed[:2])
+        and all(run.get("conclusion") in failed for run in completed[:2])
     )
 
 
@@ -178,8 +180,13 @@ def changed_files(repository, sha):
     return None
 
 
-def merged_tree_was_green(repository, workflow, sha):
-    """The commit merges a pull request without changing its tree, and this workflow was green on that head."""
+def jobs_of(repository, run):
+    path = "actions/runs/" + str(run["id"]) + "/jobs?filter=latest&per_page=100"
+    return api(repository, path)["jobs"]
+
+
+def merged_tree_was_green(repository, workflow, sha, gate):
+    """The commit merges a pull request without changing its tree, and this workflow (and its job `gate`) was green there."""
     commit = api(repository, "commits/" + sha)
     parents = commit.get("parents") or []
     if len(parents) != 2:
@@ -189,13 +196,14 @@ def merged_tree_was_green(repository, workflow, sha):
     if tested != commit["commit"]["tree"]["sha"]:
         return False
     path = "actions/workflows/" + workflow + "/runs?event=pull_request&status=success&per_page=1"
-    return bool(api(repository, path + "&head_sha=" + head)["workflow_runs"])
+    runs = api(repository, path + "&head_sha=" + head)["workflow_runs"]
+    return bool(runs) and (not gate or job_met(gate, jobs_of(repository, runs[0])))
 
 
 def condition_met(repository, workflow, run, entry):
     kind, _, value = entry.partition(": ")
     if kind == "@green pull request tree":
-        return merged_tree_was_green(repository, workflow, run["head_sha"])
+        return merged_tree_was_green(repository, workflow, run["head_sha"], value)
     if kind == "@title does not start with":
         return not run["head_commit"]["message"].startswith(value)
     names = changed_files(repository, run["head_sha"])
@@ -208,8 +216,7 @@ def condition_met(repository, workflow, run, entry):
 
 def profile_of(repository, workflow, run, profiles):
     """(profile name, []) of a green run, or (None, what the nearest profile misses)."""
-    data = api(repository, "actions/runs/" + str(run["id"]) + "/jobs?filter=latest&per_page=100")
-    jobs, nearest = data["jobs"], None
+    jobs, nearest = jobs_of(repository, run), None
     for name, entries in profiles.items():
         missing = [e for e in entries if not e.startswith("@") and not job_met(e, jobs)]
         if not missing:  # the commit is read only when the jobs fit
@@ -223,6 +230,18 @@ def profile_of(repository, workflow, run, profiles):
         if nearest is None or len(missing) < len(nearest):
             nearest = missing
     return None, nearest
+
+
+def own_profiles(repository, workflow, run, context):
+    """The profiles in the policy.json of the run's own commit: a job that became mandatory later was not skipped before."""
+    try:
+        data = api(repository, "contents/tools/portfolio/policy.json?ref=" + run["head_sha"])
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:  # the commit is older than the first rule
+            return None
+        raise
+    rule = json.loads(base64.b64decode(data["content"]))
+    return rule.get("run_profiles", {}).get(workflow, {}).get(context)
 
 
 def green_runs(repository, workflow, contexts, now):
@@ -289,7 +308,24 @@ def skipped_steps(repository, workflows, now, only_run=None, expect=None):
                 if profile and expect and profile != expect:
                     profile, missing = None, ["the run is " + profile + ", expected " + expect]
                 newest = key not in found
-                found[key] = found.get(key, False) or profile is None
+                if not profile and only_run is None:
+                    own = own_profiles(repository, name, run, context)
+                    if own is None:
+                        found.setdefault(key, None)  # neither opens nor closes an issue
+                        text = "run " + str(run["id"]) + ": older than the first rule, not judged"
+                        rows.append(("Mandatory steps " + name + " (" + context + ")", text))
+                        continue
+                    if own != contexts[context]:
+                        try:
+                            profile, missing = profile_of(repository, name, run, own)
+                        except SystemExit as exc:  # a condition of another tool version
+                            missing = [str(exc)]
+                        if profile:
+                            profile += " by the rule of its own commit"
+                if profile:
+                    found.setdefault(key, False)
+                else:
+                    found[key] = True
                 if profile and not newest:
                     continue  # of the older runs only a skipped step is worth a line
                 rows.append(
@@ -775,6 +811,8 @@ def main():
         summarize(["", "Runner-minutes ledger unavailable: " + type(exc).__name__])
     if blind:  # a monitor that could not look must not stay green
         raise SystemExit("Not checked: " + ", ".join(blind))
+    if args.mode == "health-audit" and any(blockers.values()):  # it opens no issue, so it turns red
+        raise SystemExit("Blocker: " + ", ".join(key for key, on in blockers.items() if on))
 
 
 if __name__ == "__main__":

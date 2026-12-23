@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conservative, repository-local post-merge branch cleanup; HACC stays read-only."""
+"""Conservative, repository-local post-merge branch cleanup and the weekly report on what stays."""
 
 import argparse
 import json
@@ -145,11 +145,11 @@ def reviewed_ok(name, sha, branches, prs, repository, in_main):
     return any((pr.get("head") or {}).get("sha") == sha for pr in prs) or in_main(sha)
 
 
-def candidate(branch, prs, repository, now, protected_shas):
+def candidate(branch, prs, repository, now, protected_shas, any_name=False):
     name = branch.get("name")
     sha = (branch.get("commit") or {}).get("sha")
     if (
-        not safe_name(name)
+        not (any_name or safe_name(name))
         or branch.get("protected") is not False
         or not isinstance(sha, str)
         or not re.fullmatch(r"[a-fA-F0-9]{40}", sha)
@@ -308,6 +308,15 @@ def main():
         if found and ref_snapshot.get("refs/heads/" + found["branch"]) == found["sha"]:
             eligible.append(found)
     eligible.sort(key=lambda x: (x["merged_at"], x["branch"]))
+    # Merged work that only its name protects: reported, never removed here (a reviewed list can take it).
+    for branch in branches:
+        if branch.get("name") in kept or safe_name(branch.get("name")):
+            continue
+        found = candidate(branch, prs, repository, now, set(), any_name=True)
+        if found:
+            print(
+                f"KEPT by its name: {found['branch']} (PR #{found['pr']}, SHA {found['sha'][:12]})"
+            )
     print(
         f"Mode={args.mode}; repository={repository}; branches={len(branches)}; eligible={len(eligible)}; max_deletions={MAX_REMOVALS}"
     )
@@ -345,6 +354,8 @@ def main():
             check=False,
         )
         if result.returncode:
+            if not any(line.startswith(" ! ") for line in result.stderr.splitlines()):
+                raise SystemExit("The push failed as a whole: " + result.stderr[-500:])
             # Never retry without the lease, and never force-delete a moved ref.
             print(f"SKIP Git rejected leased deletion: {name}: {result.stderr[-500:]}")
             continue

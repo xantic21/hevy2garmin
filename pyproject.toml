@@ -62,3 +62,12 @@ extend-exclude = ["web", "typescript", "universal", "docs"]
 # Every rule of the pinned ruff applies; the ignore list that ruff arrived with (#553) was
 # emptied by the three campaign PRs on 2026-09-13. Nothing may be added here without a reason.
 ignore = []
+
+# tools/portfolio is shared between repositories and kept byte-identical, so these two files
+# follow the shared source's style instead of this repository's.
+[tool.ruff.lint.per-file-ignores]
+"tools/portfolio/test_verify_release.py" = ["RUF100"]
+"tools/portfolio/verify_release.py" = ["PLW1510"]
+
+[tool.ruff.format]
+exclude = ["tools/portfolio/test_verify_release.py", "tools/portfolio/verify_release.py"]

@@ -15,8 +15,9 @@ on:
 permissions:
   contents: read
   pull-requests: read
+# One group per pull request: a shared one lets a third waiting run cancel the second.
 concurrency:
-  group: portfolio-safe-branch-cleanup-${{ github.repository }}
+  group: portfolio-safe-branch-cleanup-${{ github.repository }}-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: false
 jobs:
   policy-tests:
