@@ -75,6 +75,11 @@ describe("routinePlan", () => {
     expect(routinePlan({ exercises: r.exercises!.slice(0, 2) })[0].rest).toBe("Rest 60 s between rounds");
   });
 
+  it("keeps every set of a uniform superset whose sets read differently", () => {
+    const r = routine([set(10, 40), set(10, 40, "dropset")], [set(8, 30), set(8, 30)]);
+    expect(routinePlan(r)[0]).toMatchObject({ rounds: 2, exercises: [{ sets: ["10 reps · 40 kg", "Drop set 10 reps · 40 kg"] }, { sets: ["8 reps · 30 kg"] }] });
+  });
+
   it("does not show a superset for a lone superset id", () => {
     const [only] = routinePlan({ exercises: [{ title: "Bench", superset_id: 3, sets: [set(10, 40)] }] });
     expect(only).toMatchObject({ superset: false, rounds: null, uneven: false });

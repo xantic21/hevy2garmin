@@ -80,8 +80,9 @@ export function routinePlan(routine: HevyRoutine, unit: WeightUnit = "kg"): Plan
         const texts = (m.sets ?? []).map((set) => setText(set, unit));
         return {
           name: m.title || m.name || "Exercise",
-          // A round of a uniform superset is one set of each member.
-          sets: rounds != null ? texts.slice(0, 1) : counted(texts),
+          // A round of a uniform superset is one set of each member. Sets the engine
+          // treats alike can still read differently (distance, drop, failure): show all.
+          sets: rounds != null && texts.every((t) => t === texts[0]) ? texts.slice(0, 1) : counted(texts),
         };
       }),
     };

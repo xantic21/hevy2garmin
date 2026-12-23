@@ -63,6 +63,8 @@ describe("Routines in strict mode: read-only", () => {
     expect(row(true)).not.toContain("<button");
     expect(row(false)).toContain("Sync to Garmin");
     expect(row(false)).toContain("Schedule");
+    // The whole title, also at large text: it wraps and is never cut off.
+    expect(row(true)).toContain('class="break-words text-sm font-medium text-text">Push<');
   });
 
   it("the Hevy list offers no Sync all and says why", () => {
