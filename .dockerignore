@@ -13,7 +13,6 @@ tests
 docs
 scripts
 typescript
-universal
 worker
 worker-di
 api

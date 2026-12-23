@@ -357,7 +357,7 @@ The step-by-step sequence is [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) blocks B and C
 | `typescript/` engine | 0 | 0 | vitest 5.0.5; vite 8.4.4 (19.12, see below) |
 | `web/` dashboard | 0 | 0 | vitest 4.1.12; axe-core 4.13.0 (development, accessibility gate); soma-style removed (it pulled react-native/metro/image-size) |
 | Python (`requirements.txt`) | 0 | — | pip-audit |
-| `universal/` Expo app | 16 (14 high, 2 moderate) in one `npm audit` count, from three packages without a compatible fix: css-what, domutils and plist (22.12, Expo SDK 58, see below) | one override, `@expo/fingerprint` → `minimatch` 11.0.10 (F-H2G-02), still needed: SDK 58 declares `^10.2.6`, and 10.x carries GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Not deployed, never built or published by CI |
+| Expo app (`universal/`) | — | — | removed from this fork on 23.12.2026 (below) |
 
 GitHub Dependabot, 29.11.2026:
 
@@ -484,6 +484,12 @@ React Native 0.88.2), the trigger recorded above (F-H2G-02).
   ends with an error and writes nothing. At about ten workouts a second this
   covers about 300 workouts; beyond that, raise the page reading before relying on it.
 
+23.12.2026: the owner decided to remove the unused Expo app (`universal/`) from
+this fork. It was never deployed, built or published from here. Its ten open
+advisories (css-what, domutils, plist) leave with its lockfile; the entries above
+remain as the record. Upstream keeps the app; see
+[STRICT_MERGE_MIGRATION.md](STRICT_MERGE_MIGRATION.md), "Upstream ports".
+
 ## 11. Upstream cutover blockers
 
 - **#475** (web never created its schema): fixed upstream by `web/lib/schema.ts`;
@@ -533,7 +539,6 @@ action only), and the flat-row normalisation does not run in strict mode.
   which is how Hevy runs them and the order the watch records. A superset
   performed in another order is labelled in that round order; the original
   watch sets stay in the backup and can be restored.
-- The Expo app's remaining advisories (§10).
 
 ## 13. Credential vault: keys, migration, rotation
 

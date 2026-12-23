@@ -5,6 +5,8 @@ name: Publish to PyPI (upstream only)
 on:
   push:
     branches: [main]
+    # Only a change of the version file can publish; other pushes need no run.
+    paths: [pyproject.toml]
 
 
 # PES-10 (fork maintenance): least privilege by default; jobs that need more declare it themselves.
@@ -22,6 +24,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 2
+          persist-credentials: false
 
       - name: Check if version changed
         id: check
@@ -52,6 +55,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
@@ -64,12 +69,14 @@ jobs:
         run: python -m build
 
       - name: Create git tag
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${{ needs.check-version.outputs.version }}"
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git tag -a "v$VERSION" -m "Release v$VERSION"
-          git push origin "v$VERSION"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push origin "v$VERSION"
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3 (release/v1)

@@ -45,3 +45,20 @@ Recorded by the single writer of `migration/strict-inplace-20261127`. The inputs
 | 8 adversarial tests, CI incl. exact runtime, synthetic Postgres and integration | implemented | `typescript/tests/strict/*`, `web/**/*.strict.test.ts`, `*.db.test.ts` |
 | 9 isolated staging, one approved real activity, separate activation | E **done** (synthetic, separate Vercel Hobby project with its own Neon project; re-rehearsed 38/38 on every code candidate; isolation verified independently; production unchanged). F **retired** by owner amendment (28.11.2026): the approved real activity is the first manual sync after the cutover. G **done** (29.11.2026). Step 1, cutover with manual sync only: the first manual merge was accepted by the owner. Step 2, automatic sync: enabled by the owner's separate GO, released in code only after a verified manual merge | STRICT_OPERATIONS.md §7a, §8, §14; [OWNER_RUNBOOK.md](OWNER_RUNBOOK.md); history [STRICT_GATE_F.md](STRICT_GATE_F.md) |
 | 10 follow-ups | partly | dashboard redesign done; accessible mobile dashboard: automated axe WCAG 2.1 A/AA checks of every page's initial state and 320 px reflow, 0 violations, gated in CI ([PES_EVIDENCE.md](PES_EVIDENCE.md)); a manual screen-reader pass is not done; Expo SDK major and mapping coverage growth remain |
+
+## Upstream ports
+
+This fork does not carry the Expo app in `universal/` (removed on 23.12.2026;
+upstream keeps it, and it stays in this repository's history). A port therefore
+leaves out every upstream change to that directory:
+
+```sh
+git cherry-pick <upstream commit>        # stops with "deleted by us" for universal/
+git rm -r -q --ignore-unmatch universal  # keep it removed
+git cherry-pick --continue               # or: git cherry-pick --skip, if nothing is left
+```
+
+The same two steps apply to a merge. `GET /api/hevy/status`, `/api/mappings` and
+`/api/workouts` were read by the app and stay: they are part of the web dashboard.
+The root `LICENSE` and the upstream attribution are unchanged.
+
