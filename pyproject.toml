@@ -56,7 +56,7 @@ testpaths = ["tests"]
 # Pinned in CI to the same version (.github/workflows/ci.yml); a moving ruff moves the rules.
 target-version = "py310"
 line-length = 100
-extend-exclude = ["web", "typescript", "universal", "docs"]
+extend-exclude = ["web", "typescript", "docs"]
 
 [tool.ruff.lint]
 # Every rule of the pinned ruff applies; the ignore list that ruff arrived with (#553) was

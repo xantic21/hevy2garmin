@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * Synced + in-flight workouts as JSON, mirroring the /workouts page query so the
- * Expo companion app can render its own Workouts screen.
+ * companion app in upstream can render its own Workouts screen.
  *
  * Reads synced_workouts (terminal) and pending_uploads (in-flight) from the
  * hevy2garmin Postgres — the same two tables the web /workouts page reads. Shape
- * matches `WorkoutsResponse` in hevy2garmin/universal/src/lib/api.ts.
+ * matches `WorkoutsResponse` in upstream's universal/src/lib/api.ts.
  *
  * A read-only GET, kept consistent with /api/hevy/status (the personal-token
  * gate in front of /api/* covers the prod host).

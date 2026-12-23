@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
  * hevy2garmin sync status, read directly from the hevy2garmin Postgres schema
  * (synced_workouts / platform_credentials — see src/hevy2garmin/db_postgres.py).
  *
- * Shape matches `HevyStatus` in hevy2garmin/universal/src/lib/api.ts so the
- * existing Expo app can consume this route too.
+ * Shape matches `HevyStatus` in upstream's universal/src/lib/api.ts (the
+ * Expo app is not part of this fork).
  */
 
 interface RecentWorkout {

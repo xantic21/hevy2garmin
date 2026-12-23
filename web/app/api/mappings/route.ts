@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * Exercise-mapping summary, mirroring the /mappings page but as JSON so the
- * Expo companion app can render its own Mappings screen.
+ * companion app in upstream can render its own Mappings screen.
  *
  * Reads custom_mappings from the hevy2garmin Postgres (same table the web page
  * uses) and counts the package's built-in HEVY_TO_GARMIN map. Shape matches
- * `MappingsResponse` in hevy2garmin/universal/src/lib/api.ts.
+ * `MappingsResponse` in upstream's universal/src/lib/api.ts.
  *
  * A read-only GET, kept consistent with /api/hevy/status (no extra auth of its
  * own — the personal-token gate in front of /api/* covers the prod host).
