@@ -1,5 +1,7 @@
 export * from "./exercise-map";
 export * from "./mapper";
+export * from "./unmapped";
+export * from "./exercise-categories";
 export * from "./fit";
 export * from "./hevy";
 export * from "./garmin";
@@ -17,3 +19,5 @@ export * from "./exercise-categories";
 export * from "./engine-identity";
 export * from "./strict-merge-policy";
 export * from "./strict";
+export * from "./routines";
+export * from "./sign-in";

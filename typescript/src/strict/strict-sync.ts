@@ -32,7 +32,7 @@ import type { CustomMappings } from "../mapper";
 import { selectStrictMergeMatch } from "../strict-merge-policy";
 import type { SyncStore } from "../sync/store";
 import type { DedupWorkout } from "../sync/types";
-import { mergeDescription, strictDescriptionBlock } from "./description";
+import { mergeDescription, strictDescriptionBlock, type DescriptionWeightUnit } from "./description";
 import { isStrictModeViolation, strictHardStopActive, withGarminWriteCapability, type GarminWriteKind } from "./firewall";
 import { blockingIssues, buildStrictIntent, type StrictIntentIssue } from "./intent";
 import { BLOCKING_PHASES, isJournalConflict, type JournalPhase, type JournalStep, type LockPurpose, type StrictBinding, type StrictLedger } from "./ledger";
@@ -119,7 +119,7 @@ export interface StrictSyncOptions {
   timing?: Partial<SetTiming>;
   includeWarmups?: boolean;
   /** Name and description updates, each separately journaled and verified. DEFAULT both on. */
-  metadata?: { rename?: boolean; description?: boolean };
+  metadata?: { rename?: boolean; description?: boolean; weightUnit?: DescriptionWeightUnit };
   verifyDelayMs?: number;
   leaseMs?: number;
   /**
@@ -453,7 +453,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   const currentName = activityNameOf(detail);
   const currentDescription = descriptionOf(detail);
   const newName = rename && intent.title !== currentName ? intent.title : null;
-  const mergedDescription = describe ? mergeDescription(currentDescription, strictDescriptionBlock(intent)) : null;
+  const mergedDescription = describe ? mergeDescription(currentDescription, strictDescriptionBlock(intent, options.metadata?.weightUnit)) : null;
   const issues = [...intent.issues];
   if (describe && mergedDescription === null) {
     issues.push({ code: "description_too_long", severity: "warn", message: "description left unchanged: it would exceed Garmin's length limit" });

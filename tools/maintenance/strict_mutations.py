@@ -966,6 +966,28 @@ M = [
             "app/api/strict/duplicate-audit/route.strict.test.ts",
         ),
     ),
+    # upstream port of engine 0.19 to 0.24
+    (
+        "U01 a list paged back to the start date answers a caller that needs all of it",
+        "web/lib/strict-sync.ts",
+        "    const key = stopBefore?.getTime() ?? null;\n",
+        "    const key = null;\n",
+        web("lib/strict-history-deadline.strict.test.ts"),
+    ),
+    (
+        "U02 paging back to the start date ignores the live run's deadline",
+        "web/lib/hevy-sync.ts",
+        "    if (Date.now() >= until) throw new Error(`Hevy history not read in time (stopped before page ${page})`);\n",
+        "",
+        web("lib/hevy-fetch-window.test.ts", project="upstream"),
+    ),
+    (
+        "U03 the password sign-in ignores Garmin's cooldown",
+        "web/app/api/garmin-login/route.ts",
+        "const result = await signInWithCooldown(getDb(), () => workerLogin(email, password));",
+        "const result = await workerLogin(email, password);",
+        web("app/api/garmin-login/route.test.ts", project="upstream"),
+    ),
 ]
 
 

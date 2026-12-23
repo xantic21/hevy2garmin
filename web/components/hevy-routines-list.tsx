@@ -3,11 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import type { PlannedUnit } from "@/lib/routine-plan";
+import { RoutinePlan } from "@/components/routine-plan";
 
 interface Routine {
   id: string;
   title: string;
   exercises: number;
+  plan?: PlannedUnit[];
 }
 
 const btn = "oui-button oui-button-tonal";
@@ -112,6 +115,7 @@ function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; 
           </div>
         )}
       </div>
+      {r.plan && r.plan.length > 0 && <RoutinePlan plan={r.plan} title={r.title} />}
       {showSchedule && !readOnly && (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">

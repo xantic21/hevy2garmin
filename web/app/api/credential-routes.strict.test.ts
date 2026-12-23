@@ -94,10 +94,12 @@ describe("strict with a key: what is written is sealed", () => {
   });
 
   const assertSealedWrite = (secret: string) => {
-    expect(h.writes).toHaveLength(1);
-    const stored = JSON.stringify(h.writes[0].values);
-    expect(stored).toContain("h2g-aesgcm-v1");
-    expect(stored).not.toContain(secret);
+    // A sign-in that worked also clears Garmin's cooldown row (#843). No write carries the secret,
+    // exactly one is the sealed credential, and nothing else is written.
+    const writes = h.writes.map((w) => JSON.stringify(w.values));
+    for (const w of writes) expect(w).not.toContain(secret);
+    expect(writes.filter((w) => w.includes("h2g-aesgcm-v1"))).toHaveLength(1);
+    for (const w of writes.filter((w) => !w.includes("h2g-aesgcm-v1"))) expect(w).toContain("garmin_ratelimit");
   };
 
   it("Hevy key", async () => {

@@ -9,6 +9,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+// connection() throws outside a request scope (#863).
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: async () => {},
+}));
 vi.mock("@/lib/db", () => {
   const sql = (strings: TemplateStringsArray) => {
     const q = strings.join("?");

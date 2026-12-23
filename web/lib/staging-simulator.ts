@@ -48,6 +48,20 @@ function ownHost(host: string): boolean {
   return [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].some((h) => h && h.toLowerCase() === host);
 }
 
+/** One synthetic routine with a uniform superset, so the Routines page has one to show. */
+function stagingRoutine() {
+  const sets = (reps: number, weight_kg: number) => [0, 1, 2].map((index) => ({ index, type: "normal", reps, weight_kg }));
+  return {
+    id: "staging-routine-superset",
+    title: "Staging Push and Pull",
+    exercises: [
+      { title: "Bench Press (Barbell)", superset_id: 0, rest_seconds: 90, sets: sets(10, 40) },
+      { title: "Bent Over Row (Barbell)", superset_id: 0, rest_seconds: 90, sets: sets(8, 30) },
+      { title: "Plank", superset_id: null, rest_seconds: 60, sets: [{ index: 0, type: "normal", duration_seconds: 60 }] },
+    ],
+  };
+}
+
 async function hevy(sql: Sql, method: string, url: URL): Promise<Response> {
   if (method !== "GET") return json({ error: "staging: the Hevy simulator is read-only" }, 405);
   const path = url.pathname.replace(/\/+$/, "");
@@ -71,7 +85,7 @@ async function hevy(sql: Sql, method: string, url: URL): Promise<Response> {
     const rows = (await sql`SELECT payload FROM staging_hevy_workouts WHERE id = ${one[1]}`) as Array<{ payload: unknown }>;
     return rows.length ? json(rows[0].payload) : json({ error: "not found" }, 404);
   }
-  if (path === "/v1/routines") return json({ page: 1, page_count: 1, routines: [] });
+  if (path === "/v1/routines") return json({ page: 1, page_count: 1, routines: [stagingRoutine()] });
   if (path === "/v1/routine_folders") return json({ page: 1, page_count: 1, routine_folders: [] });
   if (path === "/v1/exercise_templates") return json({ page: 1, page_count: 1, exercise_templates: [] });
   return json({ error: "not simulated" }, 404);

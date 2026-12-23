@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { workerLoginMfa } from "@/lib/garmin-login-worker";
-import { toResponse } from "@/lib/garmin-login-response";
+import { signInWithCooldown } from "hevy2garmin";
+import { noDatabaseResponse, toResponse } from "@/lib/garmin-login-response";
+import { getDb } from "@/lib/db";
 import { resolveDatabaseUrl } from "@/lib/database-url";
 import { assertVaultWritable } from "@/lib/credential-vault";
 
@@ -41,6 +43,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await workerLoginMfa(sessionId, code);
-  return toResponse(resolveDatabaseUrl() ?? undefined, result);
+  const url = resolveDatabaseUrl();
+  if (!url) return noDatabaseResponse();
+
+  // The code step runs under the same cooldown as the password step (#843).
+  const result = await signInWithCooldown(getDb(), () => workerLoginMfa(sessionId, code));
+  return toResponse(result);
 }

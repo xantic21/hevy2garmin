@@ -22,11 +22,22 @@ describe("hevyWorkoutsOnce", () => {
     const fetch = hevyWorkoutsOnce({ dryRun: false });
     vi.setSystemTime(start + 5_000); // the list is read later; the limit does not move
     await fetch();
-    expect(live).toHaveBeenCalledWith(undefined, start + 40_000);
+    expect(live).toHaveBeenCalledWith(undefined, { until: start + 40_000, stopBefore: null });
   });
 
   it("sets no limit for a dry run", async () => {
     await hevyWorkoutsOnce({ dryRun: true })();
-    expect(readOnly).toHaveBeenCalledWith();
+    expect(readOnly).toHaveBeenCalledWith(undefined, { stopBefore: null });
+  });
+
+  it("a list paged back to a start date never answers a caller that needs the whole history", async () => {
+    live.mockClear();
+    const fetch = hevyWorkoutsOnce({ dryRun: false });
+    const start = new Date("2026-12-01T00:00:00Z");
+    await fetch(start);
+    await fetch(start);
+    await fetch();
+    await fetch(null);
+    expect(live.mock.calls.map((c) => (c as unknown as [unknown, { stopBefore: Date | null }])[1].stopBefore)).toEqual([start, null]);
   });
 });

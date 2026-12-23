@@ -37,6 +37,7 @@ import { fetchAllWorkouts, fetchAllWorkoutsReadOnly, type HevyWorkout } from "./
 import type { Sql } from "./pending-store";
 import { postgresSyncStore } from "./sync-store";
 import { loadCustomMappings, loadSyncSettings, loadSyncStartDate } from "./sync-settings";
+import { loadWeightUnit } from "./weight-unit-settings";
 import { parseStartDate, withinSyncWindow } from "./sync-window";
 import { postgresStrictLedger, strictSchemaReady } from "./strict-ledger-store";
 import { strictAutomaticEnabled, strictModeActive } from "./strict-mode";
@@ -62,8 +63,8 @@ export interface StrictRouteOptions {
   resync?: boolean;
   /** The previewed plan; a live run with a different plan writes nothing. */
   expectPlanSha256?: string;
-  /** Test seams. */
-  fetchWorkouts?: () => Promise<HevyWorkout[]>;
+  /** Test seams. `stopBefore`: the history is only needed back to this date. */
+  fetchWorkouts?: (stopBefore?: Date | null) => Promise<HevyWorkout[]>;
   garminClientFactory?: () => Promise<GarminClient>;
   /** Test seam: production waits STRICT_VERIFY_DELAY_MS before read-back and paces Garmin calls. */
   timing?: { verifyDelayMs?: number; rateLimit?: RateLimitOptions };
@@ -92,12 +93,23 @@ export const STRICT_HEVY_LIST_DEADLINE_MS = 40_000;
  * ever written, so the list cannot change under the request; the ledger, which
  * does, is read fresh by every run.
  */
-export function hevyWorkoutsOnce(o: Pick<StrictRouteOptions, "fetchWorkouts" | "dryRun">): () => Promise<HevyWorkout[]> {
+export function hevyWorkoutsOnce(
+  o: Pick<StrictRouteOptions, "fetchWorkouts" | "dryRun">,
+): (stopBefore?: Date | null) => Promise<HevyWorkout[]> {
   // A dry run reads Hevy without recording the key's status: no sync bookkeeping.
   const until = Date.now() + STRICT_HEVY_LIST_DEADLINE_MS; // counted from the start of the run
-  const fetch = o.fetchWorkouts ?? (() => (o.dryRun ? fetchAllWorkoutsReadOnly() : fetchAllWorkouts(undefined, until)));
-  let once: Promise<HevyWorkout[]> | null = null;
-  return () => (once ??= fetch());
+  const fetch =
+    o.fetchWorkouts ??
+    ((stopBefore?: Date | null) =>
+      o.dryRun ? fetchAllWorkoutsReadOnly(undefined, { stopBefore }) : fetchAllWorkouts(undefined, { until, stopBefore }));
+  // Kept per boundary: a list paged back to a start date never answers a caller that needs all of it.
+  const once = new Map<number | null, Promise<HevyWorkout[]>>();
+  return (stopBefore) => {
+    const key = stopBefore?.getTime() ?? null;
+    let list = once.get(key);
+    if (!list) once.set(key, (list = fetch(stopBefore ?? null)));
+    return list;
+  };
 }
 
 /**
@@ -115,9 +127,10 @@ function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminCli
       return strictGarminPort(await clientFactory(), o.timing?.rateLimit ?? STRICT_ROUTE_RATE_LIMIT);
     },
     fetchWorkouts: async () => {
-      const all = await fetch();
       // The sync window chooses candidates; a resync addresses a workout by id.
+      // It is read first, so the Hevy history is paged only back to it.
       const window = o.resync ? null : start !== undefined ? start : await configuredStartDate(sql);
+      const all = await fetch(window);
       return withinSyncWindow(all, window) as never;
     },
   };
@@ -125,11 +138,11 @@ function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminCli
 
 /** The user's mapping, timing and description choices, in strict-engine terms. */
 async function strictOptions(sql: Sql): Promise<Pick<StrictSyncOptions, "customMappings" | "timing" | "metadata">> {
-  const [settings, custom] = await Promise.all([loadSyncSettings(sql), loadCustomMappings(sql)]);
+  const [settings, custom, weightUnit] = await Promise.all([loadSyncSettings(sql), loadCustomMappings(sql), loadWeightUnit(sql)]);
   return {
     customMappings: Object.keys(custom).length ? custom : undefined,
     timing: settings.merge.timing,
-    metadata: { rename: true, description: settings.descriptionEnabled },
+    metadata: { rename: true, description: settings.descriptionEnabled, weightUnit },
   };
 }
 
