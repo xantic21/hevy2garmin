@@ -13,6 +13,7 @@ from unittest import mock
 import branch_cleanup
 from branch_cleanup import (
     KEPT,
+    RESERVED,
     REVIEWED,
     candidate,
     in_use,
@@ -372,8 +373,14 @@ class RunTest(unittest.TestCase):
                 self.assertEqual(pushed, ["fix/w1"] if reason else ["fix/w0", "fix/w1"])
                 self.assertIn(reason or "eligible=2;", text)
 
-    def test_every_merged_branch_is_named_even_if_its_name_protects_it(self):
-        """The weekly report leaves out nothing that the retired hacc-maintenance.yml listed."""
+    def test_every_reserved_word_protects_a_branch(self):
+        for word in RESERVED:
+            self.assertFalse(safe_name(f"fix/old-{word}-x"), word)
+        self.assertLessEqual(
+            {"release", "sign", "approval", "evidence", "audit", "rollback", "tag"}, set(RESERVED)
+        )
+
+    def test_a_merged_branch_that_stays_is_named_with_its_reason(self):
         prefixes = ("feat", "fix", "chore", "hacc", "dependabot")
         names = [f"{p}/{w}" for p in prefixes for w in ("plain", "old-release-space", "evidence")]
         for mode in ("audit", "apply"):
@@ -381,12 +388,21 @@ class RunTest(unittest.TestCase):
             plain = [n for n in names if safe_name(n)]
             self.assertEqual(sorted(pushed), sorted(plain) if mode == "apply" else [])
             self.assertEqual(len(plain), 4)
+            for name in plain:
+                self.assertNotRegex(text, rf"KEPT by .*: {name} \(")
             for name in names:
                 self.assertRegex(
                     text, rf"(?m)^(ELIGIBLE only|DELETED|KEPT by its name).* {name} \("
                 )
         _, text = self.run_main(reviewed=False, named=names, kept="hacc/plain\trecord\n")
-        self.assertNotIn("KEPT by its name: hacc/plain", text)
+        self.assertIn("KEPT by the kept list: hacc/plain (", text)
+        _, text = self.run_main(
+            reviewed=False, named=names, tags=f"{1:040x}\trefs/tags/v1\n", weekly=2
+        )
+        self.assertRegex(
+            text,
+            r"KEPT by a tag or a protected branch on the same commit, or a tip that moved: \S+ \(",
+        )
         self.assertNotIn("KEPT by its name: main", text)
 
     def test_the_weekly_rule_has_a_limit_and_respects_the_kept_list(self):
