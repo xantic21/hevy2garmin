@@ -47,7 +47,8 @@ export function Dialog({ request, onClose }: { request: DialogRequest; onClose: 
     dialog?.showModal();
     return () => {
       dialog?.close();
-      opener?.focus();
+      // No scroll: what the answer caused (a message) may just have been brought into view.
+      opener?.focus({ preventScroll: true });
     };
   }, []);
 

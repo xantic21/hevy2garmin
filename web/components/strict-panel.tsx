@@ -9,7 +9,7 @@
  * signed-in /api/strict/* routes; the two that can change Garmin (restore) or
  * re-enable writes (lift the stop) need an explicit typed confirmation.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { useDialog } from "@/components/use-dialog";
 
@@ -170,8 +170,13 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     }
   }
 
-  /** A message can sit far below the button that caused it: bring it into view. */
-  const showMessage = useCallback((node: HTMLParagraphElement | null) => node?.scrollIntoView({ block: "nearest" }), []);
+  // A message can sit far below the button that caused it: bring it into view,
+  // also when the same text appears again.
+  const messageRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    // Braces: scrollIntoView returns a promise in newer browsers, which is no cleanup.
+    messageRef.current?.scrollIntoView({ block: "center" });
+  }, [message]);
 
   /** Says why a confirmed dialog did nothing; a cancelled one stays silent. */
   const refused = (typed: string | null) => {
@@ -455,7 +460,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       {message && (
-        <p key={message.text} ref={showMessage} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
+        <p ref={messageRef} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
           {message.text}
         </p>
       )}

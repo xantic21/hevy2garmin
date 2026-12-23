@@ -116,8 +116,8 @@ function MappingFields({
           </button>
         </div>
       )}
-      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-      <div className="flex-1">
+      <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="sm:min-w-48 sm:flex-1">
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-name">
           Hevy exercise name (exact)
         </label>

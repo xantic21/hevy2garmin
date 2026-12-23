@@ -71,12 +71,21 @@ export async function checkDialogs(page, base) {
   await guarded("Mark reviewed…", "Mark reviewed", "mark reviewed");
   await guarded("Lift stop…", "Lift the stop", "lift");
 
-  const before = sent.length;
-  await original.last().click();
-  await dialog.getByLabel("Confirmation").fill("RESTORE wrong");
-  await dialog.getByRole("button", { name: "Restore" }).click();
-  await page.getByText("Nothing was sent: the confirmation text did not match.").waitFor();
-  expect(sent.length === before, "restore: a wrong phrase sent a request");
+  // The same wrong phrase twice: each time the message must be on the screen. On a
+  // small phone and from the topmost entry, so that button and message are far apart.
+  await page.setViewportSize({ width: 360, height: 640 });
+  const message = page.getByText("Nothing was sent: the confirmation text did not match.");
+  for (const attempt of ["first", "second"]) {
+    const before = sent.length;
+    await original.first().click();
+    await dialog.getByLabel("Confirmation").fill("RESTORE wrong");
+    await dialog.getByRole("button", { name: "Restore" }).click();
+    await message.waitFor();
+    await page.waitForTimeout(300);
+    const box = await message.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, `restore: the message is off the screen after the ${attempt} wrong phrase`);
+    expect(sent.length === before, "restore: a wrong phrase sent a request");
+  }
 
   await open(page, base, "/mappings", { waitUntil: "networkidle" });
   const name = "Dialog check (synthetic)";

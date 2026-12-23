@@ -48,6 +48,10 @@ Recorded by the single writer of `migration/strict-inplace-20261127`. The inputs
 
 ## Upstream ports
 
+Rhythm (owner decision of 04.12.2026): at most one qualified port a month, which
+bundles all upstream engine releases since the last one and is filtered by the
+strict contract.
+
 This fork does not carry the Expo app in `universal/` (removed on 23.12.2026;
 upstream keeps it, and it stays in this repository's history). A port therefore
 leaves out every upstream change to that directory:
