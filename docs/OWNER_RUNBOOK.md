@@ -18,16 +18,19 @@ database. Every strict safeguard stays in place.
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
 | B | Go-live: B1 one commissioning approval, B2 one real manual activity | **done** (29.11.2026; B2 7/7 accepted) | C |
 | C | Automatic sync: your separate enable | **done** (29.11.2026, `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ`). Vercel Cron Jobs re-enabled by you on 29.11.2026. Evidence digest supplied by you (PR #11 comment 7256599798; F-H2G-04 closed). First scheduled run: invoked 30.11.2026 at 04:51 UTC, no warning or error logged (PR #11 comment 7269527254). Its HTTP status shows in Vercel → hevy2garmin → Logs | — |
-| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147), `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223), `b9eae32` on 20.12.2026 (`dpl_3cCvkCAa5AnBPnG8aAHhoVVpiUAG`, #37 comment 7883146327) and `fa994c1` on 23.12.2026 (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`, #44 comment 7981448674; report 7981602848). Production runs `fa994c1` | — |
+| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147), `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223), `b9eae32` on 20.12.2026 (`dpl_3cCvkCAa5AnBPnG8aAHhoVVpiUAG`, #37 comment 7883146327), `fa994c1` on 23.12.2026 (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`, #44 comment 7981448674; report 7981602848) and `589d15f` on 23.12.2026 (`dpl_WZMYvboMnRwGUhi17dA3TqsrsxE3`, #52 comment 8008893767; report 8009280744; device acceptance 8009357659). Production runs `589d15f` | — |
 
 ## Production and development
 
-**Production** is the web dashboard on Vercel at `fa994c1` (23.12.2026,
-accepted on the device: #44 comment 7981638600). Nothing on `main` reaches it
-without a `GO Deploy` (block D). The Python package is not deployed.
+**Production** is the web dashboard on Vercel at `589d15f` (23.12.2026,
+[deployment report](https://github.com/xantic21/hevy2garmin/pull/52#issuecomment-8009280744),
+[independent read-back](https://github.com/xantic21/hevy2garmin/pull/52#issuecomment-8009321107),
+[owner device acceptance on the Galaxy S26 Ultra](https://github.com/xantic21/hevy2garmin/pull/52#issuecomment-8009357659)).
+Nothing on `main` reaches it without a `GO Deploy` (block D).
+The Python package is not deployed.
 
-**On `main`, waiting for the next approved deployment** (as of 23.12.2026): no
-change in behaviour.
+**On `main`** (as of 23.12.2026): no runtime change waiting for deployment.
+The rollback candidate is `fa994c1` (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`).
 
 Changes to documentation and CI need no deployment.
 Update this section with each release and each merge that changes the web runtime.
