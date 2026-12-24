@@ -186,7 +186,7 @@ export default async function HistoryPage() {
                     {formatDate(r.synced_at, data.timeZone, "dateTimeYear")}
                     <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} />
                   </td>
-                  <td className="px-4 py-2 font-medium text-text">
+                  <td className="px-4 py-2 font-medium text-text" data-user-title>
                     {r.title || "Untitled workout"}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums text-text-secondary">

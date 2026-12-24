@@ -16,8 +16,10 @@
  * axe could not decide ("incomplete", e.g. text over a gradient) are reported
  * but do not fail. Automated checks of each page's initial state: dialogs,
  * forms after input and messages after an action are not covered, except the
- * dialogs in dialog-checks.mjs. At large text, words stay whole and a fixed bar
- * takes at most a fifth of the height.
+ * dialogs in dialog-checks.mjs. In the reflow views, words stay whole, no text
+ * is shortened and a fixed bar takes at most a fifth of the height. There, the
+ * elements that show a user's own names (data-user-title) get an extreme
+ * invented name first: staging names are too short to show a cut.
  * Refuses a deployment that is not synthetic staging (browser-target.mjs).
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -50,9 +52,13 @@ const viewports = [
   { name: "mobile-dark", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" },
 ];
 
+// Invented: long words and many of them, ending in what tells two apart.
+const EXTREME_NAME = "Synthetic Extraordinarily Longwinded Posterior Chain Session With Supersetted Accessories Variant B";
+
 /** WCAG 1.4.10: at 320 CSS px the page itself must not scroll sideways. */
 async function reflow(page) {
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate((extreme) => {
+    for (const el of document.querySelectorAll("[data-user-title]")) el.textContent = extreme;
     const width = document.documentElement.scrollWidth;
     // A word cut in the middle: its letters sit on two lines. Words wider than
     // most of the screen (long identifiers) have to break.
@@ -71,22 +77,55 @@ async function reflow(page) {
         range.setStart(n, m.index);
         range.setEnd(n, m.index + m[0].length);
         const rects = [...range.getClientRects()].filter((x) => x.width > 0);
-        if (new Set(rects.map((x) => Math.round(x.top))).size > 1 && rects.reduce((sum, x) => sum + x.width, 0) < window.innerWidth * 0.8) cut.add(`${m[0]} in "${n.textContent.trim().slice(0, 40)}" (${Math.round(box.width)} px)`);
+        const wordWidth = rects.reduce((sum, x) => sum + x.width, 0);
+        // A word of a user's own name that is wider than its column has to break.
+        if (el.closest("[data-user-title]") && wordWidth > box.width) continue;
+        if (new Set(rects.map((x) => Math.round(x.top))).size > 1 && wordWidth < window.innerWidth * 0.8) cut.add(`${m[0]} in "${n.textContent.trim().slice(0, 40)}" (${Math.round(box.width)} px)`);
       }
+    }
+    // Text the page hides: cut off at the edge of its box (with or without "…").
+    const short = new Set();
+    for (const el of document.body.querySelectorAll("*")) {
+      const s = getComputedStyle(el);
+      if (el.clientWidth <= 1 || s.visibility === "hidden" || !el.textContent.trim()) continue;
+      const hidesX = ["hidden", "clip"].includes(s.overflowX) && el.scrollWidth > el.clientWidth + 1;
+      const clamped = s.webkitLineClamp !== "none" && el.scrollHeight > el.clientHeight + 1;
+      if (hidesX || clamped) short.add(`<${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 40)}" (${el.clientWidth} of ${el.scrollWidth} px)`);
+    }
+    // A closed selection hides what does not fit, without any overflow to read:
+    // its value is measured in its own font. Where it may wrap (base-select) the
+    // longest word has to fit, otherwise the whole value and the native arrow.
+    const pen = document.createElement("canvas").getContext("2d");
+    for (const el of document.querySelectorAll("select")) {
+      const s = getComputedStyle(el);
+      if (!el.options.length || el.clientWidth <= 1 || s.visibility === "hidden") continue;
+      pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const wraps = s.appearance === "base-select" && s.whiteSpace !== "nowrap";
+      const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (s.appearance === "base-select" ? 0 : parseFloat(s.fontSize));
+      // Every value one can choose, not only the chosen one. A soft hyphen is a
+      // place to split, and the part before it then ends in a hyphen.
+      for (const option of el.options) {
+        const value = option.textContent.trim();
+        const parts = wraps ? value.split(/\s+/).flatMap((w) => w.split("\u00ad").map((t, i, all) => (i < all.length - 1 ? `${t}-` : t))) : [value];
+        const need = Math.max(...parts.map((t) => pen.measureText(t).width));
+        if (need > room + 1) short.add(`<select> "${value.slice(0, 40)}" (${Math.round(room)} of ${Math.round(need)} px)`);
+      }
+      if (el.scrollHeight > el.clientHeight + 1) short.add(`<select> "${el.selectedOptions[0]?.textContent.trim().slice(0, 40)}" (higher than its box)`);
     }
     const bars = [...document.querySelectorAll("nav, header")]
       .filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position))
       .map((el) => el.getBoundingClientRect().height / window.innerHeight)
       .filter((share) => share > 0.205)
       .map((share) => `a fixed bar takes ${Math.round(share * 100)} % of the height`);
-    return { width, viewport: window.innerWidth, cut: [...cut].slice(0, 8), bars };
-  });
+    return { width, viewport: window.innerWidth, cut: [...cut].slice(0, 8), short: [...short].slice(0, 8), bars };
+  }, EXTREME_NAME);
   const violation = (id, help, nodes) => (nodes.length ? [{ id, impact: "serious", wcag: true, help, nodes }] : []);
   return {
     incomplete: [],
     violations: [
       ...violation("reflow-1.4.10", "Content must reflow", r.width > r.viewport + 1 ? [`page is ${r.width} px wide in a ${r.viewport} px viewport`] : []),
       ...violation("ui-whole-words", "Words are not cut at large text", r.cut),
+      ...violation("ui-full-text", "No text is shortened", r.short),
       ...violation("ui-bar-height", "A fixed bar leaves the page readable", r.bars),
     ],
   };
@@ -182,10 +221,21 @@ try {
     await open(page, base, "/login", { waitUntil: "networkidle" });
     record(`${vp.name} /login`, await check(page));
     await signIn(page, base, password);
+    // The staging data has no custom mapping; its row on /mappings shows a name
+    // beside a button. Never written where the staging check was switched off.
+    if (process.env.H2G_BROWSER_ALLOW_REAL !== "1") {
+      const saved = await page.request.post(`${base}/api/mapping`, { data: { hevy_name: EXTREME_NAME, category: 0, subcategory: 1 } });
+      if (!saved.ok()) throw new Error(`could not add the synthetic mapping: HTTP ${saved.status()}`);
+    }
     for (const path of pages) {
       await open(page, base, path, { waitUntil: "networkidle" });
       await page.waitForTimeout(500);
       record(`${vp.name} ${path}`, await check(page));
+    }
+    // Removed again: the dialog checks expect no mapping of anyone else.
+    if (process.env.H2G_BROWSER_ALLOW_REAL !== "1") {
+      const removed = await page.request.post(`${base}/api/mapping/delete`, { data: { hevy_name: EXTREME_NAME } });
+      if (!removed.ok()) throw new Error(`could not remove the synthetic mapping: HTTP ${removed.status()}`);
     }
     await context.close();
   }

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { ensureSchema, resetSchemaForTests, SCHEMA_STATEMENTS, SCHEMA_TABLES } from "./schema";
+import { ensureSchema, resetSchemaForTests, SCHEMA_LOCK, SCHEMA_STATEMENTS, SCHEMA_TABLES } from "./schema";
 import { STRICT_SCHEMA_TABLES } from "./strict-ledger-store";
 
 function runner(failOn?: string) {
@@ -40,7 +40,7 @@ describe("ensureSchema (#475)", () => {
   it("runs every statement in order, once", async () => {
     const { db, ran } = runner();
     expect(await ensureSchema(db)).toBe(true);
-    expect(ran).toEqual([...SCHEMA_STATEMENTS]);
+    expect(ran).toEqual(SCHEMA_STATEMENTS.map((s) => `${SCHEMA_LOCK};\n${s}`));
   });
 
   it("is memoised per process: concurrent and later callers share one run", async () => {

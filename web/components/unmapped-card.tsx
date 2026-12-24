@@ -108,7 +108,7 @@ function UnmappedRow({
     <li className="rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full min-w-0">
-          <div className="text-sm font-medium text-text">{item.name}</div>
+          <div className="break-words text-sm font-medium text-text" data-user-title>{item.name}</div>
           <div className="text-xs text-text-muted">{item.count}× in recent workouts</div>
         </div>
         <select
@@ -119,7 +119,8 @@ function UnmappedRow({
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({c.id})
+              {/* A soft hyphen, shown only where the word has to wrap. */}
+              {c.name.replace("Hyperextension", "Hyper\u00adextension")} ({c.id})
             </option>
           ))}
         </select>

@@ -29,7 +29,10 @@ database. Every strict safeguard stays in place.
 Nothing on `main` reaches it without a `GO Deploy` (block D).
 The Python package is not deployed.
 
-**On `main`** (as of 23.12.2026): no runtime change waiting for deployment.
+**On `main`** (as of 24.12.2026): the fix for shortened names and selections and
+for the schema start on two cold starts at once
+([#55](https://github.com/xantic21/hevy2garmin/pull/55)) waits for its own
+approved deployment.
 The rollback candidate is `fa994c1` (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`).
 
 Changes to documentation and CI need no deployment.

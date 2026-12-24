@@ -186,6 +186,13 @@ export const SCHEMA_TABLES = [
 /** A raw-SQL runner: postgres.js `client.unsafe(text)`. */
 export type UnsafeRunner = { unsafe: (text: string) => Promise<unknown> };
 
+// Two cold starts can run the bootstrap at once, and Postgres then refuses one
+// of two identical CREATE statements although each is written "IF NOT EXISTS".
+// Each statement therefore takes this lock first. Both are sent as one simple
+// query, which Postgres runs as one transaction, so the lock ends with the
+// statement and works behind a transaction pooler.
+export const SCHEMA_LOCK = "SELECT pg_advisory_xact_lock(4823017650921)";
+
 let ready: Promise<boolean> | null = null;
 
 /**
@@ -197,7 +204,7 @@ export function ensureSchema(db: UnsafeRunner): Promise<boolean> {
   ready = (async () => {
     for (const text of SCHEMA_STATEMENTS) {
       try {
-        await db.unsafe(text);
+        await db.unsafe(`${SCHEMA_LOCK};\n${text}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error(`[schema] ${text.split("\n")[0].trim()} failed: ${msg}`);

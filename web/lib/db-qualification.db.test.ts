@@ -22,7 +22,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import postgres from "postgres";
-import { SCHEMA_STATEMENTS, SCHEMA_TABLES } from "./schema";
+import { ensureSchema, resetSchemaForTests, SCHEMA_STATEMENTS, SCHEMA_TABLES } from "./schema";
 import { postgresStrictLedger, STRICT_SCHEMA_TABLES, strictSchemaReady } from "./strict-ledger-store";
 import type { Sql } from "./pending-store";
 import { migrateCredentials, readCredentials, vaultStatus } from "./credential-vault";
@@ -112,6 +112,28 @@ describe.skipIf(!url)("database qualification on synthetic data", () => {
       expect((await db`SELECT to_regclass(${`public.${t}`}) AS r`)[0].r, t).toBe(t);
     }
     expect(await strictSchemaReady(tagFor(db))).toEqual({ ready: true, missing: [] });
+  });
+
+  it("two cold starts at once on an empty database both run the whole bootstrap", async () => {
+    // Without the lock one of the two is refused on its first statement.
+    for (let i = 0; i < 5; i++) {
+      const name = `h2gq_cold${i}_${suffix}`;
+      await admin.unsafe(`CREATE DATABASE ${name}`);
+      try {
+        const clients = [connect(name), connect(name)];
+        await Promise.all(clients.map((c) => c`SELECT 1`));
+        const starts = clients.map((c) => {
+          resetSchemaForTests(); // each client stands for its own process
+          return ensureSchema(c);
+        });
+        expect(await Promise.all(starts)).toEqual([true, true]);
+        expect(await strictSchemaReady(tagFor(clients[1]))).toEqual({ ready: true, missing: [] });
+        await Promise.all(clients.map((c) => c.end({ timeout: 1 })));
+      } finally {
+        resetSchemaForTests();
+        await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      }
+    }
   });
 
   it("an existing legacy database migrates additively, idempotently and rollback-safe", async () => {
