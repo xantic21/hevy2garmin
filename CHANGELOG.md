@@ -57,6 +57,8 @@ Routines stay read-only, and upstream's Hevy photo upload is not included.
 - The README said the cron route is `POST /api/cron/sync`. It is `GET`; a POST answers 405. The Self-hosting section now shows the call and says that `GITHUB_PAT` plus `GITHUB_REPO` send the run to GitHub Actions instead (#657).
 - `init` no longer reports a Garmin login it could not save. It checks the token folder can be written before asking for the password, and says so if the token file did not appear afterwards. In Docker on Linux a host folder that Docker created belongs to root, and the image runs as uid 999, so the login was lost and every later run failed with "No cached tokens" (#651, #653).
 - The Docker section of the README mounts both folders for `init`, recommends named volumes, explains uid 999 for host folders, and tells docker-compose users how to reuse their old volumes (#651, #652).
+- Long workout and mapping names wrap on the dashboard, Workouts and Mappings instead of ending in "…", also at large text on narrow screens. The browser check now fails on shortened text.
+- Two cold starts at once no longer refuse each other while creating the database schema: each statement takes an advisory lock first.
 
 ## [0.22.0 (npm)] - 2026-12-04
 

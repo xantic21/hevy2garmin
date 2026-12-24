@@ -219,7 +219,7 @@ export default async function RoutinesPage() {
             <tbody className="divide-y divide-border">
               {data.rows.map((r) => (
                 <tr key={r.hevy_routine_id}>
-                  <td className="px-4 py-2 font-medium text-text">
+                  <td className="px-4 py-2 font-medium text-text" data-user-title>
                     {r.title || "Untitled routine"}
                   </td>
                   <td className="px-4 py-2">

@@ -132,10 +132,10 @@ export default async function MappingsPage() {
             {data.custom.map((m) => (
               <li
                 key={m.hevy_name}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
               >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-text">
+                <div className="min-w-40 flex-1">
+                  <div className="break-words text-sm font-medium text-text" data-user-title>
                     {m.hevy_name}
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">

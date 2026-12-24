@@ -107,6 +107,7 @@ export function MappingsTable({
                             toggle();
                           }}
                           className="cursor-pointer rounded text-left font-medium text-text"
+                          data-user-title
                         >
                           {e.name}
                         </button>
@@ -126,7 +127,7 @@ export function MappingsTable({
                           <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
                             <div>
                               <dt className="text-text-muted">Hevy name</dt>
-                              <dd className="text-text">{e.name}</dd>
+                              <dd className="text-text" data-user-title>{e.name}</dd>
                             </div>
                             <div>
                               <dt className="text-text-muted">FIT category</dt>
