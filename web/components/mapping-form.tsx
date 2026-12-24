@@ -142,7 +142,8 @@ function MappingFields({
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({c.id})
+              {/* A soft hyphen, shown only where the word has to wrap. */}
+              {c.name.replace("Hyperextension", "Hyper\u00adextension")} ({c.id})
             </option>
           ))}
         </select>

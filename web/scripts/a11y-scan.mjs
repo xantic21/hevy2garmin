@@ -98,13 +98,19 @@ async function reflow(page) {
     const pen = document.createElement("canvas").getContext("2d");
     for (const el of document.querySelectorAll("select")) {
       const s = getComputedStyle(el);
-      const value = el.selectedOptions[0]?.textContent.trim();
-      if (!value || el.clientWidth <= 1 || s.visibility === "hidden") continue;
+      if (!el.options.length || el.clientWidth <= 1 || s.visibility === "hidden") continue;
       pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
       const wraps = s.appearance === "base-select" && s.whiteSpace !== "nowrap";
-      const need = Math.max(...(wraps ? value.split(/\s+/) : [value]).map((t) => pen.measureText(t).width));
       const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (s.appearance === "base-select" ? 0 : parseFloat(s.fontSize));
-      if (need > room + 1 || el.scrollHeight > el.clientHeight + 1) short.add(`<select> "${value.slice(0, 40)}" (${Math.round(room)} of ${Math.round(need)} px)`);
+      // Every value one can choose, not only the chosen one. A soft hyphen is a
+      // place to split, and the part before it then ends in a hyphen.
+      for (const option of el.options) {
+        const value = option.textContent.trim();
+        const parts = wraps ? value.split(/\s+/).flatMap((w) => w.split("\u00ad").map((t, i, all) => (i < all.length - 1 ? `${t}-` : t))) : [value];
+        const need = Math.max(...parts.map((t) => pen.measureText(t).width));
+        if (need > room + 1) short.add(`<select> "${value.slice(0, 40)}" (${Math.round(room)} of ${Math.round(need)} px)`);
+      }
+      if (el.scrollHeight > el.clientHeight + 1) short.add(`<select> "${el.selectedOptions[0]?.textContent.trim().slice(0, 40)}" (higher than its box)`);
     }
     const bars = [...document.querySelectorAll("nav, header")]
       .filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position))
