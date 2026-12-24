@@ -92,6 +92,20 @@ async function reflow(page) {
       const clamped = s.webkitLineClamp !== "none" && el.scrollHeight > el.clientHeight + 1;
       if (hidesX || clamped) short.add(`<${el.tagName.toLowerCase()}> "${el.textContent.trim().slice(0, 40)}" (${el.clientWidth} of ${el.scrollWidth} px)`);
     }
+    // A closed selection hides what does not fit, without any overflow to read:
+    // its value is measured in its own font. Where it may wrap (base-select) the
+    // longest word has to fit, otherwise the whole value and the native arrow.
+    const pen = document.createElement("canvas").getContext("2d");
+    for (const el of document.querySelectorAll("select")) {
+      const s = getComputedStyle(el);
+      const value = el.selectedOptions[0]?.textContent.trim();
+      if (!value || el.clientWidth <= 1 || s.visibility === "hidden") continue;
+      pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const wraps = s.appearance === "base-select" && s.whiteSpace !== "nowrap";
+      const need = Math.max(...(wraps ? value.split(/\s+/) : [value]).map((t) => pen.measureText(t).width));
+      const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (s.appearance === "base-select" ? 0 : parseFloat(s.fontSize));
+      if (need > room + 1 || el.scrollHeight > el.clientHeight + 1) short.add(`<select> "${value.slice(0, 40)}" (${Math.round(room)} of ${Math.round(need)} px)`);
+    }
     const bars = [...document.querySelectorAll("nav, header")]
       .filter((el) => ["fixed", "sticky"].includes(getComputedStyle(el).position))
       .map((el) => el.getBoundingClientRect().height / window.innerHeight)

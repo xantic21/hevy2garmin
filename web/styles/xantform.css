@@ -384,6 +384,23 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
   font-size: var(--text-base);
   border-radius: 0.875rem;
 }
+/* A closed selection shows its whole value at large text: it wraps, and the
+   list stays the native one. A browser without base-select keeps the old box. */
+@supports (appearance: base-select) {
+  select {
+    appearance: base-select;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    position: relative;
+    padding-inline-end: 1.75em;
+  }
+  select::picker-icon {
+    position: absolute;
+    inset-inline-end: 0.6em;
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
 input::placeholder,
 textarea::placeholder {
   color: var(--color-text-muted);
