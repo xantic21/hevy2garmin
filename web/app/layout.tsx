@@ -13,6 +13,16 @@ export const metadata: Metadata = {
   // bookmark and a screen reader's page announcement say which page it is.
   title: { default: "hevy2garmin", template: "%s · hevy2garmin" },
   description: "Sync your Hevy workouts to Garmin Connect",
+  // Static, same-origin installation metadata only. The app remains online and
+  // its start page goes through the unchanged authentication gate.
+  manifest: withBasePath("/manifest.webmanifest"),
+  icons: {
+    icon: [
+      { url: withBasePath("/icons/favicon.svg"), type: "image/svg+xml", sizes: "any" },
+      { url: withBasePath("/icons/favicon-32.png"), type: "image/png", sizes: "32x32" },
+    ],
+    apple: [{ url: withBasePath("/icons/apple-touch-icon-180.png"), type: "image/png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
