@@ -22,19 +22,28 @@ to the existing governance gates.
 
 - The source is the unchanged central `icon.svg` (Git blob
   `ccc7ba00966b7515d4f8f7bff643d33b4d4d8420`), byte-identical to this repository's
-  copy. `web/public/icons/favicon.svg` is an exact copy, and `pwa-512.png` is the
-  unchanged central 512 px PNG (Git blob
-  `da813cb65c98c7d366137be1eebc36550e5df9dc`). No brand master is changed.
-- The other PNGs are distribution renditions of that same SVG, exported with
-  Inkscape 1.4 at 192, 32, 180 and 512 px. The Apple and maskable variants use
-  the existing light-tile colour `#E6F3EE` as an opaque background. The motif
-  retains its original geometry. A pixel check of the maskable PNG puts every
-  non-background pixel inside radius 0.355 of the image width, within the
-  required 0.4 safe circle.
+  copy. No brand master is changed.
+- **Motif size on the home screen (25 December 2026, owner's device check on
+  the S26 Ultra):** at the master's size the motif looked clearly too large next
+  to Axenphase and Endurhythm. The four home screen files
+  (`apple-touch-icon-180`, `maskable-512`, `pwa-192`, `pwa-512`) use the
+  master's paths in one group, `translate(53.1 54.8) scale(0.775)
+  translate(-54 -54)`: 22.5 % smaller, about 51 x 39 of 108 units, farthest
+  point 0.275 of the width (maskable safe circle 0.4). The shift of -0.9 / +0.8
+  units evens out half of the arrow's weight. Colours, stroke proportions, tile
+  and canvas are unchanged.
+- The tab icons `favicon.svg` (an exact copy of the master) and `favicon-32.png`
+  keep the master's size, so they stay readable at 16 to 32 px.
+- `web/scripts/icon-source.mjs` defines that scaled source and
+  `web/scripts/render-icons.mjs` renders the four files from it with the pinned
+  Playwright Chromium. The Apple and maskable variants have the light tile
+  colour `#E6F3EE` as an opaque full-bleed background.
+- Before and after: [review/app-icon-motif-size.png](review/app-icon-motif-size.png).
 - `web/public/manifest.webmanifest` uses URLs relative to the manifest location
   to retain the configured deployment prefix, and identity defaults to its
   resolved start URL. Next.js metadata links it and the icons using the
-  existing base-path helper. The Docker standalone image also ships `public/`.
+  existing base-path helper; the manifest link is written by hand with
+  `crossorigin="use-credentials"`, so it also loads behind a sign-in in front. The Docker standalone image also ships `public/`.
 - The only new unauthenticated resources are static brand files and install
   metadata under the already-existing static-path rule. Their contents are fixed,
   same-origin, contain no credentials or user data, and the start URL remains

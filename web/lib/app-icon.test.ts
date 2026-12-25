@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -21,12 +20,9 @@ describe("web app icon distribution", () => {
     }
   });
 
-  it("uses the central brand SVG without modification and its original 512 px PNG", () => {
+  it("uses the central brand SVG without modification for the tab", () => {
     const svg = readFileSync(new URL("icons/favicon.svg", publicDir));
     expect(svg.equals(readFileSync(new URL("../../docs/brand/icon.svg", import.meta.url)))).toBe(true);
-    const png = readFileSync(new URL("icons/pwa-512.png", publicDir));
-    const blobSha = createHash("sha1").update("blob " + png.length + "\0").update(png).digest("hex");
-    expect(blobSha).toBe("da813cb65c98c7d366137be1eebc36550e5df9dc");
   });
 
   it("contains real PNGs with the declared icon dimensions", () => {
