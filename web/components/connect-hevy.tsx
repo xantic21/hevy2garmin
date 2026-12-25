@@ -71,7 +71,7 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
         className="mt-1 w-full rounded-lg border border-border-input bg-surface px-3 py-2 font-normal text-text focus:border-teal focus:outline-none"
       />
       </label>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={busy}

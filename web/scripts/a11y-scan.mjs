@@ -108,8 +108,6 @@ async function reflow(page) {
       for (const option of el.options) {
         const value = option.textContent.trim();
         const parts = wraps ? value.split(/\s+/).flatMap((w) => w.split("\u00ad").map((t, i, all) => (i < all.length - 1 ? `${t}-` : t))) : [value];
-        // A name from outside may break inside a word when nothing else helps.
-        if (wraps && el.closest("[data-outside-text]")) continue;
         const need = Math.max(...parts.map((t) => pen.measureText(t).width));
         if (need > room + 1) short.add(`<select> "${value.slice(0, 40)}" (${Math.round(room)} of ${Math.round(need)} px)`);
       }

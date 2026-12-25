@@ -135,7 +135,7 @@ function MappingFields({
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-cat">
           Garmin category
         </label>
-        <select data-outside-text
+        <select
           id="mf-cat"
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}

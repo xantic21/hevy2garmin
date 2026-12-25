@@ -350,7 +350,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                     Activity{" "}
                     <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
                       {m.activityId}
-                    </a>{" "}
+                    </a>
                    &nbsp;· {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
                   </p>
                   <p className="t-caption text-text-muted">
@@ -387,7 +387,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                     {e.step === "exercise_sets" ? "Sets" : e.step === "metadata" ? "Name and description" : "Restore"}&nbsp;· activity{" "}
                     <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
                       {e.activityId}
-                    </a>{" "}
+                    </a>
                    &nbsp;· workout {e.hevyId}
                   </p>
                 </div>

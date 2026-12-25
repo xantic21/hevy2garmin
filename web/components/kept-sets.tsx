@@ -75,7 +75,7 @@ export function KeptSets({ initial }: { initial: Kept }) {
           <h3 className="text-sm font-semibold text-text">Exercises and sets</h3>
           <p className="mt-0.5 text-xs text-text-muted" data-testid="kept-sets">
             {kept.enabled
-              ? `${workouts} kept in your own database with the exercises, weights and repetitions, so a page can show what you lifted without asking Hevy again. Notes and photos are not kept.`
+              ? `${workouts} kept in your own database with the exercises, weights and repetitions. No page shows them yet. Notes and photos are not kept.`
               : "Not kept. A sync still sends the sets to Garmin, and this app does not remember them."}
           </p>
           {busy === "read" && (
@@ -114,7 +114,7 @@ export function KeptSets({ initial }: { initial: Kept }) {
         )}
       </div>
       {error && (
-        <p className="mt-2 text-xs text-danger" role="alert" data-outside-text>
+        <p className="mt-2 text-xs text-danger" role="alert">
           {error}
         </p>
       )}

@@ -7,7 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 In this fork: engine `0.25.0-xantform.strict.1` with upstream's releases up to
-0.25.0 and their web changes (upstream `main` at `56d9179`). Garmin writes are unchanged: a strict deployment
+0.25.0 and their web changes (the port is complete up to upstream `main` at `56d9179`;
+what upstream changed after that is not in this version). Garmin writes are unchanged: a strict deployment
 allows only the exercise sets and the name and description of a matched activity.
 Routines stay read-only, and upstream's Hevy photo upload is not included. Also not included: upstream's
 demo "try it" page, which signs a visitor in and uploads a workout (#909), its

@@ -1,4 +1,5 @@
 // xantform · text probe for web surfaces (rules T-1, T-4 to T-7, A-3 and L-5 of ../UI_STANDARD.md).
+// Canonical copy: xantic21/henning-hub, docs/brand/xantform/ui/text-probe.js. A product copies this file unchanged into its
 // browser suite. No network, no dependency, no change to the page except scrolling in covered().
 //
 //   await page.evaluate(source)                      load it (works with a strict CSP, unlike a script tag)
@@ -10,6 +11,11 @@
 //                                                    the named rule must be reported, "ok" pages must report nothing
 //
 // Text that a person or another service wrote may break inside a very long word. Its element carries data-outside-text.
+// Not seen, so look at the picture: boxes drawn by ::before or ::after, SVG text on an SVG shape, text placed with position
+// absolute, relative or sticky over a box further out, text of ::before, ::after and textareas, and closed dialogs or details
+// (open them first).
+// Two layouts are reported on purpose: a label inside the fill of a progress bar (put it beside the fill), and a row whose background
+// ends inside a scrolling strip (give the row width: max-content).
 (() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION', 'OPTGROUP', 'TEXTAREA', 'TITLE', 'DESC', 'METADATA', 'DEFS']);
   const INLINE = /^(inline|contents|ruby)/;
@@ -125,6 +131,28 @@
     }
     return {out, x, fixed: false};
   }
+  // The drawn boxes around a text (a button, a card, a chip): blocks with a border, a background, a shadow or an outline of
+  // their own. A background in the color of what lies under it is not visible. Text that is placed freely or moved from its
+  // place, drawn in SVG or held by a scrolling area has no such box.
+  const paint = (c) => !!c && c !== 'transparent' && !/^rgba\(.*, 0\)$|\/ 0%?\)$/.test(c);
+  const under = (el) => {
+    for (let n = parent(el); n; n = parent(n)) { const s = css(n); if (s.backgroundImage !== 'none') return ''; if (paint(s.backgroundColor)) return s.backgroundColor; }
+    return 'rgb(255, 255, 255)';
+  };
+  const line = (s, k) => parseFloat(s[`${k}Width`]) > 0 && s[`${k}Style`] !== 'none' && paint(s[`${k}Color`]);
+  const visible = (n, s) => s.backgroundImage !== 'none' || (paint(s.backgroundColor) && s.backgroundColor !== under(n))
+    || ['borderTop', 'borderRight', 'borderBottom', 'borderLeft', 'outline'].some((k) => line(s, k))
+    || (s.boxShadow !== 'none' && s.boxShadow.split(/,(?![^(]*\))/).some((x) => paint(x.match(/(rgba?|color|oklch|oklab|lab|lch)\([^)]*\)/)?.[0])));
+  const drawn = (el) => {
+    const out = [];
+    for (let n = el; n && n !== document.body && n !== document.documentElement; n = parent(n)) {
+      const s = css(n);
+      if (n instanceof SVGElement || /auto|scroll/.test(s.overflowX + s.overflowY)) break;
+      if (s.display !== 'contents' && (!INLINE.test(s.display) || /^inline-/.test(s.display)) && visible(n, s)) out.push(n);
+      if (/absolute|fixed|sticky/.test(s.position) || (s.position === 'relative' && ['top', 'right', 'bottom', 'left'].some((k) => parseFloat(s[k])))) break;
+    }
+    return out;
+  };
   const scale = (el) => {
     if (el.ownerSVGElement) { const m = el.getScreenCTM(); return m ? Math.hypot(m.c, m.d) : 1; }
     let k = 1;
@@ -169,6 +197,18 @@
       if (c.x && (w.r.right > innerWidth + 1 || w.r.left < -1)) hidden.push(w.r.left >= innerWidth || w.r.right <= 0 ? 'all' : 'part');
       w.hidden = hidden.includes('all') ? 'all' : hidden.length ? 'part' : '';
       if (!w.hidden) inside.set(w.id, true);
+      // Up and down, a quarter of the line may stand out: with a tight line height the box of the letters is higher than the line.
+      // A word can span several elements, each with its own place.
+      for (const el of w.hidden ? [] : new Set(w.chars.map((k) => k.el))) {
+        const rs = rects(w.chars.filter((k) => k.el === el)), of = (f, k) => f(...rs.map((r) => r[k]));
+        const n = rs.length && drawn(el).find((e) => {
+          const b = e.getBoundingClientRect(), h = 0.25 * of(Math.min, 'height');
+          return b.left - of(Math.min, 'left') > 1 || of(Math.max, 'right') - b.right > 1 || b.top - of(Math.min, 'top') > h || of(Math.max, 'bottom') - b.bottom > h;
+        });
+        if (!n) continue;
+        const b = n.getBoundingClientRect(), x = Math.max(b.left - of(Math.min, 'left'), of(Math.max, 'right') - b.right), y = Math.max(b.top - of(Math.min, 'top'), of(Math.max, 'bottom') - b.bottom);
+        add('edge', w, `${Math.ceil(x > 1 ? x : y)} px over the ${x > 1 ? 'side' : 'top or bottom'} of ${path(n)}`);
+      }
       const size = effective(w.el);
       if (size < smallest - 0.05) add('small', w, `${size.toFixed(1)} px`);
       if (w.el.closest('h1,h2,h3,h4,h5,h6,[role=heading]')) {
@@ -253,7 +293,7 @@
   const growth = (small, large, factor) => Object.keys(small).filter((k) => large[k] && large[k].size < small[k].size * factor * 0.98)
     .map((k) => ({rule: 'growth', text: small[k].text, where: k, detail: `${small[k].size} -> ${large[k].size} px, expected ${(small[k].size * factor).toFixed(1)}`}));
 
-  const page = (body, style = '') => `<!doctype html><html lang="de"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:1rem/1.5 sans-serif}h1{font-size:1.5rem;line-height:1.25;margin:0}${style}</style><body>${body}`;
+  const page = (body, style = '') => `<!doctype html><html lang="de"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:1rem/1.5 sans-serif}h1{font-size:1.5rem;line-height:1.25;margin:0}button,select{font:inherit}${style}</style><body>${body}`;
   const fixtures = [
     {name: 'whole words wrap', rule: 'ok', html: page('<h1>Plan der Woche</h1><p style="width:120px">Alle Kurse und Tests stehen im Plan der Woche. Garmin-Daten und Schlaf-Werte auch.</p><button>Daten sichern</button>')},
     {name: 'lists, gauges and bound marks', rule: 'ok', html: page('<ul><li>Alle Kurse</li></ul><ol start="3"><li value="7">Alle Tests</li></ol><progress value="3" max="9">3</progress><meter value="0.4">4</meter><p style="width:110px">Heute frei\u00a0· Morgen Lauf\u00a0– dann Pause</p>')},
@@ -262,7 +302,7 @@
     {name: 'closed selection on several lines, word on two lines beside a badge', rule: 'ok', html: page('<select style="appearance:base-select;white-space:normal;width:150px"><option>Automatische Auswahl der Einheit</option></select><p style="width:150px"><span style="display:inline-block">Modus</span> Nur-Lesen-Betrieb</p>')},
     {name: 'closed selection too narrow for its longest word', rule: 'cut', html: page('<select style="appearance:base-select;white-space:normal;width:80px"><option>Automatische Auswahl der Einheit</option></select>')},
     {name: 'mark alone after a word on two lines', rule: 'lone-mark', html: page('<p style="width:min-content">Ist-Zubereitung · Lauf</p>')},
-    {name: 'mark alone at the start of a line', rule: 'lone-mark', html: page('<p style="width:72px">Heute frei · Morgen Lauf</p>')},
+    {name: 'mark alone at the start of a line', rule: 'lone-mark', html: page('<p style="width:min-content">Heute\u00a0frei · Morgen Lauf</p>')},
     {name: 'separator between two boxes of a flex row', rule: 'lone-mark', html: page('<div style="display:flex;flex-wrap:wrap;width:150px"><strong>Vorschau</strong>\u00a0· Beispiele ohne echte Daten</div>')},
     {name: 'long word broken by the browser', rule: 'split', html: page('<p style="width:90px;overflow-wrap:anywhere">Datensicherungseinstellungen</p>')},
     {name: 'word broken across two elements', rule: 'split', html: page('<p style="width:90px;word-break:break-all">Wochen<b>uebersicht</b></p>')},
@@ -276,6 +316,15 @@
     {name: 'selected label without a value larger than the field', rule: 'cut', html: page('<select style="width:70px"><option value="">Automatische Auswahl</option></select>')},
     {name: 'page wider than the window', rule: 'sideways', html: page('<p style="white-space:nowrap;width:2000px">Eine Zeile</p>')},
     {name: 'one line of a word on two lines under another text', rule: 'overlap', html: page('<p style="width:100px;margin:0">Heute Nur-Lesen-Betrieb</p><p style="margin:-20px 0 0">Morgen Lauf</p>')},
+    {name: 'text over the edge of its button', rule: 'edge', html: page('<button style="width:60px;padding:0;margin:0 100px">Datensicherung</button>')},
+    {name: 'text over the edge of its card', rule: 'edge', html: page('<div style="width:90px;border:1px solid #888"><p>Datensicherungseinstellungen</p></div>')},
+    {name: 'long text in a scrolling card, badge on the corner of a card', rule: 'ok', html: page('<div style="width:90px;overflow:auto;border:1px solid #888"><p>Datensicherungseinstellungen</p></div><div style="position:relative;width:90px;height:60px;background:#eee"><b style="position:absolute;left:70px">Neu dabei</b></div>')},
+    {name: 'text over the side of a black button', rule: 'edge', html: page('<button style="width:60px;padding:0;margin:0 100px;border:0;background:#000;color:#fff">Datensicherung</button>')},
+    {name: 'two lines in a button of fixed height', rule: 'edge', html: page('<button style="width:200px;height:44px;margin:60px;padding:0;background:#ddd;font-size:2rem;line-height:1.2">Daten jetzt sichern</button>')},
+    {name: 'chip that is wider than its card', rule: 'edge', html: page('<div style="width:90px;box-shadow:0 0 0 1px #888"><span style="display:inline-block;background:#fc0">Datensicherungseinstellungen</span></div>')},
+    {name: 'tight line, moved badge, frame in the color of the page, label drawn in SVG', rule: 'ok', html: page('<button style="line-height:1;padding:0;border:0;background:#000;color:#fff">Daten sichern</button><p style="width:80px;background:#eee">Post<b style="position:relative;left:50px">12</b></p><main style="background:#fff;width:200px;margin:0 60px"><h2 style="margin:0 -40px">Plan der Woche und mehr</h2></main><div style="width:90px;border:1px solid #888"><svg width="300" height="40" style="overflow:visible"><foreignObject width="300" height="40"><p style="margin:0">Datensicherungseinstellungen</p></foreignObject></svg></div>')},
+    {name: 'text over the left side of a card with a gradient', rule: 'edge', html: page('<p style="margin:0 90px;width:120px;background:linear-gradient(#eee,#ddd);text-indent:-40px">Heute frei</p>')},
+    {name: 'slides outside the picture, text in SVG', rule: 'ok', html: page('<div style="overflow:hidden;width:200px"><div style="display:flex;background:#eee"><p style="flex:0 0 200px;margin:0">Kurs eins</p><p style="flex:0 0 200px;margin:0">Kurs zwei</p></div></div><div style="width:90px;height:42px;border:1px solid #888"><svg width="300" height="40" style="overflow:visible"><text x="0" y="20">Datensicherungseinstellungen</text></svg></div>')},
     {name: 'texts on top of each other', rule: 'overlap', html: page('<p style="margin:0">Heute frei</p><p style="margin:-20px 0 0">Morgen Lauf</p>')},
     {name: 'text shrunk by a transform', rule: 'small', html: page('<nav style="transform:scale(.7)"><a>Start</a></nav>')},
     {name: 'tight heading', rule: 'leading', html: page('<h1 style="line-height:1.1">Plan der Woche</h1>')},
@@ -283,7 +332,7 @@
     {name: 'high bar that keeps a closed dialog', rule: 'bar', html: page('<p>Inhalt</p><nav style="position:fixed;inset:auto 0 0;height:40vh;background:#fff">Start<div role="dialog" hidden>Sicherung</div></nav>')},
     {name: 'bar that takes the window', rule: 'bar', html: page('<p>Inhalt</p><nav style="position:fixed;inset:auto 0 0;height:40vh;background:#fff">Start</nav>')},
     {name: 'content under a bar', rule: 'covered', html: page('<main style="height:1500px;position:relative"><p style="position:absolute;bottom:0;margin:0">Letzter Eintrag</p></main><nav style="position:fixed;inset:auto 0 0;height:56px;background:#fff">Start</nav>')},
-    {name: 'title capped by the window width', rule: 'growth', html: page('<h1>Plan</h1>', 'h1{font-size:min(1.5rem,9vw)}')},
+    {name: 'title capped before it has grown', rule: 'growth', html: page('<h1>Plan</h1>', 'h1{font-size:min(1.5rem,30px)}')},
     {name: 'text in fixed pixels', rule: 'growth', html: page('<p style="font-size:16px">Plan</p>')},
   ];
   globalThis.xfText = {check, sizes, growth, covered, fixtures};

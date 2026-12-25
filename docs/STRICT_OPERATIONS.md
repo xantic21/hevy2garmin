@@ -6,7 +6,7 @@ through one owner `GO Deploy <sha>` ([OWNER_RUNBOOK.md](OWNER_RUNBOOK.md) block 
 and each deployment is recorded there. Contract:
 [STRICT_MERGE_MIGRATION.md](STRICT_MERGE_MIGRATION.md); its quarantine wording,
 like the qualification records below, describes the state before the go-live.
-Nothing here authorises a deployment, a live sync, a package publication or a
+Nothing here authorizes a deployment, a live sync, a package publication or a
 change to real Garmin or Hevy data. Each of those needs the owner's separate
 approval.
 
@@ -38,7 +38,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | *(none)* | strict in-place merge, firewall on, automatic runs locked |
 | `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G step 2: cron, webhook and "Sync all" may run the strict merge. They still need a verified manual merge in the ledger and a sync start date (§8). Without it only single, preview-bound manual syncs write |
 | `H2G_STRICT_STOP=1` | stop switch at deployment level: every live strict write and every restore refused; a live sync before DB, Hevy or Garmin are touched. Fail-closed: any value except empty/`0`/`false`/`no`/`off` counts as set. It stops Garmin **writes**; sign-in and token refresh (authentication, not activity data) are not writes and are not stopped |
-| `H2G_SYNC_MODE=legacy_upstream` **and** `H2G_LEGACY_UPSTREAM_ACK=uploads-and-deletes-allowed` | upstream behaviour (uploads, replace = delete). Both, exactly. Never for this deployment |
+| `H2G_SYNC_MODE=legacy_upstream` **and** `H2G_LEGACY_UPSTREAM_ACK=uploads-and-deletes-allowed` | upstream behavior (uploads, replace = delete). Both, exactly. Never for this deployment |
 | `H2G_DIRECT_GARMIN_LOGIN=1` or `GARMIN_LOGIN_WORKER_URL=<your own Worker>` | how Garmin sign-in runs. With neither, sign-in is refused; credentials are never sent to the shared upstream Worker |
 | `H2G_UPDATE_CHECK=off` | recommended: no calls to the GitHub API for the update banner (the banner is hidden in strict mode anyway) |
 | `H2G_CREDENTIALS_KEY` | **required in strict mode** to store or use a Garmin token, Hevy key or GitHub token: base64 of 32 random bytes (`openssl rand -base64 32`). Its own secret: equal to `HEVY2GARMIN_SECRET`, `H2G_SECRET`, `CRON_SECRET`, `H2G_PASSWORD` or `H2G_BACKUP_KEY` is refused. One key per environment (staging ≠ production) |
@@ -53,7 +53,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Gate | State | Evidence / what remains |
 | --- | --- | --- |
 | A snapshot and quarantine | done | `vercel.json` (both roots) deployment off, `next.config.ts` refuses Vercel builds, no publish path, `typescript/` private with `prepublishOnly` refusal |
-| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1059 tests incl. real Postgres, e2e through firewall + Postgres, 135 negative controls: the 108 of the go-live candidate (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8) plus N34–N38 from #13 and #14 and N39–N44 for the automatic-run record (IIOA-HEVY2GARMIN-01), Q01–Q09, the upstream port controls U01–U03 and the restore controls V01–V04, each caught; the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
+| B end-to-end strict mode | done (synthetic) | engine 597 tests, web 1059 tests incl. real Postgres, e2e through firewall + Postgres, 137 negative controls: the 108 of the go-live candidate (107 caught, 1 documented equivalent; STRICT_REAUDIT_ROUND2.md, §8) plus N34–N38 from #13 and #14 and N39–N44 for the automatic-run record (IIOA-HEVY2GARMIN-01), Q01–Q09, the upstream port controls U01–U03 the restore controls V01–V04 and the kept-sets controls K01–K02, each caught; the synthetic rehearsal of the go-live path (52 checks), automated accessibility checks (axe WCAG 2.1 A/AA, reflow) and page timing gated in CI (PES_EVIDENCE.md) |
 | C synthetic migration and full CI | done | `web/lib/db-qualification.db.test.ts` (fresh DB, previous fork-main schema, pg_dump/restore); all CI jobs |
 | D independent review | done: round 1 9/9 closed (`docs/STRICT_REAUDIT.md`); round 2 owner findings 1–7 and independent re-audit #2 closed (`docs/STRICT_REAUDIT_ROUND2.md`) | no upload/delete path found |
 | E isolated staging | **done (synthetic, on Vercel)**: separate project `hevy2garmin-staging` with its own Neon project; every code candidate rehearsed 38/38 on its protected preview (up to a1e9a2d here; the final candidate 7b63cbf in the PR #11 evidence comment); isolation verified independently; production project unchanged | §7a; the owner may click through the preview (§7 step 5) |
@@ -294,7 +294,7 @@ Gate G has two steps, never merged into one:
 
 **Automatic run record** (IIOA-HEVY2GARMIN-01).
 
-- **What is recorded.** Every authorised cron or webhook run that reaches the database writes one row to the dashboard's Sync log and one log line with the same fields (a run whose database is unreachable answers 503 and writes no row; a row whose write fails is logged as not written):
+- **What is recorded.** Every authorized cron or webhook run that reaches the database writes one row to the dashboard's Sync log and one log line with the same fields (a run whose database is unreachable answers 503 and writes no row; a row whose write fails is logged as not written):
   - the label `cron · <outcome>` (or `webhook · <outcome>`);
   - the outcome is one of: locked, merged, nothing to do, waiting, needs review, refused, failed or unknown;
   - its synced, skipped and failed counts.
@@ -316,7 +316,7 @@ an older build reads stay, and pg_dump/pg_restore round-trips everything. The
 go-live therefore needs no database rollback; Neon's point-in-time restore
 stays the last resort for the whole database.
 
-**Qualification of the go-live candidate** (synthetic only). Unchanged in behaviour: the
+**Qualification of the go-live candidate** (synthetic only). Unchanged in behavior: the
 read-back, the backups, the journal, the vault and the staging isolation. The
 engine gained the first-sync gate and lost the gate F pin. Everything was re-run
 in full; the deployment, authentication and security delta was qualified anew.
@@ -462,7 +462,7 @@ React Native 0.88.2), the trigger recorded above (F-H2G-02).
     `react-native-svg`, which the app does not import; neither is in the
     Android bundle.
   - `plist` 3.1.1: as described above.
-- React Native 0.88 no longer reports `unspecified` as a colour scheme;
+- React Native 0.88 no longer reports `unspecified` as a color scheme;
   `useTheme` now falls back to the light theme for no preference.
 - Checked: typecheck, lint, tests, `expo export` for Android, iOS and web. No
   run on a device or simulator.
@@ -526,18 +526,18 @@ status). It is **not** free of every side effect:
 | Schema bootstrap DDL (`web/lib/schema.ts`) | first query of every process | `CREATE … IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE FUNCTION strict_backups_refuse_change` (rewrites the same definition in the catalog). On a complete schema no row changes; on an empty or older database the missing tables/columns are created — a migration, so run it deliberately (deploy step) before the first preview | none (additive, idempotent; migration test) |
 | Garmin token check | when the Garmin client is built (once per process) | `GET /userprofile-service/socialProfile` (read); on a 401 a `POST diauth.garmin.com` token grant | none (authentication, not activity data) |
 | Garmin token row write | (a) Garmin **rotated** the tokens during the run (refresh after a 401); (b) the row's `status` is not `active` (it is set back to `active`, with new ciphertext and `connected_at`). Unchanged tokens on an active row — nested or in the legacy flat shape — are never rewritten | (a) Garmin invalidates the old refresh token; not saving would lose the login. (b) upstream garmin-auth restores the status so a working login is not reported as disconnected | the credential row (sealed) |
-| Garmin token row delete | when garmin-auth classifies the answer to its token check as a rejection: an authentication error with status 400, 401, 403 or none (`isTokenRejection`). A 403 can also come from a CDN or bot block rather than from Garmin's token check | upstream garmin-auth behaviour: a rejected token is treated as stale | the credential row; re-login needed |
+| Garmin token row delete | when garmin-auth classifies the answer to its token check as a rejection: an authentication error with status 400, 401, 403 or none (`isTokenRejection`). A 403 can also come from a CDN or bot block rather than from Garmin's token check | upstream garmin-auth behavior: a rejected token is treated as stale | the credential row; re-login needed |
 
 Closed in round 2: unchanged tokens are no longer re-saved (`EncryptedTokenStore.save`
 compares first; previously every client build rewrote the row and
 `connected_at`), credential reads never migrate or re-seal (explicit §13
-action only), and the flat-row normalisation does not run in strict mode.
+action only), and the flat-row normalization does not run in strict mode.
 
 ## 12. Known limits
 
-- If Garmin normalises a missing weight/reps to 0 (or the reverse), read-back
+- If Garmin normalizes a missing weight/reps to 0 (or the reverse), read-back
   reports a mismatch, the write freezes for review and the backup can be
-  restored. Fail-closed by design until the first real merges show Garmin's behaviour.
+  restored. Fail-closed by design until the first real merges show Garmin's behavior.
 - Warm-ups are written as ACTIVE sets (Garmin's set model has no warm-up flag;
   the watch records them too). Cardio distance is not representable in sets
   and is kept in the journal and description only.
@@ -552,7 +552,7 @@ action only), and the flat-row normalisation does not run in strict mode.
   workout's start time.
 - Hevy supersets are assumed to be performed round by round (A1, B1, A2, B2),
   which is how Hevy runs them and the order the watch records. A superset
-  performed in another order is labelled in that round order; the original
+  performed in another order is labeled in that round order; the original
   watch sets stay in the backup and can be restored.
 
 ## 13. Credential vault: keys, migration, rotation
@@ -608,7 +608,7 @@ not an object is reported as unsupported, never replaced.
 
 **Python package.** It is not part of this deployment and must not run
 against its database: its token store would overwrite a sealed
-`garmin_tokens` row with plaintext. It has no access to the key by design. It recognises the
+`garmin_tokens` row with plaintext. It has no access to the key by design. It recognizes the
 envelope, never mistakes it for a credential, and falls back to
 `HEVY_API_KEY` / `GITHUB_PAT` (`credentials_sealed` in `config.py`). The
 Python dashboard is not part of this deployment.

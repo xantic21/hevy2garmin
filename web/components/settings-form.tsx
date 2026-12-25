@@ -265,7 +265,7 @@ export function SettingsForm(p: Props) {
             <label className={labelCls} htmlFor="sf-vo2max">VO₂max</label>
             <input id="sf-vo2max" type="number" min={1} max={99} step={0.1} value={vo2max} onChange={(e) => setVo2max(e.target.value)} placeholder="45" className={controlCls} />
           </div>
-          <div className="col-span-full flex items-center gap-3">
+          <div className="col-span-full flex flex-wrap items-center gap-3">
             <button type="button" onClick={pullFromGarmin} disabled={pulling} className="oui-button oui-button-tonal">{pulling ? "Pulling…" : "Pull from Garmin"}</button>
             {pullMsg && <span className="text-xs text-text-muted">{pullMsg}</span>}
           </div>
@@ -381,7 +381,7 @@ export function SettingsForm(p: Props) {
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy} className="oui-button oui-button-primary">
           {busy ? "Saving…" : "Save settings"}
         </button>

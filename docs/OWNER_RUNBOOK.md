@@ -30,7 +30,9 @@ The owner accepted the size of the home screen icon on the Galaxy S26 Ultra on
 The Python package is not deployed.
 
 **On `main`** (25.12.2026): the port of upstream up to `56d9179` and the text
-layout fixes wait for one `GO Deploy`. The new version creates one table,
+layout fixes wait for one `GO Deploy`. The block on Cloudflare Workers and the
+new page policy take effect with that deployment; staging cannot rehearse the
+direct sign-in. The new version creates one table,
 `hevy_workouts`, on its first database query. The table stays empty unless you
 turn keeping on in Settings; then it holds the exercises and sets read from Hevy.
 The running version ignores it.

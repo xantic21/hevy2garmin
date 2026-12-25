@@ -232,7 +232,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           >
             Back to password sign-in
           </button>
-          {error && <span className="text-xs text-danger" role="alert" data-outside-text>{error}</span>}
+          {error && <span className="text-xs text-danger" role="alert">{error}</span>}
         </div>
       </form>
     );
@@ -254,7 +254,6 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           onChange={(e) => setMfaCode(e.target.value)}
           className={`${inputCls} mt-1 font-normal`}
         /></label>
-        <p id="ticket-url-hint" className="mt-1 text-xs text-text-muted">The URL starts like this: <Identifier value="https://sso.garmin.com/sso/embed?ticket=ST-" /></p>
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy} className="oui-button oui-button-primary">
             {busy ? "Verifying…" : "Verify code"}
@@ -262,7 +261,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           <button type="button" onClick={() => { setSessionId(null); setMfaCode(""); setError(null); }} disabled={busy} className="oui-button oui-button-text">
             Start over
           </button>
-          {error && <span className="text-xs text-danger" role="alert" data-outside-text>{error}</span>}
+          {error && <span className="text-xs text-danger" role="alert">{error}</span>}
         </div>
       </form>
     );
@@ -286,7 +285,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           {busy ? "Connecting…" : "Connect Garmin"}
         </button>
         {okMsg && <span className="text-xs text-success">{okMsg}</span>}
-        {error && <span className="text-xs text-danger" role="alert" data-outside-text>{error}</span>}
+        {error && <span className="text-xs text-danger" role="alert">{error}</span>}
       </div>
       <p className="text-xs text-text-muted">
         Two-factor accounts are supported. Having trouble, or Garmin asking for a

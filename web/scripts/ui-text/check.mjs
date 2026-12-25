@@ -11,7 +11,7 @@ import path from "node:path";
 // Both callers (a11y-scan.mjs and the browser tests) run from web/.
 export const probe = readFileSync(path.resolve("scripts/ui-text/text-probe.js"), "utf8");
 
-const WIDTHS = [320, 360, 412, 600, 840, 1280];
+const WIDTHS = [320, 360, 390, 412, 600, 840, 1280];
 /**
  * One run per line: the first text size of a size group is the 100 % reference for growth.
  * @type {{ width: number, height: number, text: number, wide?: boolean, dark?: boolean }[]}
@@ -19,7 +19,7 @@ const WIDTHS = [320, 360, 412, 600, 840, 1280];
 export const matrix = [
   ...WIDTHS.flatMap((width) => [100, 150, 200].map((text) => ({ width, height: 900, text }))),
   ...[100, 200].map((text) => ({ width: 640, height: 360, text })),
-  ...[100, 200].map((text) => ({ width: 320, height: 900, text, wide: true })),
+  ...[320, 360].flatMap((width) => [100, 200].map((text) => ({ width, height: 900, text, wide: true }))),
   ...[100, 200].map((text) => ({ width: 360, height: 900, text, dark: true })),
 ];
 

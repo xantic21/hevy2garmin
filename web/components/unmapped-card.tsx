@@ -111,7 +111,7 @@ function UnmappedRow({
           <div className="break-words text-sm font-medium text-text" data-user-title>{item.name}</div>
           <div className="text-xs text-text-muted">{item.count}× in recent workouts</div>
         </div>
-        <select data-outside-text
+        <select
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}
           aria-label={`Category for ${item.name}`}

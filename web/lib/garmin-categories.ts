@@ -19,7 +19,7 @@ export const CATEGORY_NAMES: Record<string, string> = {
   "10": "Hip Raise",
   "11": "Hip Stability",
   "12": "Hip Swing",
-  "13": "Hyperextension",
+  "13": "Back extension",
   "14": "Lateral Raise",
   "15": "Leg Curl",
   "16": "Leg Raise",
