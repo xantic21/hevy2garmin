@@ -13,9 +13,6 @@ export const metadata: Metadata = {
   // bookmark and a screen reader's page announcement say which page it is.
   title: { default: "hevy2garmin", template: "%s · hevy2garmin" },
   description: "Sync your Hevy workouts to Garmin Connect",
-  // Static, same-origin installation metadata only. The app remains online and
-  // its start page goes through the unchanged authentication gate.
-  manifest: withBasePath("/manifest.webmanifest"),
   icons: {
     icon: [
       { url: withBasePath("/icons/favicon.svg"), type: "image/svg+xml", sizes: "any" },
@@ -40,6 +37,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // data-theme is set by the script below before React hydrates.
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/*
+          Static, same-origin installation metadata only. A browser fetches a manifest without
+          cookies unless the link says use-credentials, so behind a sign-in in front of the whole
+          site it would stay empty. Next's `manifest` metadata field cannot set that in production.
+        */}
+        <link rel="manifest" href={withBasePath("/manifest.webmanifest")} crossOrigin="use-credentials" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Optional error reports: forwarded only when a collector is configured. */}
         <script dangerouslySetInnerHTML={{ __html: clientErrorScript(withBasePath("/api/client-error")) }} />

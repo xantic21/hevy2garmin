@@ -1,3 +1,5 @@
+import { createServer, request as httpRequest } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test, expect } from "@playwright/test";
 
 test("the login page exposes only static same-origin installation assets; the launch still requires auth", async ({ page }) => {
@@ -55,4 +57,68 @@ test("the login page exposes only static same-origin installation assets; the la
   expect(await page.evaluate(async () =>
     "serviceWorker" in navigator ? (await navigator.serviceWorker.getRegistrations()).length : 0
   )).toBe(0);
+});
+
+test("the motif keeps the portfolio's optical size in every shipped PNG", async ({ page }) => {
+  await page.goto("/login");
+  for (const name of ["favicon-32", "apple-touch-icon-180", "pwa-192", "pwa-512", "maskable-512"]) {
+    const box = await page.evaluate(async (src) => {
+      const icon = new Image();
+      icon.src = src;
+      await icon.decode();
+      const { naturalWidth: w, naturalHeight: h } = icon;
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const context = canvas.getContext("2d")!;
+      context.drawImage(icon, 0, 0);
+      const data = context.getImageData(0, 0, w, h).data;
+      const tile = [0xe6, 0xf3, 0xee];
+      let [left, top, right, bottom] = [w, h, 0, 0];
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          if (data[i + 3] <= 128 || tile.reduce((sum, c, n) => sum + Math.abs(data[i + n] - c), 0) <= 24) continue;
+          [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+        }
+      }
+      return { width: (right - left) / w, x: (left + right) / 2 / w, y: (top + bottom) / 2 / h };
+    }, `/icons/${name}.png`);
+    expect(box.width, name).toBeGreaterThan(0.44);
+    expect(box.width, name).toBeLessThan(0.51);
+    expect(Math.abs(box.x - 0.5), name).toBeLessThan(0.02);
+    expect(Math.abs(box.y - 0.5), name).toBeLessThan(0.02);
+  }
+});
+
+test("the manifest still loads with a cookie sign-in in front of the whole site", async ({ page, baseURL }) => {
+  const upstream = new URL(baseURL!);
+  const manifestCookies: string[] = [];
+  const gate = createServer((incoming, outgoing) => {
+    const cookie = incoming.headers.cookie ?? "";
+    if (incoming.url === "/manifest.webmanifest") manifestCookies.push(cookie);
+    if (!cookie.includes("gate=open")) {
+      outgoing.writeHead(302, { location: "http://sign-in.invalid/" }).end();
+      return;
+    }
+    const forward = httpRequest(
+      { host: upstream.hostname, port: upstream.port, path: incoming.url, method: incoming.method, headers: incoming.headers },
+      (answer) => {
+        outgoing.writeHead(answer.statusCode!, answer.headers);
+        answer.pipe(outgoing);
+      },
+    );
+    incoming.pipe(forward);
+  });
+  await new Promise<void>((resolve) => gate.listen(0, "127.0.0.1", resolve));
+  try {
+    const origin = `http://127.0.0.1:${(gate.address() as AddressInfo).port}`;
+    await page.context().addCookies([{ name: "gate", value: "open", url: origin }]);
+    await page.goto(`${origin}/login`);
+    const devtools = await page.context().newCDPSession(page);
+    const manifest = await devtools.send("Page.getAppManifest");
+    expect(manifest.data ?? "").toContain('"short_name": "hevy2garmin"');
+    expect(manifestCookies.at(-1)).toContain("gate=open");
+  } finally {
+    gate.closeAllConnections();
+    gate.close();
+  }
 });

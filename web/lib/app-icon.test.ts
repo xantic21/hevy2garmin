@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -21,12 +20,16 @@ describe("web app icon distribution", () => {
     }
   });
 
-  it("uses the central brand SVG without modification and its original 512 px PNG", () => {
-    const svg = readFileSync(new URL("icons/favicon.svg", publicDir));
-    expect(svg.equals(readFileSync(new URL("../../docs/brand/icon.svg", import.meta.url)))).toBe(true);
-    const png = readFileSync(new URL("icons/pwa-512.png", publicDir));
-    const blobSha = createHash("sha1").update("blob " + png.length + "\0").update(png).digest("hex");
-    expect(blobSha).toBe("da813cb65c98c7d366137be1eebc36550e5df9dc");
+  it("shows the central brand mark unchanged, with only the motif scaled about the centre", () => {
+    const master = readFileSync(new URL("../../docs/brand/icon.svg", import.meta.url), "utf8");
+    const shipped = readFileSync(new URL("icons/favicon.svg", publicDir), "utf8");
+    const group = shipped.match(/<g transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)">/);
+    expect(group).not.toBeNull();
+    const [open, x, y, scale] = group!;
+    expect(Number(scale)).toBe(0.76);
+    expect([Number(x), Number(y)]).toEqual([12.96, 12.96]);
+    // Without the group the file is the master, byte for byte: same tile, paths and colours.
+    expect(shipped.replace(open, "").replace("</g></svg>", "</svg>")).toBe(master);
   });
 
   it("contains real PNGs with the declared icon dimensions", () => {
