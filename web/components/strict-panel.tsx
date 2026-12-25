@@ -251,7 +251,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
   };
 
   const encrypt = async () => {
-    const typed = await ask({ title: "Encrypt stored credentials?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
+    const typed = await ask({ title: "Encrypt stored logins?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
     if (typed !== "ENCRYPT") return refused(typed);
     void act("encrypt", async () => {
       const d = await post("/api/strict/credentials", { confirm: typed });

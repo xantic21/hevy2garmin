@@ -102,6 +102,10 @@
   // Two rectangles of one word on two lines: the second starts lower and does not continue to the right of the first.
   const broken = (chars) => rects(chars).some((r, i, a) => i && r.top >= a[i - 1].top + 0.5 * Math.min(r.height, a[i - 1].height) && r.left < a[i - 1].right - 1);
 
+  // Two words lie on top of each other when a line of one does: the box around a word on two lines also holds what stands beside it.
+  const meet = (a, b) => rects(a.chars).some((p) => rects(b.chars).some((q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2
+    && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.3 * Math.min(p.height, q.height)));
+
   // Boxes that hide what lies outside them, seen from an element, with the axis they hide.
   function clips(el) {
     const out = [];
@@ -188,12 +192,16 @@
       if (!shown(e)) continue;
       const s = css(e);
       // Only form fields carry their text in value; for <li>, <progress> and <meter> it is a number.
-      const w = {el: e, text: (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) ? e.value : e.textContent).trim().slice(0, 60)};
+      const picked = e.tagName === 'SELECT' ? (e.selectedOptions[0]?.label ?? '') : '';
+      const w = {el: e, text: (picked || (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) ? e.value : e.textContent)).trim().slice(0, 60)};
       if (!w.text && !e.placeholder) continue;
-      if (e.tagName === 'SELECT' || (e.tagName === 'INPUT' && !/^(checkbox|radio|range|color|file|hidden|image|date|time|month|week|datetime-local)$/.test(e.type))) {
+      if (s.appearance === 'base-select' && !/nowrap|pre$/.test(s.whiteSpace)) {
+        // A closed selection that may wrap shows its value on several lines: it has to fit its box as a whole.
+        if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) add('cut', w, `needs ${e.scrollWidth} x ${e.scrollHeight} px, has ${e.clientWidth} x ${e.clientHeight}`);
+      } else if (e.tagName === 'SELECT' || (e.tagName === 'INPUT' && !/^(checkbox|radio|range|color|file|hidden|image|date|time|month|week|datetime-local)$/.test(e.type))) {
         const g = document.createElement('canvas').getContext('2d');
         g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
-        const text = e.tagName === 'SELECT' ? (e.selectedOptions[0]?.label ?? '') : (e.type === 'password' ? '' : e.value || e.placeholder);
+        const text = e.tagName === 'SELECT' ? picked : (e.type === 'password' ? '' : e.value || e.placeholder);
         const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
         if (text && g.measureText(text).width > room + 1) add('cut', {el: e, text}, `needs ${Math.ceil(g.measureText(text).width)} px, has ${Math.floor(room)}`);
       } else if (s.textOverflow === 'ellipsis' && /hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1) add('cut', w, 'ellipsis');
@@ -205,8 +213,7 @@
     flat.forEach((a, i) => {
       for (let j = i + 1; j < flat.length && flat[j].r.top < a.r.bottom; j++) {
         const b = flat[j];
-        const dx = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), dy = Math.min(a.r.bottom, b.r.bottom) - b.r.top;
-        if (a.id !== b.id && dx > 2 && dy > 0.3 * Math.min(a.r.height, b.r.height)) add('overlap', a, `with "${b.text}"`);
+        if (a.id !== b.id && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 2 && meet(a, b)) add('overlap', a, `with "${b.text}"`);
       }
     });
     for (const b of bars()) if (b.share > 0.25 + 0.005) add('bar', {el: b.el, text: ''}, `fixed bar takes ${(100 * b.share).toFixed(0)} % of the height`);
@@ -246,6 +253,8 @@
     {name: 'whole words wrap', rule: 'ok', html: page('<h1>Plan der Woche</h1><p style="width:120px">Alle Kurse und Tests stehen im Plan der Woche. Garmin-Daten und Schlaf-Werte auch.</p><button>Daten sichern</button>')},
     {name: 'lists, gauges and bound marks', rule: 'ok', html: page('<ul><li>Alle Kurse</li></ul><ol start="3"><li value="7">Alle Tests</li></ol><progress value="3" max="9">3</progress><meter value="0.4">4</meter><p style="width:110px">Heute frei\u00a0· Morgen Lauf\u00a0– dann Pause</p>')},
     {name: 'mark behind a word on two lines, marks in preformatted and outside text', rule: 'ok', html: page('<p style="width:110px">Latte-Art-Training · Mahlgrad</p><pre>Rezept\n- Mahlgrad\n– Menge</pre><p data-outside-text style="width:72px">Heute frei · Morgen Lauf</p>')},
+    {name: 'closed selection on several lines, word on two lines beside a badge', rule: 'ok', html: page('<select style="appearance:base-select;white-space:normal;width:150px"><option>Automatische Auswahl der Einheit</option></select><p style="width:150px"><span style="display:inline-block">Modus</span> Nur-Lesen-Betrieb</p>')},
+    {name: 'closed selection too narrow for its longest word', rule: 'cut', html: page('<select style="appearance:base-select;white-space:normal;width:80px"><option>Automatische Auswahl der Einheit</option></select>')},
     {name: 'mark alone after a word on two lines', rule: 'lone-mark', html: page('<p style="width:min-content">Ist-Zubereitung · Lauf</p>')},
     {name: 'mark alone at the start of a line', rule: 'lone-mark', html: page('<p style="width:72px">Heute frei · Morgen Lauf</p>')},
     {name: 'long word broken by the browser', rule: 'split', html: page('<p style="width:90px;overflow-wrap:anywhere">Datensicherungseinstellungen</p>')},
@@ -257,7 +266,9 @@
     {name: 'line clamp', rule: 'cut', html: page('<p style="width:90px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden">Stand von heute Morgen</p>')},
     {name: 'label larger than its box', rule: 'cut', html: page('<nav style="width:60px;overflow:hidden"><a>Diagnostik</a></nav>')},
     {name: 'selected value larger than the field', rule: 'cut', html: page('<select style="width:70px"><option>Automatische Auswahl</option></select>')},
+    {name: 'selected label without a value larger than the field', rule: 'cut', html: page('<select style="width:70px"><option value="">Automatische Auswahl</option></select>')},
     {name: 'page wider than the window', rule: 'sideways', html: page('<p style="white-space:nowrap;width:2000px">Eine Zeile</p>')},
+    {name: 'one line of a word on two lines under another text', rule: 'overlap', html: page('<p style="width:100px;margin:0">Heute Nur-Lesen-Betrieb</p><p style="margin:-20px 0 0">Morgen Lauf</p>')},
     {name: 'texts on top of each other', rule: 'overlap', html: page('<p style="margin:0">Heute frei</p><p style="margin:-20px 0 0">Morgen Lauf</p>')},
     {name: 'text shrunk by a transform', rule: 'small', html: page('<nav style="transform:scale(.7)"><a>Start</a></nav>')},
     {name: 'tight heading', rule: 'leading', html: page('<h1 style="line-height:1.1">Plan der Woche</h1>')},

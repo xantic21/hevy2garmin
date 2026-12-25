@@ -6,7 +6,7 @@
  */
 import { open } from "./browser-target.mjs";
 
-export async function checkDialogs(page, base) {
+export async function checkDialogs(page, base, inDialog) {
   const broken = [];
   const expect = (ok, what) => ok || broken.push(what);
   const sent = [];
@@ -20,6 +20,7 @@ export async function checkDialogs(page, base) {
       const before = sent.length;
       await opener.click();
       await dialog.waitFor();
+      if (way === "Escape" && inDialog) broken.push(...(await inDialog(label)));
       if (way === "Escape") await page.keyboard.press("Escape");
       else await dialog.getByRole("button", { name: "Cancel" }).click();
       await dialog.waitFor({ state: "detached" });

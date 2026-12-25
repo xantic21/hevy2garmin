@@ -339,7 +339,7 @@ export function SettingsForm(p: Props) {
           <div className="mt-3 space-y-4">
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">Watch activity matching</p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-overlap">Min overlap %</label>
                   <input id="sf-overlap" type="number" min={50} max={95} step={1} value={overlap} onChange={(e) => setOverlap(e.target.value)} className={controlCls} />
@@ -357,7 +357,7 @@ export function SettingsForm(p: Props) {
             </div>
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">FIT file timing (seconds)</p>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-working">Working set</label>
                   <input id="sf-working" type="number" min={1} max={3600} step={1} value={workingSet} onChange={(e) => setWorkingSet(e.target.value)} className={controlCls} />

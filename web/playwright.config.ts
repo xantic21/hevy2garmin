@@ -11,6 +11,8 @@ import { defineConfig, devices } from "@playwright/test";
  * the only server we can ever reuse is one this suite started itself.
  */
 const PORT = process.env.E2E_PORT ?? "8097";
+/** A second server whose database cannot be reached: the server error every page shows. */
+export const DB_DOWN_PORT = String(Number(PORT) + 1);
 
 /**
  * Parity smoke for the web dashboard (#461). Runs against a production build started with ONLY
@@ -29,11 +31,15 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: {
-    command: `npx next start --port ${PORT} --hostname 127.0.0.1`,
-    url: `http://127.0.0.1:${PORT}/login`,
+  webServer: [
+    [PORT, ""],
+    // Port 9 (discard) refuses the connection at once.
+    [DB_DOWN_PORT, "postgresql://nobody:none@127.0.0.1:9/none"],
+  ].map(([port, database]) => ({
+    command: `npx next start --port ${port} --hostname 127.0.0.1`,
+    url: `http://127.0.0.1:${port}/login`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
-    env: { H2G_PASSWORD: "test-pw", NODE_ENV: "production", DATABASE_URL: "" },
-  },
+    env: { H2G_PASSWORD: "test-pw", NODE_ENV: "production", DATABASE_URL: database },
+  })),
 });

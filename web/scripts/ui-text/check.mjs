@@ -59,12 +59,61 @@ export async function checkText(page, text, reference) {
   const found = await page.evaluate(() => [...globalThis.xfText.check(), ...globalThis.xfText.covered()]);
   const sizes = await page.evaluate(() => globalThis.xfText.sizes());
   if (text !== 100) found.push(...(await page.evaluate(([a, b, f]) => globalThis.xfText.growth(a, b, f), [reference, sizes, text / 100])));
-  // A closed selection that wraps shows its whole value on several lines; the
-  // probe measures it as one line. a11y-scan checks such a selection itself.
-  const wrapped = await page.evaluate(() =>
-    [...document.querySelectorAll("select")]
-      .filter((s) => getComputedStyle(s).appearance === "base-select" && getComputedStyle(s).whiteSpace !== "nowrap")
-      .map((s) => s.selectedOptions[0]?.label ?? ""),
-  );
-  return { sizes, found: found.filter((f) => !(f.rule === "cut" && f.detail.startsWith("needs ") && wrapped.includes(f.text))) };
+  return { sizes, found };
+}
+
+/** Narrow at large text, dark, and a low window: where a state's text breaks first. */
+export const STATE_RUNS = [
+  { width: 320, height: 900, text: 200 },
+  { width: 360, height: 900, text: 100, dark: true },
+  { width: 640, height: 360, text: 200 },
+];
+/** What the server does to every request the page sends. */
+const STATES = {
+  loading: () => {},
+  "server error": (route) => route.fulfill({ status: 500, json: { ok: false, error: "The server could not finish this request (synthetic)." } }),
+  offline: (route) => route.abort("internetdisconnected"),
+};
+
+/**
+ * The states a page only shows after it asked for something: every button in the
+ * page is pressed while the answer never comes, fails, or cannot be fetched, and
+ * the page (with any dialog it opens) is measured after each press. No request
+ * reaches the server, so nothing is written.
+ */
+export async function checkStates(browser, base, session, pages) {
+  const found = new Set();
+  let views = 0;
+  for (const run of STATE_RUNS) {
+    for (const [state, answer] of Object.entries(STATES)) {
+      const context = await browser.newContext({ viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light", storageState: session });
+      await context.addInitScript((percent) => {
+        document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${percent}%`));
+      }, run.text);
+      await context.route("**/api/**", answer);
+      const page = await context.newPage();
+      for (const path of pages) {
+        const measure = async () => {
+          views += 1;
+          const result = await checkText(page, 100);
+          for (const f of result.found) found.add(`${state} ${run.width}x${run.height}@${run.text} ${path} ${f.rule} "${f.text.slice(0, 40)}" (${f.detail})`);
+        };
+        await page.goto(`${base}${path}`, { waitUntil: "load" });
+        await page.waitForTimeout(400);
+        await measure();
+        const buttons = page.locator("main button:visible");
+        for (let i = 0; i < (await buttons.count()); i++) {
+          const button = buttons.nth(i);
+          if (!(await button.isEnabled().catch(() => false))) continue;
+          await button.click({ timeout: 1000 }).catch(() => {});
+          await page.waitForTimeout(150);
+          if (!page.url().endsWith(path)) break;
+          await measure();
+          await page.keyboard.press("Escape");
+        }
+      }
+      await context.close();
+    }
+  }
+  return { found: [...found], views };
 }

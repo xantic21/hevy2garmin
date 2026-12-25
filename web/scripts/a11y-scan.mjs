@@ -27,7 +27,7 @@ import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
-import { checkFixtures, checkText, matrix } from "./ui-text/check.mjs";
+import { checkFixtures, checkStates, checkText, matrix } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -234,10 +234,13 @@ async function textMatrix(browser) {
     }
     await context.close();
   }
+  const states = await checkStates(browser, base, session, pages);
+  console.log(states.found.length ? `FAIL  text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  text in loading, error and offline states (${states.views} views)`);
+  for (const line of states.found) console.log(`        ${line}`);
   report.results.text = [...found].map(([id, at]) => ({ id, at }));
   console.log(found.size ? `FAIL  text matrix: ${found.size} finding(s)` : `PASS  text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
   for (const [id, at] of found) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
-  return found.size + fixtures.failed.length;
+  return found.size + fixtures.failed.length + states.found.length;
 }
 
 const report = { target: base, at: new Date().toISOString(), axe: axeVersion(), results: {}, incomplete: {} };
@@ -299,7 +302,16 @@ try {
   const page = await context.newPage();
   await open(page, base, "/login", { waitUntil: "networkidle" });
   await signIn(page, base, password);
-  const broken = await checkDialogs(page, base);
+  // Every dialog is also measured narrow at twice the text size.
+  const inDialog = async (label) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    const { found } = await checkText(page, 100);
+    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    await page.setViewportSize({ width: 390, height: 844 });
+    return found.map((f) => `${label} dialog: ${f.rule} "${f.text.slice(0, 40)}" (${f.detail})`);
+  };
+  const broken = await checkDialogs(page, base, inDialog);
   report.results.dialogs = broken;
   failures += broken.length;
   console.log(broken.length ? `FAIL  dialogs  ${broken.join("; ")}` : "PASS  dialogs");

@@ -492,6 +492,19 @@ advisories (css-what, domutils, plist) leave with its lockfile; the entries abov
 remain as the record. Upstream keeps the app; see
 [STRICT_MERGE_MIGRATION.md](STRICT_MERGE_MIGRATION.md), "Upstream ports".
 
+25.12.2026: every package is on its newest compatible minor or patch release, and
+vitest 5 (tests only) and libsodium-wrappers 0.9 are taken. npm audit and
+pip-audit report nothing. Major releases not taken, looked at again with the next
+upstream port:
+
+| Release | In daily use | Why not now |
+| --- | --- | --- |
+| eslint 10 | nothing, a development tool | the plugins inside `eslint-config-next` do not declare support for it, so it installs only over their peer ranges |
+| TypeScript 7 | nothing, faster type checks in development | `typescript-eslint` supports TypeScript below 6.1 |
+| postgres 4 (database driver) | no change known that the app needs | tests pass, but not against the pooled production database, under the strict ledger; 3.4 is still maintained (3.4.11, 08.12.2026) |
+| garmin-auth 0.9 (sign-in library) | a list of sign-in statuses | otherwise it adds the Garmin photo upload, a write class this fork excludes |
+| `@types/node` 26 | nothing | the types follow the Node 22 the app runs on |
+
 ## 11. Upstream cutover blockers
 
 - **#475** (web never created its schema): fixed upstream by `web/lib/schema.ts`;

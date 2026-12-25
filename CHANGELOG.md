@@ -45,11 +45,12 @@ phone app, its logo, its footer link to soma and its npm release workflow.
 
 ### Changed
 
-- Dependencies are on their newest compatible minor and patch releases (among them Next.js 16.5 and React 19.3). Major updates are not taken in this round.
+- Dependencies are on their newest compatible minor and patch releases (among them Next.js 16.5 and React 19.3). vitest 5 and libsodium-wrappers 0.9 are taken; the reasons for the other major releases are in `docs/STRICT_OPERATIONS.md` §10.
 - No word is divided or cut at any screen width or text size: headings wrap between words, titles follow the portfolio type scale, identifiers to copy scroll on one line, and examples moved from placeholders into hint lines. A probe over every page without a database and over the rehearsed pages checks this.
 
 ### Fixed
 
+- Large text: the number fields in Settings reflow instead of cutting values and dividing words, and one dialog title no longer divides a word. The text checks now also cover dialogs and the loading, error, offline and database-down states.
 - The sign-in limiter removes its rows, whose keys hold the visitor's address, once they no longer mean anything, and a successful sign-in removes that visitor's row (#884).
 - Removed the unused route `/api/validate-hevy`, which took the Hevy API key in the address (#888).
 - A scheduled sync writes the weight unit saved in Settings (#874).
