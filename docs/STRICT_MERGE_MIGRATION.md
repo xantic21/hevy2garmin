@@ -57,6 +57,7 @@ engine releases 0.19 to 0.24, planned for January.
 | --- | --- | --- |
 | 04.12.2026, engine 0.18.0 | `43d6572` | Hevy photo upload (#237), a new Garmin write class |
 | 23.12.2026, engine 0.24.0 | `c953107` | Hevy photo upload; `universal/`; upstream's workflows and README |
+| 25.12.2026, engine 0.25.0 (owner order of 25.12.2026) | `56d9179` | the demo's try-it routes (#909), which sign a visitor in and upload; upstream's logo (#900), phone app, app pictures, footer link to soma and npm release; its own date formatting (the fork already shows every date in the saved time zone) and the database browser test built on it; workflow and README changes |
 
 Ported code that writes planned workouts, calendar entries or a resent activity
 is library code here: the network boundary refuses those writes in strict mode

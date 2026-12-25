@@ -1,5 +1,7 @@
+> Copy of upstream's README at [`873dfe6`](https://github.com/drkostas/hevy2garmin/blob/873dfe680c10d901000948fe4a48bf80c9e17aea/README.md); the wording is unchanged, and relative links point to that commit.
+
 <p align="center">
-  <img src="docs/images/banner.png" width="100%" alt="hevy2garmin">
+  <img src="https://raw.githubusercontent.com/drkostas/hevy2garmin/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/images/banner.png" width="100%" alt="hevy2garmin">
 </p>
 
 <h1 align="center">hevy2garmin</h1>
@@ -24,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="800">
+  <img src="https://raw.githubusercontent.com/drkostas/hevy2garmin/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/screenshots/dashboard.png" alt="Dashboard" width="800">
 </p>
 
 > **Hevy Pro required.** The Hevy API is only available with a [Hevy Pro](https://hevyapp.com) subscription. Without it, hevy2garmin cannot access your workouts.
@@ -44,9 +46,9 @@ Hevy is great for tracking gym workouts but doesn't sync to Garmin. This tool br
 
 | Workouts | Routines |
 |----------|----------|
-| ![Workouts](docs/screenshots/workouts.png) | ![Routines](docs/screenshots/routines.png) |
+| ![Workouts](https://raw.githubusercontent.com/drkostas/hevy2garmin/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/screenshots/workouts.png) | ![Routines](https://raw.githubusercontent.com/drkostas/hevy2garmin/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/screenshots/routines.png) |
 | **Heart rate timeline** | **Exercise mappings** |
-| ![Heart rate timeline](docs/screenshots/hr-chart.png) | ![Exercise mappings](docs/screenshots/mappings.png) |
+| ![Heart rate timeline](https://raw.githubusercontent.com/drkostas/hevy2garmin/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/screenshots/hr-chart.png) | ![Exercise mappings](https://raw.githubusercontent.com/drkostas/hevy2garmin/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/screenshots/mappings.png) |
 
 These are from the [live demo](https://hevy2garmin-demo.gkos.dev), so they show the
 current dashboard with sample data.
@@ -135,7 +137,7 @@ npm ci && npm run dev        # http://localhost:8096
 
 CI runs a fresh-fork check on every change: the web app must install from its lockfile, build, and answer with a bare environment. A red check blocks the merge, so `main` stays deployable for a fresh fork.
 
-[`docs/CUTOVER.md`](docs/CUTOVER.md) is the runbook for switching a deployment over: the checks that gate the flip, the one Vercel setting that performs it, the one that reverses it, and the behaviour differences you inherit. Read it before changing any project setting.
+[`docs/CUTOVER.md`](https://github.com/drkostas/hevy2garmin/blob/873dfe680c10d901000948fe4a48bf80c9e17aea/docs/CUTOVER.md) is the runbook for switching a deployment over: the checks that gate the flip, the one Vercel setting that performs it, the one that reverses it, and the behaviour differences you inherit. Read it before changing any project setting.
 
 ### CLI
 
@@ -273,7 +275,7 @@ npm install hevy2garmin
 import { generateFit, HevyClient } from "hevy2garmin";
 ```
 
-It lives alongside the Python package in the [`typescript/`](typescript) folder of this repo and is published to npm under the same name. Setup, the full API, and examples are in the [TypeScript README](typescript/README.md). The Python package on PyPI stays fully supported.
+It lives alongside the Python package in the [`typescript/`](https://github.com/drkostas/hevy2garmin/tree/873dfe680c10d901000948fe4a48bf80c9e17aea/typescript) folder of this repo and is published to npm under the same name. Setup, the full API, and examples are in the [TypeScript README](https://github.com/drkostas/hevy2garmin/blob/873dfe680c10d901000948fe4a48bf80c9e17aea/typescript/README.md). The Python package on PyPI stays fully supported.
 
 ## Getting Your Hevy API Key
 
@@ -292,7 +294,7 @@ If you don't see the Developer section, you need to upgrade to [Hevy Pro](https:
 2. Environment variables: `HEVY_API_KEY`, `GARMIN_EMAIL`, `GARMIN_PASSWORD`
 3. Config file: `~/.hevy2garmin/config.json` (created by `hevy2garmin init` or the web dashboard)
 
-See [`.env.example`](.env.example) for all available env vars.
+See [`.env.example`](https://github.com/drkostas/hevy2garmin/blob/873dfe680c10d901000948fe4a48bf80c9e17aea/.env.example) for all available env vars.
 
 **Garmin authentication:** Only needs the password for initial login. After that, tokens are cached (in `~/.garminconnect` locally or in Postgres for cloud deploys) and refresh automatically.
 

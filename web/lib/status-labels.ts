@@ -46,7 +46,8 @@ export function syncTriggerLabel(trigger: string): string {
   const m = /^([a-z_]+)(.*)$/i.exec(t);
   if (!m) return t || "—";
   const who = TRIGGER_LABEL[m[1].toLowerCase()] ?? humanize(m[1]);
-  return `${who}${m[2]}`;
+  // A no-break space, so the dot before an outcome never opens a line.
+  return `${who}${m[2].replace(/ ·/g, "\u00a0·")}`;
 }
 
 const TRIGGER_LABEL: Record<string, string> = {

@@ -11,7 +11,7 @@ In this fork: engine `0.25.0-xantform.strict.1` with upstream's releases up to
 allows only the exercise sets and the name and description of a matched activity.
 Routines stay read-only, and upstream's Hevy photo upload is not included. Also not included: upstream's
 demo "try it" page, which signs a visitor in and uploads a workout (#909), its
-phone app, its logo and its npm release workflow.
+phone app, its logo, its footer link to soma and its npm release workflow.
 
 ### Added
 

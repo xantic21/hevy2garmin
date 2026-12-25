@@ -39,8 +39,8 @@ describe("syncTriggerLabel", () => {
     expect(syncTriggerLabel("manual")).toBe("Manual");
     expect(syncTriggerLabel("manual (one)")).toBe("Manual (one)");
     expect(syncTriggerLabel("cron")).toBe("Scheduled");
-    expect(syncTriggerLabel("cron · merged")).toBe("Scheduled · merged");
-    expect(syncTriggerLabel("webhook · locked")).toBe("Webhook · locked");
+    expect(syncTriggerLabel("cron · merged")).toBe("Scheduled\u00a0· merged");
+    expect(syncTriggerLabel("webhook · locked")).toBe("Webhook\u00a0· locked");
     expect(syncTriggerLabel("auto")).toBe("Auto");
     expect(syncTriggerLabel("")).toBe("—");
   });

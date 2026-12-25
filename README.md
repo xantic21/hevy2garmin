@@ -21,13 +21,13 @@ This repository is an **independently held fork**, not an original xantform prod
 
 [Upstream project](https://github.com/drkostas/hevy2garmin) · [Original license](LICENSE) · [Project screenshots](docs/screenshots/)
 
-**Code status:** strict in-place migration of upstream `b44bdc7c3a34a40fac77c5ec5dd18209f02f6d21`. In production since 29.11.2026, after the owner's controlled go-live (gate G): the cutover, a first manual merge accepted by the owner (B2 7/7), then the owner's automatic enable. The former gate F was retired by owner decision. See the [migration contract](docs/STRICT_MERGE_MIGRATION.md) and the [owner runbook](docs/OWNER_RUNBOOK.md). To use hevy2garmin today, install a current [upstream release](https://github.com/drkostas/hevy2garmin/releases).
+**Code status:** strict in-place mode on upstream `main` up to `56d9179` (engine `0.25.0-xantform.strict.1`). In production since 29.11.2026, after the owner's controlled go-live (gate G): the cutover, a first manual merge accepted by the owner (B2 7/7), then the owner's automatic enable. The former gate F was retired by owner decision. See the [migration contract](docs/STRICT_MERGE_MIGRATION.md) and the [owner runbook](docs/OWNER_RUNBOOK.md). To use hevy2garmin today, install a current [upstream release](https://github.com/drkostas/hevy2garmin/releases).
 
 **Strict in-place mode (this fork's default):** Hevy sets are written only into the one activity your watch recorded, after a verified backup and with a full read-back. No FIT uploads and no deletions. Automatic runs happen only after the owner's enable, a verified manual merge and a sync start date, and never for workouts dated before that start date. Operations, gates and evidence: [STRICT_OPERATIONS.md](docs/STRICT_OPERATIONS.md).
 
 ## Getting started
 
-For requirements, setup, available deployments, maintenance and security guidance, start with the **current [upstream documentation](https://github.com/drkostas/hevy2garmin#readme)**. An older snapshot of this fork's previous detailed README is retained for historical reference below. Do not rely on its legacy instructions for indefinitely valid broad-scope GitHub tokens; prefer current least-privilege, expiring credentials.
+For requirements, setup, available deployments, maintenance and security guidance, start with the **current [upstream documentation](https://github.com/drkostas/hevy2garmin#readme)**. An older copy of upstream's detailed README is kept for historical reference under *Technical reference*. Do not rely on its legacy instructions for indefinitely valid broad-scope GitHub tokens; prefer current least-privilege, expiring credentials.
 
 ## Design
 
@@ -39,8 +39,8 @@ The mint portfolio icon follows the xantform [Design System 2.0](https://github.
 
 ## Technical reference
 
-- [Archived fork README](docs/brand/UPSTREAM_README_SNAPSHOT_20261122.md) — historical documentation; verify installation details with upstream.
-- [Code and project structure](src/hevy2garmin/) — actual fork source.
+- [Archived upstream README](docs/brand/UPSTREAM_README_SNAPSHOT_20261122.md) — historical documentation; verify installation details with upstream.
+- Source: [web dashboard](web/), [sync engine](typescript/), [Python command line](src/hevy2garmin/).
 - [Portfolio icon and attribution](docs/brand/ICON_PROVENANCE.md) — where the icon is used, how it is built and who made it.
 - [Fork publication policy](docs/brand/PYPI_FORK_PUBLISH_POLICY_20261124.md) — inherited upstream PyPI release workflow disabled for this fork.
 - [Security policy](.github/SECURITY.md) — how to report issues to upstream or to the fork owner.

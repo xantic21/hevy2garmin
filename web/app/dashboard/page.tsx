@@ -395,7 +395,7 @@ export default async function DashboardPage() {
           <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-text-muted sm:text-xs">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
                   <th className="px-1.5 py-2 font-medium sm:px-4">When</th>
                   <th className="px-1.5 py-2 font-medium sm:px-4">Trigger</th>
                   <th className="px-1.5 py-2 text-right font-medium sm:px-4">Synced</th>
