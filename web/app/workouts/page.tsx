@@ -151,7 +151,7 @@ export default async function WorkoutsPage() {
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
         Sync an unsynced workout from the To sync list, resolve an in-flight one
-        with Mark as synced / Skip / Abandon, and expand a Garmin-matched workout
+        with Mark as synced&nbsp;/ Skip&nbsp;/ Abandon, and expand a Garmin-matched workout
         to see its cached heart-rate.
       </div>
 
