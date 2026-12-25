@@ -3,7 +3,7 @@ import type { PlannedExercise, PlannedUnit } from "@/lib/routine-plan";
 function Exercise({ e, lang }: { e: PlannedExercise; lang?: string }) {
   return (
     <>
-      <span lang={e.builtIn ? undefined : lang} className="hyphens-auto font-medium text-text">{e.name}</span>
+      <span lang={e.builtIn ? undefined : lang} className="break-words font-medium text-text" data-outside-text>{e.name}</span>
       <span className="block tabular-nums text-text-secondary">{e.sets.join(", ") || "no sets"}</span>
     </>
   );

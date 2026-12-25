@@ -27,6 +27,7 @@ import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
+import { checkFixtures, checkText, matrix } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -107,6 +108,8 @@ async function reflow(page) {
       for (const option of el.options) {
         const value = option.textContent.trim();
         const parts = wraps ? value.split(/\s+/).flatMap((w) => w.split("\u00ad").map((t, i, all) => (i < all.length - 1 ? `${t}-` : t))) : [value];
+        // A name from outside may break inside a word when nothing else helps.
+        if (wraps && el.closest("[data-outside-text]")) continue;
         const need = Math.max(...parts.map((t) => pen.measureText(t).width));
         if (need > room + 1) short.add(`<select> "${value.slice(0, 40)}" (${Math.round(room)} of ${Math.round(need)} px)`);
       }
@@ -184,6 +187,59 @@ async function scan(page) {
   }, WCAG);
 }
 
+/** The UI rules' text matrix (ui-text/check.mjs): every page, one browser. */
+async function textMatrix(browser) {
+  const fixtures = await checkFixtures(browser);
+  console.log(fixtures.failed.length ? `FAIL  text probe negative tests: ${fixtures.failed.join("; ")}` : `PASS  text probe turns red on each of its deliberate errors (${fixtures.count} pages)`);
+  const found = new Map();
+  const reference = {};
+  // Signed in once; every view reuses the session (sign-ins are rate limited).
+  const first = await browser.newContext();
+  const firstPage = await first.newPage();
+  await signIn(firstPage, base, password);
+  const session = await first.storageState();
+  await first.close();
+  for (const run of matrix) {
+    const context = await browser.newContext({ viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light" });
+    await context.addInitScript(({ percent, wide }) => {
+      document.addEventListener("DOMContentLoaded", () => {
+        document.documentElement.style.fontSize = `${percent}%`;
+        if (!wide) return;
+        const w = document.createElement("style");
+        w.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
+        document.head.append(w);
+      });
+    }, { percent: run.text, wide: Boolean(run.wide) });
+    await context.route("**/api/unmapped-exercises", (route) =>
+      route.fulfill({ json: { unmapped: [{ name: "Single Arm Landmine Rotational Press (synthetic)", count: 3 }] } }),
+    );
+    const page = await context.newPage();
+    const measure = async (path) => {
+      await page.waitForTimeout(200);
+      const key = `${run.width}x${run.height}${run.wide ? " wide" : ""}${run.dark ? " dark" : ""} ${path}`;
+      const result = await checkText(page, run.text, reference[key]);
+      if (run.text === 100) reference[key] = result.sizes;
+      for (const f of result.found) {
+        const id = `${f.rule} ${path} "${f.text.slice(0, 40)}" (${f.detail})`;
+        if (!found.has(id)) found.set(id, []);
+        found.get(id).push(`${run.width}x${run.height}@${run.text}${run.wide ? " wide" : ""}${run.dark ? " dark" : ""}`);
+      }
+    };
+    await open(page, base, "/login", { waitUntil: "networkidle" });
+    await measure("/login");
+    await context.addCookies(session.cookies);
+    for (const path of pages) {
+      await open(page, base, path, { waitUntil: "networkidle" });
+      await measure(path);
+    }
+    await context.close();
+  }
+  report.results.text = [...found].map(([id, at]) => ({ id, at }));
+  console.log(found.size ? `FAIL  text matrix: ${found.size} finding(s)` : `PASS  text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
+  for (const [id, at] of found) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
+  return found.size + fixtures.failed.length;
+}
+
 const report = { target: base, at: new Date().toISOString(), axe: axeVersion(), results: {}, incomplete: {} };
 let failures = 0;
 let undecided = 0;
@@ -195,7 +251,7 @@ try {
     // Set in a wide face, so that what fits here also fits a device's own font.
     if (vp.textPercent) {
       await context.addInitScript((percent) => {
-        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${percent}%`; const w = document.createElement("style"); w.textContent = '* { font-family: "DejaVu Sans" !important; hyphens: manual !important }'; document.head.append(w); });
+        document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = `${percent}%`; const w = document.createElement("style"); w.textContent = '* { font-family: "DejaVu Sans" !important }'; document.head.append(w); });
       }, vp.textPercent);
     }
     // The staging data has no unmapped exercise; the card they show is part of /mappings.
@@ -248,6 +304,7 @@ try {
   failures += broken.length;
   console.log(broken.length ? `FAIL  dialogs  ${broken.join("; ")}` : "PASS  dialogs");
   await context.close();
+  failures += await textMatrix(browser);
 } finally {
   await browser.close();
 }

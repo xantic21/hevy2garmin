@@ -49,7 +49,8 @@ describe("what the sign-in form says about the credentials", () => {
   it("shows where the credentials go on a reconnect too, and never the upstream Worker", () => {
     for (const service of ["direct", "worker", "none"] as const) {
       const html = render(service, true);
-      expect(html).toContain(loginServiceText(service));
+      // Setting names stand in their own fields; the sentence itself is unchanged.
+      expect(html.replace(/<\/?code[^>]*>/g, "")).toContain(loginServiceText(service));
       expect(html).not.toMatch(/Cloudflare|drkostas|github\.com/);
     }
   });

@@ -27,6 +27,7 @@ writer.
 | PES-04 cold start | `next start` to the first `200` on `/login` | ≤ 15 s (measured locally; CI only waits up to 40 s, it does not gate this) | a cold serverless start must not time out the first request |
 | PES-04 call volume | the synthetic rehearsal's simulator log | Garmin: 0 uploads, 0 deletes, writes only on the bound activity; Hevy: reads only | the contract (in place only) |
 | PES-07 accessibility | `web/scripts/a11y-scan.mjs`: axe-core 4.13.0, WCAG 2.0/2.1 A and AA, each page's initial state, desktop 1280 px, mobile 390 px, reflow 320 px | 0 violations; every page answers 200 on its own path; no horizontal page scroll at 320 px (WCAG 1.4.10) | WCAG 2.1 AA is the portfolio bar |
+| PES-07 text size and layout | the same scan, `web/scripts/ui-text/` (portfolio UI rules 1.1, shared text probe): widths 320–1280 px, text 100/150/200 %, light and dark, a low window, a wide fallback font; `web/e2e/ui-text.spec.ts` for the states without a database and the unknown address | no divided, cut or covered word; text grows with the system size; each probe rule turns red on its deliberate error | Owner order of 25.12.2026 |
 
 ## Results by dimension (candidate dbb24df)
 

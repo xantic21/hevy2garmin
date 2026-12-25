@@ -101,7 +101,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div lang={lang} className="hyphens-auto break-words text-sm font-medium text-text">{r.title}</div>
+          <div lang={lang} className="break-words text-sm font-medium text-text" data-outside-text>{r.title}</div>
           <div className="mt-0.5 text-xs text-text-muted">
             {r.exercises} exercise{r.exercises === 1 ? "" : "s"}
             {synced && <span className="text-success"> · on Garmin</span>}
@@ -288,7 +288,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search routines…"
+              placeholder="Search"
               aria-label="Search routines"
               className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />

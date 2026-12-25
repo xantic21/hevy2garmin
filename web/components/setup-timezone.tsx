@@ -66,7 +66,7 @@ export function SetupTimezone({ current }: { current: string | null }) {
     <div>
       <p className="mb-3 text-sm text-text-secondary">
         Your workouts carry this as their local time. Without it a 6am session can appear at
-        3am once Garmin passes it to Strava. Prefilled from your browser when empty.
+        3am once Garmin passes it to Strava. Prefilled from your browser when empty. For example: Europe/Athens.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="setup-timezone" className="w-full text-sm font-semibold text-text">
@@ -77,7 +77,6 @@ export function SetupTimezone({ current }: { current: string | null }) {
           id="setup-timezone"
           type="text"
           defaultValue={current ?? ""}
-          placeholder="e.g. Europe/Athens"
           className="min-w-0 flex-1 basis-64 rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text"
         />
         <button
@@ -93,7 +92,7 @@ export function SetupTimezone({ current }: { current: string | null }) {
         <p className="mt-2 text-xs text-text-muted">Currently saved as {current}.</p>
       )}
       {saved && <p className="mt-2 text-xs text-success">Saved as {saved}.</p>}
-      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger" data-outside-text>{error}</p>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Identifier, withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
@@ -52,7 +53,7 @@ export function loginServiceText(service: GarminLoginService): string {
   if (service === "worker") {
     return "This server signs in through its owner's own sign-in Worker (GARMIN_LOGIN_WORKER_URL): your email and password go once to that Worker, which completes the login and returns only a session token. They are not stored.";
   }
-  return "Garmin sign-in is not set up on this server yet. Its owner sets H2G_DIRECT_GARMIN_LOGIN=1 (sign-in on this server) or GARMIN_LOGIN_WORKER_URL (their own Worker). Your email and password are never sent to a shared third-party service.";
+  return "Garmin sign-in is not set up on this server yet. Its owner sets H2G_DIRECT_GARMIN_LOGIN=1 (this server signs in) or GARMIN_LOGIN_WORKER_URL (their own Worker). Your email and password are never sent to a shared third-party service.";
 }
 
 export function ConnectGarmin({ connected, loginService }: { connected: boolean; loginService: GarminLoginService }) {
@@ -211,10 +212,10 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           type="text"
           value={ticketUrl}
           onChange={(e) => setTicketUrl(e.target.value)}
-          placeholder="https://sso.garmin.com/sso/embed?ticket=ST-…"
+          aria-describedby="ticket-url-hint"
           className={`${inputCls} mt-1 font-normal`}
-         
         /></label>
+        <p id="ticket-url-hint" className="mt-1 text-xs text-text-muted">The URL starts like this: <Identifier value="https://sso.garmin.com/sso/embed?ticket=ST-" /></p>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
@@ -231,7 +232,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           >
             Back to password sign-in
           </button>
-          {error && <span className="text-xs text-danger" role="alert">{error}</span>}
+          {error && <span className="text-xs text-danger" role="alert" data-outside-text>{error}</span>}
         </div>
       </form>
     );
@@ -252,8 +253,8 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           value={mfaCode}
           onChange={(e) => setMfaCode(e.target.value)}
           className={`${inputCls} mt-1 font-normal`}
-         
         /></label>
+        <p id="ticket-url-hint" className="mt-1 text-xs text-text-muted">The URL starts like this: <Identifier value="https://sso.garmin.com/sso/embed?ticket=ST-" /></p>
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy} className="oui-button oui-button-primary">
             {busy ? "Verifying…" : "Verify code"}
@@ -261,7 +262,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           <button type="button" onClick={() => { setSessionId(null); setMfaCode(""); setError(null); }} disabled={busy} className="oui-button oui-button-text">
             Start over
           </button>
-          {error && <span className="text-xs text-danger" role="alert">{error}</span>}
+          {error && <span className="text-xs text-danger" role="alert" data-outside-text>{error}</span>}
         </div>
       </form>
     );
@@ -276,7 +277,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           : "Sign in with your Garmin Connect account."}
       </p>
       <p className={`text-xs ${loginService === "none" ? "text-warning" : "text-text-muted"}`} role={loginService === "none" ? "note" : undefined}>
-        {loginServiceText(loginService)}
+        {withIdentifiers(loginServiceText(loginService))}
       </p>
       <label className="block text-sm font-semibold text-text">Garmin email<input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} mt-1 font-normal`} /></label>
       <label className="block text-sm font-semibold text-text">Garmin password<input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} mt-1 font-normal`} /></label>
@@ -285,7 +286,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           {busy ? "Connecting…" : "Connect Garmin"}
         </button>
         {okMsg && <span className="text-xs text-success">{okMsg}</span>}
-        {error && <span className="text-xs text-danger" role="alert">{error}</span>}
+        {error && <span className="text-xs text-danger" role="alert" data-outside-text>{error}</span>}
       </div>
       <p className="text-xs text-text-muted">
         Two-factor accounts are supported. Having trouble, or Garmin asking for a

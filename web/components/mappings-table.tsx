@@ -64,7 +64,7 @@ export function MappingsTable({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Name or category"
+          placeholder="Search"
           className="mt-1 w-full max-w-xs font-normal rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
         />
         </label>
@@ -107,7 +107,7 @@ export function MappingsTable({
                             toggle();
                           }}
                           className="cursor-pointer rounded text-left font-medium text-text"
-                          data-user-title
+                          data-user-title data-outside-text
                         >
                           {e.name}
                         </button>

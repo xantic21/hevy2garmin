@@ -9,6 +9,7 @@
  * signed-in /api/strict/* routes; the two that can change Garmin (restore) or
  * re-enable writes (lift the stop) need an explicit typed confirmation.
  */
+import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { useDialog } from "@/components/use-dialog";
@@ -322,10 +323,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
-          {status.envStop && <p><strong>H2G_STRICT_STOP</strong> is set for this deployment: live writes are off.</p>}
-          {status.writeBlock.reason && <p>{status.writeBlock.reason}</p>}
+          {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong> is set for this deployment: live writes are off.</p>}
+          {status.writeBlock.reason && <p>{withIdentifiers(status.writeBlock.reason)}</p>}
           {!status.schema.ready && <p>Ledger schema incomplete: {status.schema.missing.join(", ")}.</p>}
-          {vault.problem && <p>{vault.problem}</p>}
+          {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
         </div>
       )}
 
@@ -333,7 +334,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
           <p className="font-semibold">Manual sync only for now</p>
           <p className="mt-1 text-text-secondary">
-            Sync one workout at a time. &ldquo;Sync all&rdquo; and automatic runs stay locked until: {goLiveSteps(status).join("; ")}.
+            Sync one workout at a time. &ldquo;Sync all&rdquo; and automatic runs stay locked until: {withIdentifiers(goLiveSteps(status).join("; "))}.
           </p>
         </div>
       )}
@@ -432,7 +433,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                 <p className="text-sm font-semibold text-text">
                   Workout {b.hevyId} → activity {b.activityId} · {b.state === "claimed" ? "unfinished" : "needs review"}
                 </p>
-                {b.lastError && <p className="t-caption mt-0.5 text-text-muted">{b.lastError}</p>}
+                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{b.lastError}</p>}
               </li>
             ))}
           </ul>
@@ -460,7 +461,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       {message && (
-        <p ref={messageRef} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
+        <p ref={messageRef} data-outside-text role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
           {message.text}
         </p>
       )}

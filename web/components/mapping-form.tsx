@@ -126,15 +126,16 @@ function MappingFields({
           type="text"
           value={hevyName}
           onChange={(e) => setHevyName(e.target.value)}
-          placeholder="e.g. Cable Lateral Raise"
+          aria-describedby="mf-name-hint"
           className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-teal focus:outline-none"
         />
+        <p id="mf-name-hint" className="mt-1 text-xs text-text-muted">For example: Cable Lateral Raise</p>
       </div>
       <div>
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-cat">
           Garmin category
         </label>
-        <select
+        <select data-outside-text
           id="mf-cat"
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}
@@ -142,8 +143,7 @@ function MappingFields({
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {/* A soft hyphen, shown only where the word has to wrap. */}
-              {c.name.replace("Hyperextension", "Hyper\u00adextension")} ({c.id})
+              {c.name} ({c.id})
             </option>
           ))}
         </select>

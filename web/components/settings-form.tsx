@@ -1,5 +1,6 @@
 "use client";
 
+import { withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
@@ -203,9 +204,9 @@ export function SettingsForm(p: Props) {
       </div>
       {!p.serverSchedule && !p.strict && <div className={cardCls}>
         <label className={labelCls} htmlFor="github_pat">GitHub token (auto-sync on your fork)</label>
-        <input id="github_pat" type="password" autoComplete="off" value={githubPat} onChange={(e) => setGithubPat(e.target.value)}
-          placeholder={p.githubTokenSet ? "•••• saved — enter a new one to replace it" : "ghp_… (repo + workflow scope)"} className={controlCls} />
-        <p className="mt-0.5 text-xs text-text-muted">Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.</p>
+        <input id="github_pat" aria-describedby="github_pat-hint" type="password" autoComplete="off" value={githubPat} onChange={(e) => setGithubPat(e.target.value)}
+          className={controlCls} />
+        <p id="github_pat-hint" className="mt-0.5 text-xs text-text-muted">{p.githubTokenSet ? "A token is saved; enter a new one to replace it. " : "A classic token starts with ghp_ and needs the repo and workflow scopes. "}Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.</p>
       </div>}
       {/* Sync */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -214,7 +215,7 @@ export function SettingsForm(p: Props) {
             <span className="text-sm font-semibold text-text">Auto-sync</span>
             <p className="mt-0.5 text-xs text-text-muted">
               Off in strict in-place mode until the owner has accepted a real activity and sets
-              H2G_STRICT_AUTOMATIC on the server. GitHub Actions sync is never used.
+              {withIdentifiers("H2G_STRICT_AUTOMATIC")} on the server. GitHub Actions sync is never used.
             </p>
           </div>
         ) : p.serverSchedule ? (
@@ -271,13 +272,13 @@ export function SettingsForm(p: Props) {
         </div>
         <div className={`${cardCls} mt-4`}>
           <label className={labelCls} htmlFor="sf-timezone">Timezone (IANA)</label>
-          <input id="sf-timezone" type="text" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="e.g. Europe/Athens" className={controlCls} list="sf-tz-list" />
+          <input id="sf-timezone" aria-describedby="sf-timezone-hint" type="text" value={timezone} onChange={(e) => setTimezone(e.target.value)} className={controlCls} list="sf-tz-list" />
           <datalist id="sf-tz-list">
             {["UTC", "Europe/Athens", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"].map((t) => (
               <option key={t} value={t} />
             ))}
           </datalist>
-          <p className="mt-1.5 text-xs text-text-muted">Stamps local time into the FIT so Strava shows the correct workout time.</p>
+          <p id="sf-timezone-hint" className="mt-1.5 text-xs text-text-muted">For example: Europe/Athens. Stamps local time into the FIT so Strava shows the correct workout time.</p>
         </div>
         <div className={`${cardCls} mt-4`}>
           <label className={labelCls} htmlFor="sf-start-date">Sync workouts from</label>
@@ -350,7 +351,8 @@ export function SettingsForm(p: Props) {
                 </div>
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-extratypes">Extra activity types</label>
-                  <input id="sf-extratypes" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} placeholder="indoor_cardio, yoga" className={controlCls} />
+                  <input id="sf-extratypes" aria-describedby="sf-extratypes-hint" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} className={controlCls} />
+                  <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted" data-outside-text>For example: indoor_cardio, yoga</p>
                 </div>
               </div>
             </div>

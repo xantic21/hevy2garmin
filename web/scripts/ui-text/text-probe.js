@@ -1,0 +1,242 @@
+(() => {
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION', 'OPTGROUP', 'TEXTAREA', 'TITLE', 'DESC', 'METADATA', 'DEFS']);
+  const INLINE = /^(inline|contents|ruby)/;
+  const css = (e) => getComputedStyle(e);
+  const shown = (e) => e.checkVisibility({opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: false});
+  const parent = (e) => e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null);
+  const path = (e) => {
+    const out = [];
+    for (let n = e; n && n !== document.documentElement; n = parent(n)) {
+      if (n.id) { out.unshift(`#${n.id}`); break; }
+      out.unshift(`${n.localName}:${n.parentNode ? [...n.parentNode.children].indexOf(n) + 1 : 1}`);
+    }
+    return out.join('>');
+  };
+  // Only for screen readers: a box of at most 2 px, or clipped away.
+  const readerOnly = (e) => {
+    for (let n = e; n && n !== document.body; n = parent(n)) {
+      const s = css(n), r = n.getBoundingClientRect();
+      if (s.position === 'absolute' && s.overflow !== 'visible' && r.width <= 2 && r.height <= 2) return true;
+      if (/inset\((50|100)%/.test(s.clipPath) || /rect\((0|1)px,? (0|1)px,? (0|1)px,? (0|1)px\)/.test(s.clip)) return true;
+    }
+    return false;
+  };
+
+  // A flow is a run of inline text without a block border or a forced line break: words may span several elements.
+  function flows() {
+    const all = [];
+    let cur = [];
+    const flush = () => { if (cur.some((c) => c.ch.trim())) all.push(cur); cur = []; };
+    const walk = (node) => {
+      for (const c of node.childNodes) {
+        if (c.nodeType === 3) {
+          const p = c.parentElement || c.getRootNode().host;
+          [...c.data].reduce((i, ch) => { cur.push({ch, node: c, i, el: p}); return i + ch.length; }, 0);
+        } else if (c.nodeType === 1 && !SKIP.has(c.tagName.toUpperCase())) {
+          if (c.tagName === 'BR') { flush(); continue; }
+          if (c.tagName === 'WBR') { cur.push({ch: '', wbr: true, el: c.parentElement}); continue; }
+          if (!shown(c) && css(c).display !== 'contents') continue;
+          const inline = INLINE.test(css(c).display) && !/^inline-/.test(css(c).display) && css(c).position !== 'absolute' && css(c).position !== 'fixed';
+          if (!inline) flush();
+          walk(c.shadowRoot || c);
+          if (!inline) flush();
+        }
+      }
+    };
+    walk(document.body);
+    flush();
+    return all;
+  }
+
+  function words() {
+    const out = [];
+    flows().forEach((flow, id) => {
+      let w = [];
+      const done = () => {
+        const chars = w.filter((c) => c.node);
+        if (chars.length && shown(chars[0].el) && !readerOnly(chars[0].el)) {
+          const text = chars.map((c) => c.ch).join('');
+          out.push({id, chars, text, el: chars[0].el, wbr: w.slice(1, -1).some((c) => c.wbr), r: box(chars)});
+        }
+        w = [];
+      };
+      for (const c of flow) (c.node && /\s/.test(c.ch)) ? done() : w.push(c);
+      done();
+    });
+    return out.filter((w) => w.r && w.r.width > 0);
+  }
+  const rects = (chars) => {
+    const out = [];
+    for (let i = 0; i < chars.length;) {
+      let j = i;
+      while (j + 1 < chars.length && chars[j + 1].node === chars[i].node) j++;
+      const range = document.createRange();
+      range.setStart(chars[i].node, chars[i].i);
+      range.setEnd(chars[j].node, chars[j].i + chars[j].ch.length);
+      out.push(...[...range.getClientRects()].filter((r) => r.width > 0.1));
+      i = j + 1;
+    }
+    return out;
+  };
+  const box = (chars) => {
+    const rs = rects(chars);
+    if (!rs.length) return null;
+    const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right));
+    const top = Math.min(...rs.map((r) => r.top)), bottom = Math.max(...rs.map((r) => r.bottom));
+    return {left, right, top, bottom, width: right - left, height: bottom - top};
+  };
+  // Two rectangles of one word on two lines: the second starts lower and does not continue to the right of the first.
+  const broken = (chars) => rects(chars).some((r, i, a) => i && r.top >= a[i - 1].top + 0.5 * Math.min(r.height, a[i - 1].height) && r.left < a[i - 1].right - 1);
+
+  // Boxes that hide what lies outside them, seen from an element, with the axis they hide.
+  function clips(el) {
+    const out = [];
+    let need = false;
+    let x = true, y = true;
+    for (let n = el; n && n !== document.documentElement; n = parent(n)) {
+      const s = css(n);
+      const holds = !need || s.position !== 'static' || s.transform !== 'none';
+      if (holds && n !== document.body) {
+        const r = n.getBoundingClientRect();
+        if (/hidden|clip/.test(s.overflowX) && x) out.push({n, axis: 'x', a: r.left, b: r.right});
+        if (/hidden|clip/.test(s.overflowY) && y) out.push({n, axis: 'y', a: r.top, b: r.bottom});
+        if (/auto|scroll/.test(s.overflowX)) x = false;
+        if (/auto|scroll/.test(s.overflowY)) y = false;
+      }
+      if (s.position === 'fixed') return {out, x, fixed: true};
+      if (holds) need = s.position === 'absolute';
+    }
+    return {out, x, fixed: false};
+  }
+  const scale = (el) => {
+    if (el.ownerSVGElement) { const m = el.getScreenCTM(); return m ? Math.hypot(m.c, m.d) : 1; }
+    let k = 1;
+    for (let n = el; n; n = parent(n)) {
+      const s = css(n);
+      if (s.transform !== 'none') { const m = new DOMMatrix(s.transform); k *= Math.hypot(m.c, m.d) || 1; }
+      if (s.scale !== 'none') { const v = s.scale.split(' '); k *= parseFloat(v[1] ?? v[0]) || 1; }
+      if (parseFloat(s.zoom) > 0) k *= parseFloat(s.zoom);
+    }
+    return k;
+  };
+  const effective = (el) => parseFloat(css(el).fontSize) * scale(el);
+
+  function check({smallest = 12} = {}) {
+    const found = [];
+    const seen = new Set();
+    const add = (rule, w, detail) => {
+      const key = `${rule}|${path(w.el)}|${w.text}`;
+      if (!seen.has(key)) { seen.add(key); found.push({rule, text: w.text, where: path(w.el), detail}); }
+    };
+    const list = words();
+    const inside = new Map();
+    for (const w of list) {
+      const own = !w.el.closest('[data-outside-text]');
+      const s = css(w.el);
+      if (own) {
+        if (/\u00ad|\u200b/.test(w.text) || w.wbr) add('break-mark', w, 'soft hyphen, zero-width space or <wbr> inside a word');
+        if (s.hyphens === 'auto' || s.webkitHyphens === 'auto') add('hyphens-auto', w, 'hyphens: auto');
+        // A line may end after a hyphen or a slash that belongs to the spelling; each part itself stays whole.
+        let part = [];
+        for (const c of [...w.chars, null]) {
+          if (c) part.push(c);
+          if (!c || /[-\u2010\u2013\u2014/]/.test(c.ch)) { if (part.length > 1 && broken(part)) { add('split', w, part.map((p) => p.ch).join('')); } part = []; }
+        }
+      }
+      const c = clips(w.el);
+      const hidden = [];
+      for (const k of c.out) {
+        const [a, b, h] = k.axis === 'x' ? [w.r.left, w.r.right, 1] : [w.r.top, w.r.bottom, 0.25 * w.r.height];
+        if (a < k.a - h || b > k.b + h) hidden.push(b <= k.a || a >= k.b ? 'all' : 'part');
+      }
+      if (c.x && (w.r.right > innerWidth + 1 || w.r.left < -1)) hidden.push(w.r.left >= innerWidth || w.r.right <= 0 ? 'all' : 'part');
+      w.hidden = hidden.includes('all') ? 'all' : hidden.length ? 'part' : '';
+      if (!w.hidden) inside.set(w.id, true);
+      const size = effective(w.el);
+      if (size < smallest - 0.05) add('small', w, `${size.toFixed(1)} px`);
+      if (w.el.closest('h1,h2,h3,h4,h5,h6,[role=heading]')) {
+        const lh = parseFloat(s.lineHeight) / parseFloat(s.fontSize);
+        if (lh < 1.195) add('leading', w, `line height ${lh.toFixed(2)}`);
+      }
+    }
+    // Text outside its box counts when it is partly visible, or when other words of the same line of text are visible.
+    for (const w of list) if (w.hidden === 'part' || (w.hidden === 'all' && inside.has(w.id))) add('cut', w, w.hidden === 'part' ? 'partly hidden' : 'hidden after visible words');
+    for (const e of document.querySelectorAll('body *')) {
+      if (!shown(e)) continue;
+      const s = css(e);
+      const w = {el: e, text: (typeof e.value === 'string' ? e.value : (e.textContent ?? '')).trim().slice(0, 60)};
+      if (!w.text && !e.placeholder) continue;
+      if (e.tagName === 'SELECT' || (e.tagName === 'INPUT' && !/^(checkbox|radio|range|color|file|hidden|image|date|time|month|week|datetime-local)$/.test(e.type))) {
+        const g = document.createElement('canvas').getContext('2d');
+        g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const text = e.tagName === 'SELECT' ? (e.selectedOptions[0]?.label ?? '') : (e.type === 'password' ? '' : e.value || e.placeholder);
+        const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        if (text && g.measureText(text).width > room + 1) add('cut', {el: e, text}, `needs ${Math.ceil(g.measureText(text).width)} px, has ${Math.floor(room)}`);
+      } else if (s.textOverflow === 'ellipsis' && /hidden|clip/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1) add('cut', w, 'ellipsis');
+      else if (s.webkitLineClamp !== 'none' && e.scrollHeight > e.clientHeight + 2) add('cut', w, 'line clamp');
+    }
+    if (document.scrollingElement.scrollWidth > innerWidth + 1) add('sideways', {el: document.body, text: ''}, `${document.scrollingElement.scrollWidth} px in ${innerWidth} px`);
+    // Two texts on top of each other. Fixed bars are the matter of covered().
+    const flat = list.filter((w) => !w.hidden && !floating(w.el)).sort((a, b) => a.r.top - b.r.top);
+    flat.forEach((a, i) => {
+      for (let j = i + 1; j < flat.length && flat[j].r.top < a.r.bottom; j++) {
+        const b = flat[j];
+        const dx = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), dy = Math.min(a.r.bottom, b.r.bottom) - b.r.top;
+        if (a.id !== b.id && dx > 2 && dy > 0.3 * Math.min(a.r.height, b.r.height)) add('overlap', a, `with "${b.text}"`);
+      }
+    });
+    for (const b of bars()) if (b.share > 0.25 + 0.005) add('bar', {el: b.el, text: ''}, `fixed bar takes ${(100 * b.share).toFixed(0)} % of the height`);
+    return found;
+  }
+  const floating = (el) => { for (let n = el; n; n = parent(n)) if (/fixed|sticky/.test(css(n).position)) return n; return null; };
+  // Fixed or sticky bars at the lower or upper edge that are at least half as wide as the window; open dialogs are not bars.
+  const bars = () => [...document.querySelectorAll('body *')].filter((e) => shown(e) && /fixed|sticky/.test(css(e).position) && !e.closest('dialog,[role=dialog],[role=alertdialog],[aria-modal=true]'))
+    .map((el) => ({el, r: el.getBoundingClientRect()})).filter(({r}) => r.width >= innerWidth / 2 && r.height > 0 && r.top < innerHeight && r.bottom > 0 && (r.top <= 1 || r.bottom >= innerHeight - 24))
+    .map(({el, r}) => ({el, r, share: (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / innerHeight}));
+
+  function covered() {
+    const found = [];
+    const before = scrollY;
+    for (const [y, lower] of [[document.scrollingElement.scrollHeight, true], [0, false]]) {
+      scrollTo({top: y, behavior: 'instant'});
+      const at = bars().filter((b) => (lower ? b.r.bottom >= innerHeight - 24 && b.r.top > 1 : b.r.top <= 1));
+      if (at.length) for (const w of words()) if (!floating(w.el)) for (const b of at) {
+        const h = Math.min(w.r.bottom, b.r.bottom) - Math.max(w.r.top, b.r.top);
+        if (h > 0.25 * w.r.height && w.r.right > b.r.left && w.r.left < b.r.right && w.r.top < innerHeight && w.r.bottom > 0) found.push({rule: 'covered', text: w.text, where: path(w.el), detail: `under ${path(b.el)}`});
+      }
+    }
+    scrollTo({top: before, behavior: 'instant'});
+    return found;
+  }
+  function sizes() {
+    const out = {};
+    for (const w of words()) out[path(w.el)] ??= {size: +effective(w.el).toFixed(2), text: w.text.slice(0, 40)};
+    return out;
+  }
+  // Every text that both pictures show must have grown by the full factor (2 % tolerance for rounding).
+  const growth = (small, large, factor) => Object.keys(small).filter((k) => large[k] && large[k].size < small[k].size * factor * 0.98)
+    .map((k) => ({rule: 'growth', text: small[k].text, where: k, detail: `${small[k].size} -> ${large[k].size} px, expected ${(small[k].size * factor).toFixed(1)}`}));
+
+  const page = (body, style = '') => `<!doctype html><html lang="de"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:1rem/1.5 sans-serif}h1{font-size:1.5rem;line-height:1.25;margin:0}${style}</style><body>${body}`;
+  const fixtures = [
+    {name: 'whole words wrap', rule: 'ok', html: page('<h1>Plan der Woche</h1><p style="width:120px">Alle Kurse und Tests stehen im Plan der Woche. Garmin-Daten und Schlaf-Werte auch.</p><button>Daten sichern</button>')},
+    {name: 'long word broken by the browser', rule: 'split', html: page('<p style="width:90px;overflow-wrap:anywhere">Datensicherungseinstellungen</p>')},
+    {name: 'word broken across two elements', rule: 'split', html: page('<p style="width:90px;word-break:break-all">Wochen<b>uebersicht</b></p>')},
+    {name: 'soft hyphen', rule: 'break-mark', html: page('<p>Kurs\u00adbibliothek</p>')},
+    {name: 'wbr inside a word', rule: 'break-mark', html: page('<p>Kurs<wbr>bibliothek</p>')},
+    {name: 'automatic hyphenation', rule: 'hyphens-auto', html: page('<p style="hyphens:auto">Plan</p>')},
+    {name: 'ellipsis', rule: 'cut', html: page('<p style="width:90px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Gespeicherter Stand von heute</p>')},
+    {name: 'line clamp', rule: 'cut', html: page('<p style="width:90px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden">Stand von heute Morgen</p>')},
+    {name: 'label larger than its box', rule: 'cut', html: page('<nav style="width:60px;overflow:hidden"><a>Diagnostik</a></nav>')},
+    {name: 'selected value larger than the field', rule: 'cut', html: page('<select style="width:70px"><option>Automatische Auswahl</option></select>')},
+    {name: 'page wider than the window', rule: 'sideways', html: page('<p style="white-space:nowrap;width:2000px">Eine Zeile</p>')},
+    {name: 'texts on top of each other', rule: 'overlap', html: page('<p style="margin:0">Heute frei</p><p style="margin:-20px 0 0">Morgen Lauf</p>')},
+    {name: 'text shrunk by a transform', rule: 'small', html: page('<nav style="transform:scale(.7)"><a>Start</a></nav>')},
+    {name: 'tight heading', rule: 'leading', html: page('<h1 style="line-height:1.1">Plan der Woche</h1>')},
+    {name: 'bar that takes the window', rule: 'bar', html: page('<p>Inhalt</p><nav style="position:fixed;inset:auto 0 0;height:40vh;background:#fff">Start</nav>')},
+    {name: 'content under a bar', rule: 'covered', html: page('<main style="height:1500px;position:relative"><p style="position:absolute;bottom:0;margin:0">Letzter Eintrag</p></main><nav style="position:fixed;inset:auto 0 0;height:56px;background:#fff">Start</nav>')},
+    {name: 'title capped by the window width', rule: 'growth', html: page('<h1>Plan</h1>', 'h1{font-size:min(1.5rem,9vw)}')},
+    {name: 'text in fixed pixels', rule: 'growth', html: page('<p style="font-size:16px">Plan</p>')},
+  ];
+  globalThis.xfText = {check, sizes, growth, covered, fixtures};
+})();
