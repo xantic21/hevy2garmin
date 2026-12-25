@@ -56,10 +56,11 @@ ENV NODE_ENV=production \
 WORKDIR /app
 
 # `output: "standalone"` (next.config.ts, off Vercel) traces the node_modules the
-# server needs into .next/standalone. The static assets are not part of that and
-# are copied next to it. There is no public/ folder to copy.
+# server needs into .next/standalone. Both .next/static and the public
+# installation assets must be copied next to it.
 COPY --from=builder /src/web/.next/standalone ./
 COPY --from=builder /src/web/.next/static ./.next/static
+COPY --from=builder /src/web/public ./public
 
 # The code stays root-owned and read-only for the app. Only Next's cache
 # directory is writable, by the `node` user (uid 1000) that ships in the base image.
