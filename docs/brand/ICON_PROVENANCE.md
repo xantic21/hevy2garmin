@@ -30,7 +30,7 @@ to the existing governance gates.
   master's paths in one group, `translate(53.1 54.8) scale(0.775)
   translate(-54 -54)`: 22.5 % smaller, about 51 x 39 of 108 units, farthest
   point 0.275 of the width (maskable safe circle 0.4). The shift of -0.9 / +0.8
-  units evens out half of the arrow's weight. Colours, stroke proportions, tile
+  units evens out half of the arrow's weight. Colors, stroke proportions, tile
   and canvas are unchanged.
 - The tab icons `favicon.svg` (an exact copy of the master) and `favicon-32.png`
   keep the master's size, so they stay readable at 16 to 32 px.
@@ -38,7 +38,7 @@ to the existing governance gates.
   `web/scripts/render-icons.mjs` renders the four files from it, and
   `favicon-32.png` from the unscaled master, with the pinned
   Playwright Chromium. The Apple and maskable variants have the light tile
-  colour `#E6F3EE` as an opaque full-bleed background.
+  color `#E6F3EE` as an opaque full-bleed background.
 - Before and after: [review/app-icon-motif-size.png](review/app-icon-motif-size.png).
 - `web/public/manifest.webmanifest` uses URLs relative to the manifest location
   to retain the configured deployment prefix, and identity defaults to its

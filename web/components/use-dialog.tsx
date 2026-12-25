@@ -9,6 +9,8 @@ export interface DialogRequest {
   /** With a field label the dialog asks for text and returns it. */
   field?: string;
   danger?: boolean;
+  /** A name a person or another system wrote: shown on its own line, where it may wrap inside a word if nothing else fits. */
+  name?: string;
 }
 
 /**
@@ -70,7 +72,10 @@ export function Dialog({ request, onClose }: { request: DialogRequest; onClose: 
         }}
       >
         <h2 id="dialog-title" className="t-headline text-text">{request.title}</h2>
-        <p id="dialog-text" className="mt-2 whitespace-pre-line break-words text-base text-text-secondary">{request.text}</p>
+        <p id="dialog-text" className="mt-2 whitespace-pre-line break-words text-base text-text-secondary">
+          {request.text}
+          {request.name && <span className="block" data-outside-text>{request.name}</span>}
+        </p>
         {request.field && (
           <label className="mt-4 block text-sm font-semibold text-text">
             {request.field}

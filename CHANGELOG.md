@@ -6,13 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-In this fork: engine `0.24.0-xantform.strict.1` with upstream's releases up to
-0.24 and their web changes. Garmin writes are unchanged: a strict deployment
+In this fork: engine `0.25.0-xantform.strict.1` with upstream's releases up to
+0.25.0 and their web changes (the port is complete up to upstream `main` at `56d9179`;
+what upstream changed after that is not in this version). Garmin writes are unchanged: a strict deployment
 allows only the exercise sets and the name and description of a matched activity.
-Routines stay read-only, and upstream's Hevy photo upload is not included.
+Routines stay read-only, and upstream's Hevy photo upload is not included. Also not included: upstream's
+demo "try it" page, which signs a visitor in and uploads a workout (#909), its
+phone app, its logo, its footer link to soma and its npm release workflow.
 
 ### Added
 
+- With `H2G_DIRECT_GARMIN_LOGIN=true`, the server refuses every `fetch` to a Cloudflare Worker, whichever code makes it. At start-up it wraps the global `fetch` (`web/instrumentation.ts`, `web/lib/worker-block.ts`), so a request to `workers.dev` or any `*.workers.dev` host throws before it is sent, and so does a redirect to one. The log says the block is active. Every response the proxy handles carries `Content-Security-Policy: connect-src 'self'; form-action 'self'`, so a page's scripts can connect only to this server and its forms can post only to it. The header does not stop a link or another navigation. A test lists every `*.workers.dev` address in `web/` and in the compiled `garmin-auth` and `hevy2garmin` packages with the reason it stays unused under the flag, and fails on a new one. With the flag off nothing changes (#852).
+- Engine (npm 0.25.0): sign in with Hevy. `HevyClient` takes `{ accessToken }` instead of an API key, and then never uses `HEVY_API_KEY`, so a server that holds its owner's key cannot answer one person with another person's workouts. `hevyAuthorizeUrl`, `exchangeHevyCode` and `refreshHevyTokens` are the three steps of [Hevy's sign-in for apps](https://developers.hevy.com/authentication), and their errors never repeat a code, a token or the client secret. `memorySyncStore()` is a sync store that lives only in memory, for sending one workout without a database (#908).
+- The exercises and sets of each workout the app reads from Hevy can be kept in the app's own database (a new table, `hevy_workouts`): names, weights, repetitions, times and routine, without notes, descriptions or photos. In this fork it is off until a card in Settings turns it on; the card shows how many are kept, reads older ones, and deletes them all and stops keeping them. Nothing is written to Garmin or Hevy (#918).
 - The Routines page shows what each Hevy routine plans, with every superset as one group and its rounds where they are all the same, grouped by the same engine functions that build the Garmin workout, with the planned rests.
 - A saved weight unit, kg or lbs, in Settings, with a converter next to it. It changes how the dashboard shows weights and, in this fork, the weights in the Hevy summary that a strict merge writes into the activity description. Weights sent as data stay in kilograms.
 - The dashboard footer shows the running version (#851).
@@ -32,8 +38,19 @@ Routines stay read-only, and upstream's Hevy photo upload is not included.
 - The web dashboard can be served under a path prefix: `H2G_BASE_PATH`, set at build time, becomes the Next.js `basePath`, and `withBasePath()` prefixes the hand-written `fetch("/api/...")` calls and plain links that Next does not. Unset, the build is unchanged. `web/Dockerfile` takes it as a build argument, and the compose example passes it through. The Python dashboard had this since #305 (#658).
 - `web/Dockerfile` builds the dashboard from its standalone output: multi-stage, runs as the unprivileged `node` user, health check on `/api/version`, amd64 and arm64. `web/docker-compose.example.yml` runs it with Postgres 16 and a small scheduler that calls `GET /api/cron/sync` every two hours (#657).
 
+### Changed
+
+- Dependencies are on their newest compatible minor and patch releases (among them Next.js 16.5 and React 19.3). vitest 5 and libsodium-wrappers 0.9 are taken; the reasons for the other major releases are in `docs/STRICT_OPERATIONS.md` §10.
+- No word is divided or cut at any screen width or text size: headings wrap between words, titles follow the portfolio type scale, identifiers to copy scroll on one line, and examples moved from placeholders into hint lines. A probe over every page without a database and over the rehearsed pages checks this.
+
 ### Fixed
 
+- Large text: the number fields in Settings reflow instead of cutting values and dividing words, and one dialog title no longer divides a word. The text checks now also cover dialogs and the loading, error, offline and database-down states.
+- The sign-in limiter removes its rows, whose keys hold the visitor's address, once they no longer mean anything, and a successful sign-in removes that visitor's row (#884).
+- Removed the unused route `/api/validate-hevy`, which took the Hevy API key in the address (#888).
+- A scheduled sync writes the weight unit saved in Settings (#874).
+- The sync log fits a phone 360 px wide (#883).
+- The demo's sample dates move with the day, and its sync log lists the newest runs on top (#871, #891).
 - A strict run stops when the saved sync settings or custom mappings cannot be read, instead of running with defaults. A sets write refused with 401 stays a refusal when the token refresh then fails.
 - Routine titles and the user's own exercise names are hyphenated in the device's language instead of cut mid-word at large text.
 - Restore: when Garmin's answer to the sets write is lost, the restore reads the activity back and, if the restored sets are there, still puts the old name and description back instead of ending in review. The sets are not sent again, and nothing more is written if the read-back fails or differs.

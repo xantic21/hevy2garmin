@@ -131,7 +131,14 @@ STRICT_OPERATIONS.md §7a.
 | U01 | A Hevy list paged back to the start date also answers a caller that needs the whole history | caught |
 | U02 | Paging back to the start date ignores the live run's deadline | caught |
 | U03 | The password sign-in ignores Garmin's cooldown | caught |
-
-The full run has 135 controls: 134 caught, R1e is the documented equivalent.
 N39 and N42 had not matched their target since `runOutcome` replaced
 `automaticOutcome`; both are refreshed and caught.
+
+## 7. Controls for the kept sets (25.12.2026)
+
+| Control | Safeguard broken on purpose | Result |
+| --- | --- | --- |
+| K01 | Exercises and sets are kept without the user turning it on | caught |
+| K02 | The write no longer asks for the setting | caught |
+
+The full run has 137 controls: 136 caught, R1e is the documented equivalent.

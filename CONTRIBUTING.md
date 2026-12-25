@@ -1,5 +1,10 @@
 # Contributing to hevy2garmin
 
+> **Fork note (xantic21/hevy2garmin).** The text below is upstream's guide. This
+> fork publishes nothing: the PyPI release steps run only upstream. It has no
+> Python dashboard (`serve`); the product is the dashboard in `web/` with the
+> engine in `typescript/`. Work here follows [AGENTS.md](AGENTS.md).
+
 Thanks for your interest. This doc covers the dev loop and the release process.
 
 ## Dev setup

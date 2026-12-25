@@ -119,8 +119,7 @@ function UnmappedRow({
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {/* A soft hyphen, shown only where the word has to wrap. */}
-              {c.name.replace("Hyperextension", "Hyper\u00adextension")} ({c.id})
+              {c.name} ({c.id})
             </option>
           ))}
         </select>
@@ -130,7 +129,7 @@ function UnmappedRow({
           value={sub}
           onChange={(e) => setSub(e.target.value)}
           aria-label={`Sub ID for ${item.name}`}
-          className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+          className="w-[calc(5ch+2rem)] max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         />
         <button
           type="button"

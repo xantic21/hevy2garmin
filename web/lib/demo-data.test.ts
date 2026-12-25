@@ -40,6 +40,17 @@ describe("demo data reads as current whenever it is read", () => {
     expect(d.garminConnected).toBe(true);
   });
 
+  it("the dashboard's sync log is the ten newest runs, newest on top (#891)", () => {
+    const log = demoDashboard().syncLog;
+    const ages = log.map((e) => Date.now() - new Date(e.time!).getTime());
+    // The newest sample run is one day back. A list that starts weeks back holds the oldest runs.
+    expect(ages[0]).toBeLessThan(2 * DAY);
+    expect(ages).toEqual([...ages].sort((a, b) => a - b));
+    // Like rows of a real table, a later run has a higher id.
+    const ids = log.map((e) => e.id);
+    expect(ids).toEqual([...ids].sort((a, b) => b - a));
+  });
+
   it("status holds 8 recent and a non-zero week", () => {
     const s = demoStatus();
     expect(s.recent).toHaveLength(8);
@@ -120,5 +131,21 @@ describe("one call reads the clock once (#877)", () => {
     const times = demoRoutines().rows.map((row) => new Date(row.synced_at!).getTime());
     expect(times).toEqual([...times].sort((a, b) => b - a));
     expect(times[3]).toBe(times[4]);
+  });
+});
+
+describe("the sample dates move with the day (#871)", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it("a page built a week later shows every date a week later", () => {
+    const read = () => ({ dashboard: demoDashboard(), history: demoHistory(), workouts: demoWorkouts(), routines: demoRoutines() });
+    const dates = (v: unknown) => (JSON.stringify(v).match(/\d{4}-\d{2}-\d{2}/g) ?? []).map((d) => Date.parse(d));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-03-02T12:00:00Z"));
+    const before = dates(read());
+    vi.setSystemTime(new Date("2026-03-09T12:00:00Z"));
+    const after = dates(read());
+    expect(before.length).toBeGreaterThan(50);
+    expect(after.map((d, i) => (d - before[i]) / DAY)).toEqual(before.map(() => 7));
   });
 });

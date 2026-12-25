@@ -90,7 +90,7 @@
   --text-base--line-height: 1.5;
   --text-lg: 1.125rem;
   --text-lg--line-height: 1.35;
-  --text-xl: 1.3125rem;
+  --text-xl: 1.25rem;
   --text-xl--line-height: 1.3;
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.25;
@@ -234,8 +234,9 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: var(--shadow-card);
 }
 
-/* Text at 200 % on a 320 px screen: nothing keeps its min-content width, and a
-   word longer than its line breaks instead of widening the page. */
+/* Text at 200 % on a 320 px screen: nothing keeps its min-content width. No word
+   is hyphenated; the break inside a word is the last resort for names from
+   outside (data-outside-text), and the text checks fail on any other. */
 fieldset {
   min-width: 0;
 }
@@ -246,7 +247,6 @@ h1,
 h2,
 h3 {
   overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 /* A row of actions wraps instead of widening the page. */
@@ -271,13 +271,18 @@ h3 {
   }
 }
 .oui-title {
-  font-size: var(--text-3xl);
-  line-height: 1.2;
+  font-size: 1.5rem;
+  line-height: 1.25;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--color-text);
 }
-@media (min-width: 768px) {
+@media (min-width: 600px) {
+  .oui-title {
+    font-size: 1.75rem;
+  }
+}
+@media (min-width: 840px) {
   .oui-title {
     font-size: 2rem;
   }
@@ -326,7 +331,8 @@ h3 {
   justify-content: center;
   gap: 0.5rem;
   min-height: 3rem;
-  border-radius: 999px;
+  /* A pill at one line; with wrapped large text the corners leave the letters room. */
+  border-radius: 1.5rem;
   padding: 0.625rem min(1.25rem, 6.25vw);
   font-weight: 600;
   font-size: var(--text-base);
@@ -423,14 +429,17 @@ th {
 /* Dialogs: native <dialog>, so focus stays inside, Escape closes, focus returns. */
 .oui-dialog {
   margin: auto;
-  width: min(32rem, calc(100vw - 2rem));
+  /* At normal text size the margin and the padding are as before. With larger text they give
+     the room to the words, and the browser's own limit (100% - 6px - 2em) is replaced. */
+  width: min(32rem, calc(100vw - max(4vw, min(2rem, 8vw - (1rem - 16px)))));
+  max-width: calc(100vw - max(4vw, min(2rem, 8vw - (1rem - 16px))));
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-3xl);
   background: var(--color-surface);
   color: var(--color-text);
-  padding: min(1.5rem, 7.5vw);
+  padding: max(4vw, min(1.5rem, 7.5vw - (1rem - 16px) * 2));
 }
 .oui-dialog::backdrop {
   background: rgb(0 0 0 / 0.5);

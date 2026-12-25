@@ -27,9 +27,9 @@ interface SyncResult {
 
 const DECISION_LABEL: Record<string, string> = {
   would_upload: "Would upload a new Garmin activity",
-  existing_garmin_activity: "Garmin already has this — would match, not upload",
+  existing_garmin_activity: "Garmin already has this\u00a0— would match, not upload",
   already_synced: "Already synced",
-  no_start_time: "No start time — can't sync safely",
+  no_start_time: "No start time\u00a0— can't sync safely",
   no_candidates: "No longer a candidate",
 };
 
@@ -120,7 +120,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
           {result.dryRun ? "Preview: " : ""}
           {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
           {result.status === "synced" && result.garminActivityId
-            ? ` · Garmin ${result.garminActivityId}`
+            ? `\u00a0· Garmin ${result.garminActivityId}`
             : ""}
         </div>
       )}

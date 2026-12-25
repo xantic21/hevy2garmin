@@ -9,6 +9,7 @@
  * signed-in /api/strict/* routes; the two that can change Garmin (restore) or
  * re-enable writes (lift the stop) need an explicit typed confirmation.
  */
+import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { useDialog } from "@/components/use-dialog";
@@ -37,7 +38,7 @@ export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syn
   const steps: string[] = [];
   if (!s.firstSyncVerified) steps.push("a first manual sync of one workout, merged and verified");
   if (!s.syncStartDate) steps.push("a sync start date in Settings");
-  if (!s.automaticEnabled) steps.push("the owner's flag H2G_STRICT_AUTOMATIC");
+  if (!s.automaticEnabled) steps.push("the H2G_STRICT_AUTOMATIC flag set by the owner");
   return steps;
 }
 
@@ -250,7 +251,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
   };
 
   const encrypt = async () => {
-    const typed = await ask({ title: "Encrypt stored credentials?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
+    const typed = await ask({ title: "Encrypt stored logins?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
     if (typed !== "ENCRYPT") return refused(typed);
     void act("encrypt", async () => {
       const d = await post("/api/strict/credentials", { confirm: typed });
@@ -309,7 +310,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        <Fact label="Network firewall" value={status.firewall.installed ? `On · ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
+        <Fact label="Network firewall" value={status.firewall.installed ? `On\u00a0· ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
         <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
         <Fact
           label="Automatic sync"
@@ -322,10 +323,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
-          {status.envStop && <p><strong>H2G_STRICT_STOP</strong> is set for this deployment: live writes are off.</p>}
-          {status.writeBlock.reason && <p>{status.writeBlock.reason}</p>}
+          {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong> is set for this deployment: live writes are off.</p>}
+          {status.writeBlock.reason && <p>{withIdentifiers(status.writeBlock.reason)}</p>}
           {!status.schema.ready && <p>Ledger schema incomplete: {status.schema.missing.join(", ")}.</p>}
-          {vault.problem && <p>{vault.problem}</p>}
+          {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
         </div>
       )}
 
@@ -333,7 +334,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
           <p className="font-semibold">Manual sync only for now</p>
           <p className="mt-1 text-text-secondary">
-            Sync one workout at a time. &ldquo;Sync all&rdquo; and automatic runs stay locked until: {goLiveSteps(status).join("; ")}.
+            Sync one workout at a time. &ldquo;Sync all&rdquo; and automatic runs stay locked until: {withIdentifiers(goLiveSteps(status).join("; "))}.
           </p>
         </div>
       )}
@@ -349,11 +350,11 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                     Activity{" "}
                     <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
                       {m.activityId}
-                    </a>{" "}
-                    · {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
+                    </a>
+                   &nbsp;· {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
                   </p>
                   <p className="t-caption text-text-muted">
-                    Workout {m.hevyId} · journal {m.journalId}
+                    Workout {m.hevyId}&nbsp;· journal {m.journalId}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -380,14 +381,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    Journal {e.id} · {PHASE_LABEL[e.phase] ?? e.phase}
+                    Journal {e.id}&nbsp;· {PHASE_LABEL[e.phase] ?? e.phase}
                   </p>
                   <p className="t-caption text-text-muted">
-                    {e.step === "exercise_sets" ? "Sets" : e.step === "metadata" ? "Name and description" : "Restore"} · activity{" "}
+                    {e.step === "exercise_sets" ? "Sets" : e.step === "metadata" ? "Name and description" : "Restore"}&nbsp;· activity{" "}
                     <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
                       {e.activityId}
-                    </a>{" "}
-                    · workout {e.hevyId}
+                    </a>
+                   &nbsp;· workout {e.hevyId}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -430,9 +431,9 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
             {status.reviewBindings.map((b) => (
               <li key={b.hevyId} className="px-4 py-3">
                 <p className="text-sm font-semibold text-text">
-                  Workout {b.hevyId} → activity {b.activityId} · {b.state === "claimed" ? "unfinished" : "needs review"}
+                  Workout {b.hevyId} → activity {b.activityId}&nbsp;· {b.state === "claimed" ? "unfinished" : "needs review"}
                 </p>
-                {b.lastError && <p className="t-caption mt-0.5 text-text-muted">{b.lastError}</p>}
+                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{b.lastError}</p>}
               </li>
             ))}
           </ul>
@@ -468,10 +469,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            Duplicate audit · {audit.window.start} – {audit.window.end}
+            Duplicate audit&nbsp;· {audit.window.start}&nbsp;– {audit.window.end}
           </h3>
           <p className="t-caption text-text-muted">
-            Read-only. Deleted: {audit.deleted}. Report {audit.reportSha256.slice(0, 12)}… — cite it when approving any cleanup.
+            Read-only. Deleted: {audit.deleted}. The report ID starts with {audit.reportSha256.slice(0, 12)}. Cite it when approving any cleanup.
             {audit.truncatedDays.length > 0 && ` Possibly truncated days: ${audit.truncatedDays.join(", ")}.`}
           </p>
           {audit.findings.length === 0 ? (
@@ -481,9 +482,9 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               {audit.findings.map((f, i) => (
                 <li key={i} className="px-4 py-3">
                   <p className="text-sm font-semibold text-text">
-                    {f.severity === "duplicate" ? "Duplicate" : f.severity === "conflict" ? "Conflict" : "Note"} · {f.kind.replace(/_/g, " ")}
+                    {f.severity === "duplicate" ? "Duplicate" : f.severity === "conflict" ? "Conflict" : "Note"}&nbsp;· {f.kind.replace(/_/g, " ")}
                   </p>
-                  <p className="t-caption mt-0.5 text-text-secondary">{f.evidence}</p>
+                  <p className="t-caption mt-0.5 text-text-secondary">{f.evidence.replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2 UTC")}</p>
                   <p className="t-caption mt-0.5 text-text-muted">{f.recommendation}</p>
                 </li>
               ))}
@@ -498,7 +499,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 /** One line for the credential vault: sealed with the current key is the only "ok". Counts only, never a value. */
 export function describeVault(c: StrictStatusView["credentials"]): { label: string; tone: "ok" | "warn" | "bad" | "neutral"; problem: string | null } {
   if (!c) return { label: "Unknown", tone: "neutral", problem: null };
-  if (c.unreadable.length) return { label: "Cannot open", tone: "bad", problem: `Stored credentials cannot be opened with the configured keys (${c.unreadable.join(", ")}). Add the old key to H2G_CREDENTIALS_KEYS_PREVIOUS.` };
+  if (c.unreadable.length) return { label: "Cannot open", tone: "bad", problem: `Stored credentials cannot be opened with the configured keys (${c.unreadable.join(", ")}). Add the old key as H2G_CREDENTIALS_KEYS_PREVIOUS first.` };
   if (!c.configured) return { label: c.plaintext ? "Not encrypted" : "No key set", tone: "bad", problem: "H2G_CREDENTIALS_KEY is not set: credentials cannot be stored or used in strict mode." };
   if (c.plaintext) return { label: `${c.plaintext} not encrypted`, tone: "bad", problem: `${c.plaintext} stored credential${c.plaintext === 1 ? " is" : "s are"} still plaintext. Encrypt them ("Encrypt stored credentials…" below). Strict mode does not use them until then.` };
   if (c.encryptedPrevious) return { label: `${c.encryptedPrevious} on old key`, tone: "warn", problem: `${c.encryptedPrevious} credential${c.encryptedPrevious === 1 ? " is" : "s are"} sealed with a previous key. Re-encrypt before removing it.` };

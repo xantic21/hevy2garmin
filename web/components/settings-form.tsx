@@ -1,5 +1,7 @@
 "use client";
 
+import { Identifier } from "@/components/identifiers";
+import { withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
@@ -41,9 +43,9 @@ interface Props {
 
 const INTERVALS = [30, 60, 120, 240, 360, 720, 1440];
 const STRATEGIES: { value: string; label: string }[] = [
-  { value: "replace", label: "Replace — upload a fresh strength activity" },
-  { value: "merge", label: "Merge — fold sets/reps into the watch activity" },
-  { value: "describe", label: "Describe — only set the watch activity's notes" },
+  { value: "replace", label: "Replace\u00a0— upload a fresh strength activity" },
+  { value: "merge", label: "Merge\u00a0— fold sets/reps into the watch activity" },
+  { value: "describe", label: "Describe\u00a0— only set the watch activity's notes" },
 ];
 
 function fmtInterval(m: number): string {
@@ -199,13 +201,12 @@ export function SettingsForm(p: Props) {
           <option value="lb">Pounds (lbs)</option>
         </select>
         <p className="mt-2 text-xs text-text-muted">Used for your body weight and Garmin workout notes. Save to apply to future syncs and resyncs.</p>
-        {!p.serverSchedule && !p.strict && <p className="mt-1 text-xs text-text-muted">Scheduled syncs through GitHub Actions still write kilograms.</p>}
       </div>
       {!p.serverSchedule && !p.strict && <div className={cardCls}>
         <label className={labelCls} htmlFor="github_pat">GitHub token (auto-sync on your fork)</label>
-        <input id="github_pat" type="password" autoComplete="off" value={githubPat} onChange={(e) => setGithubPat(e.target.value)}
-          placeholder={p.githubTokenSet ? "•••• saved — enter a new one to replace it" : "ghp_… (repo + workflow scope)"} className={controlCls} />
-        <p className="mt-0.5 text-xs text-text-muted">Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.</p>
+        <input id="github_pat" aria-describedby="github_pat-hint" type="password" autoComplete="off" value={githubPat} onChange={(e) => setGithubPat(e.target.value)}
+          className={controlCls} />
+        <p id="github_pat-hint" className="mt-0.5 text-xs text-text-muted">{p.githubTokenSet ? "A token is saved; enter a new one to replace it. " : "A classic token starts with ghp_ and needs the repo and workflow scopes. "}Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.</p>
       </div>}
       {/* Sync */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -214,7 +215,7 @@ export function SettingsForm(p: Props) {
             <span className="text-sm font-semibold text-text">Auto-sync</span>
             <p className="mt-0.5 text-xs text-text-muted">
               Off in strict in-place mode until the owner has accepted a real activity and sets
-              H2G_STRICT_AUTOMATIC on the server. GitHub Actions sync is never used.
+              {withIdentifiers("H2G_STRICT_AUTOMATIC")} on the server. GitHub Actions sync is never used.
             </p>
           </div>
         ) : p.serverSchedule ? (
@@ -264,20 +265,20 @@ export function SettingsForm(p: Props) {
             <label className={labelCls} htmlFor="sf-vo2max">VO₂max</label>
             <input id="sf-vo2max" type="number" min={1} max={99} step={0.1} value={vo2max} onChange={(e) => setVo2max(e.target.value)} placeholder="45" className={controlCls} />
           </div>
-          <div className="col-span-full flex items-center gap-3">
+          <div className="col-span-full flex flex-wrap items-center gap-3">
             <button type="button" onClick={pullFromGarmin} disabled={pulling} className="oui-button oui-button-tonal">{pulling ? "Pulling…" : "Pull from Garmin"}</button>
             {pullMsg && <span className="text-xs text-text-muted">{pullMsg}</span>}
           </div>
         </div>
         <div className={`${cardCls} mt-4`}>
           <label className={labelCls} htmlFor="sf-timezone">Timezone (IANA)</label>
-          <input id="sf-timezone" type="text" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="e.g. Europe/Athens" className={controlCls} list="sf-tz-list" />
+          <input id="sf-timezone" aria-describedby="sf-timezone-hint" type="text" value={timezone} onChange={(e) => setTimezone(e.target.value)} className={controlCls} list="sf-tz-list" />
           <datalist id="sf-tz-list">
             {["UTC", "Europe/Athens", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"].map((t) => (
               <option key={t} value={t} />
             ))}
           </datalist>
-          <p className="mt-1.5 text-xs text-text-muted">Stamps local time into the FIT so Strava shows the correct workout time.</p>
+          <p id="sf-timezone-hint" className="mt-1.5 text-xs text-text-muted">For example: Europe/Athens. Stamps local time into the FIT so Strava shows the correct workout time.</p>
         </div>
         <div className={`${cardCls} mt-4`}>
           <label className={labelCls} htmlFor="sf-start-date">Sync workouts from</label>
@@ -339,7 +340,7 @@ export function SettingsForm(p: Props) {
           <div className="mt-3 space-y-4">
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">Watch activity matching</p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-overlap">Min overlap %</label>
                   <input id="sf-overlap" type="number" min={50} max={95} step={1} value={overlap} onChange={(e) => setOverlap(e.target.value)} className={controlCls} />
@@ -350,13 +351,14 @@ export function SettingsForm(p: Props) {
                 </div>
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-extratypes">Extra activity types</label>
-                  <input id="sf-extratypes" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} placeholder="indoor_cardio, yoga" className={controlCls} />
+                  <input id="sf-extratypes" aria-describedby="sf-extratypes-hint" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} className={controlCls} />
+                  <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted">For example <Identifier value="indoor_cardio" /> or yoga.</p>
                 </div>
               </div>
             </div>
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">FIT file timing (seconds)</p>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-working">Working set</label>
                   <input id="sf-working" type="number" min={1} max={3600} step={1} value={workingSet} onChange={(e) => setWorkingSet(e.target.value)} className={controlCls} />
@@ -366,11 +368,11 @@ export function SettingsForm(p: Props) {
                   <input id="sf-warmup" type="number" min={1} max={3600} step={1} value={warmupSet} onChange={(e) => setWarmupSet(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-restsets">Rest / sets</label>
+                  <label className={labelCls} htmlFor="sf-restsets">Rest&nbsp;/ sets</label>
                   <input id="sf-restsets" type="number" min={0} max={3600} step={1} value={restSets} onChange={(e) => setRestSets(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-restex">Rest / exercises</label>
+                  <label className={labelCls} htmlFor="sf-restex">Rest&nbsp;/ exercises</label>
                   <input id="sf-restex" type="number" min={0} max={3600} step={1} value={restEx} onChange={(e) => setRestEx(e.target.value)} className={controlCls} />
                 </div>
               </div>
@@ -379,7 +381,7 @@ export function SettingsForm(p: Props) {
         )}
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy} className="oui-button oui-button-primary">
           {busy ? "Saving…" : "Save settings"}
         </button>

@@ -25,7 +25,7 @@ export function ScanDuplicates() {
         return;
       }
       const n = d.count ?? 0;
-      setResult(n === 0 ? "No duplicate activities found." : `Found ${n} possible duplicate${n === 1 ? "" : "s"} — see the details in Garmin Connect.`);
+      setResult(n === 0 ? "No duplicate activities found." : `Found ${n} possible duplicate${n === 1 ? "" : "s"}\u00a0— see the details in Garmin Connect.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -40,7 +40,7 @@ export function ScanDuplicates() {
           <h3 className="text-sm font-semibold text-text">Scan for duplicates</h3>
           <p className="mt-0.5 text-xs text-text-muted">
             Checks recent workouts for a tool + watch activity pair on Garmin (a
-            past sync race). Report only — nothing is deleted.
+            past sync race). Report only&nbsp;— nothing is deleted.
           </p>
         </div>
         <button

@@ -44,6 +44,11 @@ describe("proxy: /api/cron is public so the route's own CRON_SECRET check runs (
     expect(await res.text()).toBe("Unauthorized");
   });
 
+  it.each(["GET", "POST", "DELETE"])("%s /api/workout-sets needs a session", async (method) => {
+    const res = await proxy(req("/api/workout-sets", {}, method));
+    expect(res.status).toBe(401);
+  });
+
   it("a page without a session is redirected to /login with ?next=", async () => {
     const res = await proxy(req("/dashboard"));
     expect(res.status).toBeGreaterThanOrEqual(300);

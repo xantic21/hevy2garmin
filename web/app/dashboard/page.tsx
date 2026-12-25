@@ -234,7 +234,7 @@ function StatCard({
 
 function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
+    <span className={`inline-block rounded-xl px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
       {ledgerStatusLabel(status, syncMethod)}
     </span>
   );
@@ -278,8 +278,8 @@ export default async function DashboardPage() {
             {!data.hevyConnected && !data.garminConnected
               ? "Connect Hevy and Garmin to start syncing."
               : !data.garminConnected
-                ? `Garmin isn't connected — connect it to ${strict ? "merge workouts into your watch activities" : "upload workouts"}.`
-                : "Hevy isn't connected — connect it to pull workouts."}
+                ? `Garmin isn't connected\u00a0— connect it to ${strict ? "merge workouts into your watch activities" : "upload workouts"}.`
+                : "Hevy isn't connected\u00a0— connect it to pull workouts."}
           </p>
           <a
             href={withBasePath("/setup")}
@@ -306,7 +306,7 @@ export default async function DashboardPage() {
             <div>
               <h3 className="text-sm font-semibold text-text">Routines</h3>
               <p className="mt-0.5 text-xs text-text-muted tabular-nums">
-                {data.routinesSynced} synced · {data.routinesScheduled} scheduled
+                {data.routinesSynced} synced&nbsp;· {data.routinesScheduled} scheduled
               </p>
             </div>
             <a href={withBasePath("/routines")} className="inline-flex min-h-12 items-center text-xs font-medium text-teal underline">
@@ -371,8 +371,8 @@ export default async function DashboardPage() {
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
                     {formatDate(w.synced_at, data.timeZone)}
-                    {w.calories > 0 && <span> · {w.calories} kcal</span>}
-                    {w.avg_hr != null && <span> · {w.avg_hr} bpm avg</span>}
+                    {w.calories > 0 && <span>&nbsp;· {w.calories} kcal</span>}
+                    {w.avg_hr != null && <span>&nbsp;· {w.avg_hr} bpm avg</span>}
                   </div>
                 </div>
                 <StatusPill status={w.status} syncMethod={w.sync_method} />
@@ -390,9 +390,27 @@ export default async function DashboardPage() {
             No sync runs recorded yet.
           </div>
         ) : (
-          // A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
-          // as in /history; it first showed when automatic runs started writing rows here.
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
+          <>
+          {/* A narrow screen lists the runs: five columns do not fit there at normal text size. */}
+          <ul aria-label="Sync log" className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm sm:hidden">
+            {data.syncLog.map((entry) => (
+              <li key={entry.id} className="px-3 py-3">
+                <div className="text-text-secondary">{formatDate(entry.time, data.timeZone)}</div>
+                <div className="text-text-muted">{syncTriggerLabel(entry.trigger)}</div>
+                <dl className="mt-1 flex flex-wrap gap-x-4">
+                  {([["Synced", entry.synced, "text-success"], ["Skipped", entry.skipped, "text-text-muted"], ["Failed", entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
+                    <div key={name} className="flex gap-[0.3em] whitespace-nowrap">
+                      <dt className="text-text-muted">{name}</dt>
+                      <dd className={color}>{count}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          {/* A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
+              as in /history; it first showed when automatic runs started writing rows here. */}
+          <div className="hidden overflow-x-auto sm:block rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
@@ -422,6 +440,7 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 

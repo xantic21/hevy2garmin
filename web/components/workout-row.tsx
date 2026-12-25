@@ -202,7 +202,7 @@ export function WorkoutRow({
         setResolving(false);
         router.refresh(); // Garmin already had it — this row is now terminal.
       } else {
-        setRecoveryMsg("Not on Garmin yet — still pending.");
+        setRecoveryMsg("Not on Garmin yet\u00a0— still pending.");
       }
     } catch (err) {
       setActionErr(err instanceof Error ? err.message : String(err));
@@ -310,13 +310,13 @@ export function WorkoutRow({
             {fmtDate(item.when)}
             {resynced && (
               <span className="hidden sm:inline">
-                {" · "}
+                {"\u00a0· "}
                 <span className="whitespace-nowrap">{resynced}</span>
               </span>
             )}
             {item.garmin_activity_id && (
               <>
-                {" · "}
+                {"\u00a0· "}
                 <a
                   href={`https://connect.garmin.com/modern/activity/${item.garmin_activity_id}`}
                   target="_blank"
@@ -328,7 +328,7 @@ export function WorkoutRow({
                 </a>
               </>
             )}
-            {" · "}
+            {"\u00a0· "}
             <a
               href={`https://hevy.com/workout/${item.hevy_id}`}
               target="_blank"
@@ -338,7 +338,7 @@ export function WorkoutRow({
             >
               Hevy
             </a>
-            {item.detail && <span className="text-text-secondary"> · {item.detail}</span>}
+            {item.detail && <span className="text-text-secondary">&nbsp;· {item.detail}</span>}
           </div>
           {/* On a narrow screen the note gets its own line rather than
               lengthening the date line beside the buttons. */}
@@ -458,7 +458,7 @@ export function WorkoutRow({
         <div className="mt-2 rounded-lg border border-border bg-surface p-3">
           <p className="text-xs text-text-muted">
             This workout is still in-flight. Mark it synced, skip it, or abandon
-            the stuck attempt so it can retry — none of these upload to Garmin.
+            the stuck attempt so it can retry&nbsp;— none of these upload to Garmin.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button

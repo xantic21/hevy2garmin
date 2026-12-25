@@ -43,7 +43,10 @@ function LoginForm() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <h1 className="oui-title mb-1">hevy2garmin</h1>
+      {/* The product name stands above the title: as the title it would not fit
+          a narrow screen at large text without being divided. */}
+      <p className="mb-1 text-base font-semibold text-text-secondary">hevy2garmin</p>
+      <h1 className="oui-title mb-1">Sign in</h1>
       <p className="mb-6 text-sm text-text-secondary">Enter your dashboard password.</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label htmlFor="login-password" className="text-sm font-semibold text-text">

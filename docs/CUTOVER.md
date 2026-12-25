@@ -133,7 +133,7 @@ deployer migrating from the Python path should know about them.
 also removes the matching activity from intervals.icu (`sync.py`, via
 `try_delete_icu_activity`). The web path has no intervals.icu support at all, so
 `INTERVALS_API_KEY` and `INTERVALS_ATHLETE_ID` become inert and deleted watch
-duplicates stay on intervals.icu. This is the one silent behaviour change worth
+duplicates stay on intervals.icu. This is the one silent behavior change worth
 announcing.
 
 **Session lifetime is no longer configurable.** Python reads

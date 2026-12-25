@@ -39,7 +39,7 @@ describe("WorkoutRow: resynced", () => {
 
   it("puts it inline on wide screens and on its own line on narrow ones", () => {
     const html = render(item({ resynced_at: "2026-10-09T14:52:00Z" }));
-    expect(html).toMatch(/<span class="[^"]*\bhidden sm:inline\b[^"]*"> · <span class="whitespace-nowrap">resynced /);
+    expect(html).toMatch(/<span class="[^"]*\bhidden sm:inline\b[^"]*">\u00a0· <span class="whitespace-nowrap">resynced /);
     expect(html).toMatch(/<div class="[^"]*\bsm:hidden\b[^"]*"><span class="whitespace-nowrap">resynced /);
   });
 });

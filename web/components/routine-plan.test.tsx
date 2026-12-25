@@ -18,14 +18,14 @@ describe("RoutinePlan", () => {
     const de = renderToStaticMarkup(
       <RoutinePlan title="Push" lang="de-DE" plan={[{ superset: true, rounds: null, uneven: false, rest: null, exercises: [{ name: "Schulterdrücken", sets: ["8 reps"] }, { name: "Bench Press (Barbell)", builtIn: true, sets: [] }] }]} />,
     );
-    expect(de).toContain('<span lang="de-DE" class="hyphens-auto font-medium text-text">Schulterdrücken</span>');
-    expect(de).toContain('<span class="hyphens-auto font-medium text-text">Bench Press (Barbell)</span>');
+    expect(de).toContain('<span lang="de-DE" class="break-words font-medium text-text" data-outside-text="true">Schulterdrücken</span>');
+    expect(de).toContain('<span class="break-words font-medium text-text" data-outside-text="true">Bench Press (Barbell)</span>');
     expect(de.match(/lang=/g)).toHaveLength(1);
   });
 
   it("groups a superset and names its rounds only when they are all the same", () => {
-    expect(html).toContain("Superset · 3 rounds</span>");
-    expect(html).toContain("Superset · rounds differ</span>");
+    expect(html).toContain("Superset\u00a0· 3 rounds</span>");
+    expect(html).toContain("Superset\u00a0· rounds differ</span>");
     expect(html).toContain("Rest 60 s after each round");
     expect(html).toContain("Rest 45 s after the set");
     expect(html.match(/aria-label="Superset, done back to back"/g)).toHaveLength(2);

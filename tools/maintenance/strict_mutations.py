@@ -1016,6 +1016,20 @@ M = [
         "const result = await workerLogin(email, password);",
         web("app/api/garmin-login/route.test.ts", project="upstream"),
     ),
+    (
+        "K01 kept sets are on without the user turning them on",
+        "web/lib/workout-sets.ts",
+        "    enabled: v.enabled === true,",
+        "    enabled: v.enabled !== false,",
+        web("lib/workout-sets.db.test.ts", project="upstream"),
+    ),
+    (
+        "K02 the write itself no longer asks for the setting",
+        "web/lib/workout-sets.ts",
+        "AND value->>'enabled' = 'true')",
+        "AND value->>'enabled' = 'true' OR true)",
+        web("lib/workout-sets.db.test.ts", project="upstream"),
+    ),
 ]
 
 

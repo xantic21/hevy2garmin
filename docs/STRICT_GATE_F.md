@@ -27,7 +27,7 @@ its own owner authorization, separate from gate G:
 | Runs on the owner's computer, from the qualified container image; refused on any Vercel runtime | no production deployment before gate G; the owner's own connection signs in to Garmin directly (no Worker), and staging never sees a real credential |
 | A new, empty Neon database (free), later the gate G database | the legacy production database is never touched before gate G; the original backup and journal of the gate F activity stay where gate G runs |
 | Four variables, all or none, expiry ≤ 14 days; anything contradictory stops the server | a forgotten or half-set authorization cannot write; gate G flags and plain credentials cannot be combined with it |
-| Engine pin + dashboard locks + a single-row record | defence in depth: each layer alone refuses a second activity, a second run or an automatic trigger |
+| Engine pin + dashboard locks + a single-row record | defense in depth: each layer alone refuses a second activity, a second run or an automatic trigger |
 
 ## 2. Guarantees and their proof
 
@@ -45,7 +45,7 @@ its own owner authorization, separate from gate G:
 | Exactly what was previewed (re-audit #3, F2) | the preview's `planSha256` (sets payload, new name, new description) travels with the run; the engine refuses a live pinned run without it or with a different plan, before any write | engine (missing, wrong, Hevy edited after the preview), e2e (mapping changed after the preview), HTTP | G26, G27, G28 |
 | The database stays locked after gate F (re-audit #3, F1) | a database holding the gate F record refuses live sync, "Sync all", cron and restore unless gate F mode or the gate G cutover is set; blank variables count as unset | e2e | G24, G25 |
 | Only the new, empty database (re-audit #3, F6) | guard before the schema bootstrap: an unmarked database with any row is refused, an empty one is marked | Postgres guard tests incl. the runtime path | G34, G35 |
-| Never on a hosting platform; strict expiry (F4, F5) | hosting variables (`VERCEL*`, Lambda, Netlify, Render, Railway, Fly, Cloud Run, Heroku) refuse a real gate F; impossible dates and offsets refused | unit | G30, G31 (G09 now defence in depth) |
+| Never on a hosting platform; strict expiry (F4, F5) | hosting variables (`VERCEL*`, Lambda, Netlify, Render, Railway, Fly, Cloud Run, Heroku) refuse a real gate F; impossible dates and offsets refused | unit | G30, G31 (G09 now defense in depth) |
 | Only from the dashboard itself (F9) | operator routes refuse another origin (403) and non-JSON bodies (415) | unit, HTTP | G32, G33 |
 | Evidence (F3) | original backup (before), journaled intents with integrity check, fresh read (after), comparisons of sets, name, description and native metrics, a verdict that is OK only when every comparison for the expected state ran and passed, SHA-256 | e2e (verdict fails when Garmin's name was changed elsewhere; OK again after a restore), HTTP | G29 |
 
@@ -229,7 +229,7 @@ CI.
 
 - **Gate F itself**: the real run, the owner's visual check on Garmin
   Connect (exercise names displayed) and acceptance. Untested by definition:
-  Garmin's behaviour on a real activity.
+  Garmin's behavior on a real activity.
 - **Production hardening** (§14): owner steps, then a read-only check.
 - **Gate G**: a separate pull request that lifts the build quarantine, and the
   owner's cutover and automation approvals.

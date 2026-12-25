@@ -18,19 +18,27 @@ database. Every strict safeguard stays in place.
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
 | B | Go-live: B1 one commissioning approval, B2 one real manual activity | **done** (29.11.2026; B2 7/7 accepted) | C |
 | C | Automatic sync: your separate enable | **done** (29.11.2026, `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ`). Vercel Cron Jobs re-enabled by you on 29.11.2026. Evidence digest supplied by you (PR #11 comment 7256599798; F-H2G-04 closed). First scheduled run: invoked 30.11.2026 at 04:51 UTC, no warning or error logged (PR #11 comment 7269527254). Its HTTP status shows in Vercel → hevy2garmin → Logs | — |
-| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147), `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223), `b9eae32` on 20.12.2026 (`dpl_3cCvkCAa5AnBPnG8aAHhoVVpiUAG`, #37 comment 7883146327), `fa994c1` on 23.12.2026 (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`, #44 comment 7981448674; report 7981602848), `589d15f` on 23.12.2026 (`dpl_WZMYvboMnRwGUhi17dA3TqsrsxE3`, #52 comment 8008893767; report 8009280744; device acceptance 8009357659) and `ca6e055` on 24.12.2026 (`dpl_4ujoGgs9tpaoHWtMMzSjinqK5Wcv`, #55 comment 8040856007; report 8041040988; device acceptance 8042984853). Production runs `ca6e055` | — |
+| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147), `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223), `b9eae32` on 20.12.2026 (`dpl_3cCvkCAa5AnBPnG8aAHhoVVpiUAG`, #37 comment 7883146327), `fa994c1` on 23.12.2026 (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`, #44 comment 7981448674; report 7981602848), `589d15f` on 23.12.2026 (`dpl_WZMYvboMnRwGUhi17dA3TqsrsxE3`, #52 comment 8008893767; report 8009280744; device acceptance 8009357659) and `ca6e055` on 24.12.2026 (`dpl_4ujoGgs9tpaoHWtMMzSjinqK5Wcv`, #55 comment 8040856007; report 8041040988; device acceptance 8042984853), `8434659e` on 25.12.2026 (`dpl_FLnHNAuaF1SrRmp6bz469L8Qo6vf`, #57 comment 8060263580; report 8060575048; icon size not accepted on the phone) and `645f15fa` on 25.12.2026 (`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`, #58 comment 8062407093; report 8062501271; icon size accepted). Production runs `645f15fa` | — |
 
 ## Production and development
 
-**Production** is the web dashboard on Vercel at `ca6e055` (24.12.2026,
-[deployment report](https://github.com/xantic21/hevy2garmin/pull/55#issuecomment-8041040988),
-[independent read-back](https://github.com/xantic21/hevy2garmin/pull/55#issuecomment-8041087911),
-[owner device acceptance on the Galaxy S26 Ultra](https://github.com/xantic21/hevy2garmin/pull/55#issuecomment-8042984853)).
-Nothing on `main` reaches it without a `GO Deploy` (block D).
+**Production** is the web dashboard on Vercel at `645f15fa` (25.12.2026,
+`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`,
+[deployment report](https://github.com/xantic21/hevy2garmin/pull/58#issuecomment-8062501271)).
+The owner accepted the size of the home screen icon on the Galaxy S26 Ultra on
+25.12.2026. Nothing on `main` reaches production without a `GO Deploy` (block D).
 The Python package is not deployed.
 
-**On `main`** (as of 24.12.2026): no runtime change is waiting for a deployment.
-The rollback candidate is `589d15f` (`dpl_WZMYvboMnRwGUhi17dA3TqsrsxE3`).
+**On `main`** (25.12.2026): the port of upstream up to `56d9179` and the text
+layout fixes wait for one `GO Deploy`. The block on Cloudflare Workers and the
+new page policy take effect with that deployment; staging cannot rehearse the
+direct sign-in. The new version creates one table,
+`hevy_workouts`, on its first database query. The table stays empty unless you
+turn keeping on in Settings; then it holds the exercises and sets read from Hevy.
+The running version ignores it.
+Way back: after that deployment, to `645f15fa`
+(`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`). Until then production is `645f15fa`
+itself and its way back is `8434659e` (`dpl_FLnHNAuaF1SrRmp6bz469L8Qo6vf`).
 If these lines and GitHub disagree, the newest deployment report on the pull
 request of the last `GO Deploy` is authoritative for production and way back.
 

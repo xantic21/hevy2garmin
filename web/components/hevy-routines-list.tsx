@@ -101,10 +101,10 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div lang={lang} className="hyphens-auto break-words text-sm font-medium text-text">{r.title}</div>
+          <div lang={lang} className="break-words text-sm font-medium text-text" data-outside-text>{r.title}</div>
           <div className="mt-0.5 text-xs text-text-muted">
             {r.exercises} exercise{r.exercises === 1 ? "" : "s"}
-            {synced && <span className="text-success"> · on Garmin</span>}
+            {synced && <span className="text-success">&nbsp;· on Garmin</span>}
           </div>
         </div>
         {!readOnly && (
@@ -288,7 +288,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search routines…"
+              placeholder="Search"
               aria-label="Search routines"
               className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />
@@ -330,9 +330,9 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
             <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label="Routine sync progress" aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
           </div>
           <p className="mt-1.5 text-xs text-text-secondary tabular-nums">
-            {bulk.done ? "Done — " : "Syncing — "}
+            {bulk.done ? "Done\u00a0— " : "Syncing\u00a0— "}
             <span className="text-success">{bulk.synced} synced</span>
-            {bulk.failed > 0 && <span className="text-danger"> · {bulk.failed} failed</span>}
+            {bulk.failed > 0 && <span className="text-danger">&nbsp;· {bulk.failed} failed</span>}
             {" of "}
             {bulk.total}
           </p>

@@ -33,8 +33,8 @@ describe("routinePlan", () => {
       uneven: false,
       rest: "Rest 90 s after each round",
       exercises: [
-        { name: "Bench Press (Barbell)", builtIn: true, sets: ["10 reps · 40 kg"] },
-        { name: "Bent Over Row (Barbell)", builtIn: true, sets: ["8 reps · 30 kg"] },
+        { name: "Bench Press (Barbell)", builtIn: true, sets: ["10 reps\u00a0· 40 kg"] },
+        { name: "Bent Over Row (Barbell)", builtIn: true, sets: ["8 reps\u00a0· 30 kg"] },
       ],
     });
     expect(plank).toEqual({ superset: false, rounds: null, uneven: false, rest: null, exercises: [{ name: "Plank", builtIn: true, sets: ["60 s"] }] });
@@ -77,7 +77,7 @@ describe("routinePlan", () => {
 
   it("keeps every set of a uniform superset whose sets read differently", () => {
     const r = routine([set(10, 40), set(10, 40, "dropset")], [set(8, 30), set(8, 30)]);
-    expect(routinePlan(r)[0]).toMatchObject({ rounds: 2, exercises: [{ sets: ["10 reps · 40 kg", "Drop set 10 reps · 40 kg"] }, { sets: ["8 reps · 30 kg"] }] });
+    expect(routinePlan(r)[0]).toMatchObject({ rounds: 2, exercises: [{ sets: ["10 reps\u00a0· 40 kg", "Drop set 10 reps\u00a0· 40 kg"] }, { sets: ["8 reps\u00a0· 30 kg"] }] });
   });
 
   it("tells Hevy's own English exercise names from the user's", () => {
@@ -111,6 +111,6 @@ describe("routinePlan", () => {
 
   it("writes rep ranges and pounds", () => {
     const r: HevyRoutine = { exercises: [{ title: "Curl", sets: [{ rep_range: { start: 8, end: 12 }, weight_kg: 10 }] }] };
-    expect(routinePlan(r, "lb")[0].exercises[0].sets).toEqual(["8 to 12 reps · 22.05 lbs"]);
+    expect(routinePlan(r, "lb")[0].exercises[0].sets).toEqual(["8 to 12 reps\u00a0· 22.05 lbs"]);
   });
 });

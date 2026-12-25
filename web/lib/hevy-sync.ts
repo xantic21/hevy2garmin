@@ -1,7 +1,8 @@
 /**
  * Hevy READ wrappers — the SAFE half of the sync engine.
  *
- * This module ONLY reads from the Hevy API (workout count + full workout list).
+ * This module ONLY reads from the Hevy API (workout count + full workout list), and
+ * keeps the sets of what it read in the app's own database (./workout-sets).
  * It never writes to Hevy, never touches Garmin, and never uploads a FIT. The
  * upload half of the pipeline (generateFit / uploadFit / rename / delete) lives
  * elsewhere and is deliberately excluded here — a bad Garmin upload creates a
@@ -20,6 +21,7 @@ import { CredentialVaultError, readCredentials } from "./credential-vault";
 import { stagingMode } from "./staging-mode";
 import { STAGING_HEVY_KEY } from "./staging-simulator";
 import { ensureStrictFirewall } from "./strict-sync";
+import { rememberList } from "./workout-sets";
 
 /**
  * Read the stored Hevy API key from platform_credentials (platform='hevy'),
@@ -109,10 +111,25 @@ export async function fetchAllWorkouts(
 ): Promise<HevyWorkout[]> {
   const client = await getHevyClient(key);
   const stopBefore = options.stopBefore ?? null;
-  if (!stopBefore) {
-    return withKeyStatus(async () => (await client.getAllWorkouts(1, 10, options.until)) as HevyWorkout[]);
+  const readSince = new Date();
+  const workouts = await withKeyStatus(async () =>
+    stopBefore
+      ? fetchUntil(client, stopBefore, options.until ?? Infinity)
+      : ((await client.getAllWorkouts(1, 10, options.until)) as HevyWorkout[]),
+  );
+  await keepSets(workouts, { readSince, wholeHistory: !stopBefore });
+  return workouts;
+}
+
+/** Keep the sets of what was just read (#918). Best-effort: without a database there is nowhere to keep them. */
+async function keepSets(workouts: HevyWorkout[], read: { readSince: Date; wholeHistory: boolean }): Promise<void> {
+  let sql: ReturnType<typeof getDb>;
+  try {
+    sql = getDb();
+  } catch {
+    return;
   }
-  return withKeyStatus(() => fetchUntil(client, stopBefore, options.until ?? Infinity));
+  await rememberList(sql, workouts, read);
 }
 
 /** Pages Hevy newest-first and stops at the first page entirely before `stopBefore`. */
@@ -182,7 +199,7 @@ export async function fetchAllWorkoutsReadOnly(
  * noticed, which is the same silent failure in the other direction. This status
  * clears itself on the next successful call.
  */
-async function withKeyStatus<T>(run: () => Promise<T>): Promise<T> {
+export async function withKeyStatus<T>(run: () => Promise<T>): Promise<T> {
   try {
     const out = await run();
     await setHevyKeyStatus("active");

@@ -67,13 +67,13 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex-1">
         <div className="text-sm font-medium text-text">Auto-sync</div>
         <div className="text-xs text-text-muted">
           {enabled
-            ? `On — new workouts sync every ${fmtInterval(interval)}.`
-            : "Off — sync only when you run it."}
+            ? `On\u00a0— new workouts sync every ${fmtInterval(interval)}.`
+            : "Off\u00a0— sync only when you run it."}
         </div>
         {error && (
           <div className="mt-1 text-xs text-danger" role="alert">

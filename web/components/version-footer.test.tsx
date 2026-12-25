@@ -13,7 +13,7 @@ describe("VersionFooterView", () => {
       ref: "main",
     });
 
-    expect(html).toContain("Version: abcdef1 · main");
+    expect(html).toContain("Version: abcdef1\u00a0· main");
   });
 
   it("shows unknown when version information is unavailable", () => {
@@ -33,7 +33,7 @@ describe("VersionFooterView", () => {
       ref: "feature/test",
     });
 
-    expect(html).toContain("Version: 1234567 · feature/test");
+    expect(html).toContain("Version: 1234567\u00a0· feature/test");
   });
 
   it("shows only the commit when the ref is unavailable", () => {

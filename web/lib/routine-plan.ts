@@ -44,7 +44,7 @@ function setText(set: RoutineSet, unit: WeightUnit): string {
     const value = Math.round(weightFromKg(set.weight_kg, unit) * 100) / 100;
     parts.push(`${value} ${unit === "lb" ? "lbs" : "kg"}`);
   }
-  return `${SET_MARKS[(set.type ?? "").toLowerCase()] ?? ""}${parts.join(" · ") || "open set"}`;
+  return `${SET_MARKS[(set.type ?? "").toLowerCase()] ?? ""}${parts.join("\u00a0· ") || "open set"}`;
 }
 
 function counted(texts: string[]): string[] {

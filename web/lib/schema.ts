@@ -172,15 +172,28 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
      reason TEXT,
      updated_at TIMESTAMPTZ
    )`,
+  // The exercises and sets of each workout (#918), so a page can show what was lifted without
+  // asking Hevy again. Web only. `exercises` holds the names Hevy uses, without the notes.
+  `CREATE TABLE IF NOT EXISTS hevy_workouts (
+     hevy_id TEXT PRIMARY KEY,
+     title TEXT,
+     start_time TIMESTAMPTZ,
+     end_time TIMESTAMPTZ,
+     routine_id TEXT,
+     exercises JSONB NOT NULL DEFAULT '[]',
+     hevy_updated_at TEXT,
+     saved_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     deleted_in_hevy_at TIMESTAMPTZ
+   )`,
 ];
 
 /**
- * The nine tables the Python bootstrap creates; the CI empty-database job asserts on them.
+ * The nine tables the Python bootstrap creates, and hevy_workouts; the CI empty-database job asserts on them.
  * The strict tables are listed separately in lib/strict-ledger-store.ts.
  */
 export const SCHEMA_TABLES = [
   "synced_workouts", "sync_log", "hr_cache", "pending_uploads", "platform_credentials",
-  "custom_mappings", "app_cache", "synced_routines", "routine_schedules",
+  "custom_mappings", "app_cache", "synced_routines", "routine_schedules", "hevy_workouts",
 ] as const;
 
 /** A raw-SQL runner: postgres.js `client.unsafe(text)`. */

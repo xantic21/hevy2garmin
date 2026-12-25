@@ -17,17 +17,23 @@
 
 ## Project and attribution
 
-This repository is an **independently held fork**, not an original xantform product and not a replacement for the upstream maintainer's instructions. The original application icon, upstream copyright and project license are preserved.
+This repository is an **independently held fork**, not an original xantform product and not a replacement for the upstream maintainer's instructions. Upstream's copyright and project license are preserved.
 
 [Upstream project](https://github.com/drkostas/hevy2garmin) · [Original license](LICENSE) · [Project screenshots](docs/screenshots/)
 
-**Code status:** strict in-place migration of upstream `b44bdc7c3a34a40fac77c5ec5dd18209f02f6d21`. In production since 29.11.2026, after the owner's controlled go-live (gate G): the cutover, a first manual merge accepted by the owner (B2 7/7), then the owner's automatic enable. The former gate F was retired by owner decision. See the [migration contract](docs/STRICT_MERGE_MIGRATION.md) and the [owner runbook](docs/OWNER_RUNBOOK.md). To use hevy2garmin today, install a current [upstream release](https://github.com/drkostas/hevy2garmin/releases).
+**Code status:** strict in-place mode on upstream `main` up to `56d9179` (engine `0.25.0-xantform.strict.1`). In production since 29.11.2026, after the owner's controlled go-live (gate G): the cutover, a first manual merge accepted by the owner (B2 7/7), then the owner's automatic enable. The former gate F was retired by owner decision. See the [migration contract](docs/STRICT_MERGE_MIGRATION.md) and the [owner runbook](docs/OWNER_RUNBOOK.md). To use hevy2garmin today, install a current [upstream release](https://github.com/drkostas/hevy2garmin/releases).
 
 **Strict in-place mode (this fork's default):** Hevy sets are written only into the one activity your watch recorded, after a verified backup and with a full read-back. No FIT uploads and no deletions. Automatic runs happen only after the owner's enable, a verified manual merge and a sync start date, and never for workouts dated before that start date. Operations, gates and evidence: [STRICT_OPERATIONS.md](docs/STRICT_OPERATIONS.md).
 
+## Status, history and feedback
+
+- **Current status:** the running commit is shown at the foot of the dashboard and at `/api/version`; the last recorded production state is in [Production and development](docs/OWNER_RUNBOOK.md#production-and-development).
+- **Version history:** this fork's changes are under "Unreleased" in the [changelog](CHANGELOG.md), with the upstream releases they take in; the numbered entries below it are the package releases taken over from upstream. Deployments of this fork are listed in the [owner checklist](docs/OWNER_RUNBOOK.md).
+- **Feedback:** the owner reports problems through a private channel. Issues are switched off in this fork; problems with upstream behavior belong to the [upstream project](https://github.com/drkostas/hevy2garmin/issues).
+
 ## Getting started
 
-For requirements, setup, available deployments, maintenance and security guidance, start with the **current [upstream documentation](https://github.com/drkostas/hevy2garmin#readme)**. An older snapshot of this fork's previous detailed README is retained for historical reference below. Do not rely on its legacy instructions for indefinitely valid broad-scope GitHub tokens; prefer current least-privilege, expiring credentials.
+For requirements, setup, available deployments, maintenance and security guidance, start with the **current [upstream documentation](https://github.com/drkostas/hevy2garmin#readme)**. An older copy of upstream's detailed README is kept for historical reference under *Technical reference*. Do not rely on its legacy instructions for indefinitely valid broad-scope GitHub tokens; prefer current least-privilege, expiring credentials.
 
 ## Design
 
@@ -35,13 +41,13 @@ For requirements, setup, available deployments, maintenance and security guidanc
 | :---: | :---: |
 | <img src="docs/brand/icon.svg" width="76" alt="hevy2garmin portfolio icon: dumbbell with a synchronization arrow"> | <img src="docs/brand/icon-dark.svg" width="76" alt="hevy2garmin portfolio icon, tonal dark variant"> |
 
-The mint portfolio icon follows the xantform [Design System 2.0](https://github.com/xantic21/xantic21/blob/main/docs/xantform/DESIGN_SYSTEM.md) (palette: light `#E6F3EE` · medium `#A4C7B7` · ink `#1F5A4D` · dark `#253F38`; the arrow on the light tile uses `#608E7A`) and is used only in GitHub-facing presentation material. It is **not** the original upstream app icon and does not imply original authorship. The upstream application assets, copyright and license are preserved from the pinned upstream tree. The retired Python dashboard remains in the prior fork history.
+The mint portfolio icon follows the xantform [Design System 2.0](https://github.com/xantic21/xantic21/blob/main/docs/xantform/DESIGN_SYSTEM.md) (palette: light `#E6F3EE` · medium `#A4C7B7` · ink `#1F5A4D` · dark `#253F38`; the arrow on the light tile uses `#608E7A`). It is used on GitHub, in this fork's web dashboard and in the dashboard's home screen shortcut. It is **not** the original upstream app icon and does not imply original authorship: the project, its name, copyright and [license](LICENSE) are upstream's ([drkostas/hevy2garmin](https://github.com/drkostas/hevy2garmin)). This fork ships no phone app of its own; the retired Python dashboard remains in the prior fork history.
 
 ## Technical reference
 
-- [Archived fork README](docs/brand/UPSTREAM_README_SNAPSHOT_20261122.md) — historical documentation; verify installation details with upstream.
-- [Code and project structure](src/hevy2garmin/) — actual fork source.
-- [Portfolio icon and attribution](docs/brand/ICON_PROVENANCE.md) — visual contract for GitHub-facing artwork; original app icon preserved.
+- [Archived upstream README](docs/brand/UPSTREAM_README_SNAPSHOT_20261122.md) — historical documentation; verify installation details with upstream.
+- Source: [web dashboard](web/), [sync engine](typescript/), [Python command line](src/hevy2garmin/).
+- [Portfolio icon and attribution](docs/brand/ICON_PROVENANCE.md) — where the icon is used, how it is built and who made it.
 - [Fork publication policy](docs/brand/PYPI_FORK_PUBLISH_POLICY_20261124.md) — inherited upstream PyPI release workflow disabled for this fork.
 - [Security policy](.github/SECURITY.md) — how to report issues to upstream or to the fork owner.
 - [xantform README standard](https://github.com/xantic21/xantic21/blob/main/docs/xantform/README_STANDARD.md) — presentation rules only.

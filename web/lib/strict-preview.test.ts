@@ -41,7 +41,7 @@ describe("confirmablePlan", () => {
 
 describe("previewSummary", () => {
   it("names the target activity and what would be written", () => {
-    expect(previewSummary(dry)).toBe("Would merge 5 sets · into Garmin activity 9100001 · rename to “Legs” · description updated.");
+    expect(previewSummary(dry)).toBe("Would merge 5 sets\u00a0· into Garmin activity 9100001\u00a0· rename to “Legs”\u00a0· description updated.");
   });
   it("shows the preview's own reason when there is nothing to confirm", () => {
     expect(previewSummary({ strict: { status: "pending", reason: "no qualifying original activity" } })).toBe("Nothing to confirm: no qualifying original activity.");

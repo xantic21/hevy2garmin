@@ -28,6 +28,12 @@ export interface HevyWorkoutEventsPage {
 
 /** Injection points, so tests need not stub globals or actually wait. */
 export interface HevyClientOptions {
+  /**
+   * An access token from "Sign in with Hevy" (see `./hevy-oauth`), sent instead of a personal API
+   * key. The client then never reads HEVY_API_KEY, so a server that holds its owner's key cannot
+   * answer one person with another person's workouts.
+   */
+  accessToken?: string;
   fetchImpl?: typeof fetch;
   /** Pause after each call. Defaults to the module's pacing constant. */
   callDelayMs?: number;
@@ -47,15 +53,25 @@ export const HEVY_GET_BUDGET_MS = 25_000;
 
 export class HevyClient {
   private baseUrl: string;
-  private key: string;
+  private credential: Record<string, string>;
+  private refused: string;
   private fetchImpl: typeof fetch;
   private callDelayMs: number;
   private retryBackoffMs: number;
 
   constructor(apiKey?: string, baseUrl?: string, opts: HevyClientOptions = {}) {
     this.baseUrl = (baseUrl ?? process.env.HEVY_API_KEY_URL ?? DEFAULT_BASE_URL).replace(/\/$/, "");
-    this.key = apiKey ?? process.env.HEVY_API_KEY ?? "";
-    if (!this.key) throw new Error("Hevy API key required (apiKey arg or HEVY_API_KEY env).");
+    if (opts.accessToken !== undefined) {
+      if (!opts.accessToken) throw new Error("The Hevy access token is empty.");
+      if (apiKey) throw new Error("Give an API key or an access token, not both.");
+      this.credential = { Authorization: `Bearer ${opts.accessToken}` };
+      this.refused = "Hevy no longer accepts this sign-in. Sign in with Hevy again.";
+    } else {
+      const key = apiKey ?? process.env.HEVY_API_KEY ?? "";
+      if (!key) throw new Error("Hevy API key required (apiKey arg or HEVY_API_KEY env).");
+      this.credential = { "api-key": key };
+      this.refused = "Hevy API key invalid or expired (check Hevy Pro + regenerate at hevy.com/settings).";
+    }
     this.fetchImpl = opts.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
     this.callDelayMs = opts.callDelayMs ?? API_CALL_DELAY_MS;
     this.retryBackoffMs = opts.retryBackoffMs ?? 2000;
@@ -76,7 +92,7 @@ export class HevyClient {
       let asked = 0;
       try {
         res = await this.fetchImpl(url, {
-          headers: { "api-key": this.key, "Accept": "application/json" },
+          headers: { ...this.credential, "Accept": "application/json" },
           signal: AbortSignal.timeout(Math.max(1, Math.min(HEVY_REQUEST_TIMEOUT_MS, deadline - Date.now()))),
         });
       } catch (e) {
@@ -85,7 +101,7 @@ export class HevyClient {
       }
       if (res) {
         if (res.status === 401 || res.status === 403) {
-          throw new HevyAuthError("Hevy API key invalid or expired (check Hevy Pro + regenerate at hevy.com/settings).");
+          throw new HevyAuthError(this.refused);
         }
         if (res.ok) {
           // A connection can also break while the body arrives.
@@ -124,11 +140,11 @@ export class HevyClient {
     for (let attempt = 0; attempt < 5; attempt++) {
       res = await this.fetchImpl(url, {
         method: "PUT",
-        headers: { "api-key": this.key, "Accept": "application/json", "Content-Type": "application/json" },
+        headers: { ...this.credential, "Accept": "application/json", "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       if (res.status === 401 || res.status === 403) {
-        throw new HevyAuthError("Hevy API key invalid or expired (check Hevy Pro + regenerate at hevy.com/settings).");
+        throw new HevyAuthError(this.refused);
       }
       if (retryStatus.has(res.status)) { await sleep(this.retryBackoffMs * (attempt + 1)); continue; }
       break;

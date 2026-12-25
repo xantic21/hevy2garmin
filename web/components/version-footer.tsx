@@ -11,7 +11,7 @@ export function VersionFooterView({
 }) {
   const commit = version?.short || version?.commit?.slice(0, 7);
   const ref = version?.ref;
-  const label = [commit, ref].filter(Boolean).join(" · ") || "unknown";
+  const label = [commit, ref].filter(Boolean).join("\u00a0· ") || "unknown";
 
   return (
     <footer className="mt-8 border-t border-border pt-4 text-center text-xs text-text-muted">

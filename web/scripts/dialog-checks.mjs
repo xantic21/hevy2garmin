@@ -6,7 +6,7 @@
  */
 import { open } from "./browser-target.mjs";
 
-export async function checkDialogs(page, base) {
+export async function checkDialogs(page, base, inDialog) {
   const broken = [];
   const expect = (ok, what) => ok || broken.push(what);
   const sent = [];
@@ -20,6 +20,7 @@ export async function checkDialogs(page, base) {
       const before = sent.length;
       await opener.click();
       await dialog.waitFor();
+      if (way === "Escape" && inDialog) broken.push(...(await inDialog(label)));
       if (way === "Escape") await page.keyboard.press("Escape");
       else await dialog.getByRole("button", { name: "Cancel" }).click();
       await dialog.waitFor({ state: "detached" });
@@ -93,17 +94,42 @@ export async function checkDialogs(page, base) {
   }
 
   await open(page, base, "/mappings", { waitUntil: "networkidle" });
-  const name = "Dialog check (synthetic)";
+  // As long as the longest built-in names, with a bracketed long word and a spaced hyphen; marked synthetic.
+  const name = "Back Extension (Weighted Hyperextension) - Behind the Back (synthetic)";
   await page.getByLabel("Hevy exercise name (exact)").fill(name);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const remove = page.getByRole("button", { name: "Delete", exact: true }).first();
   await remove.waitFor();
   await leaves(remove, "delete mapping");
+  // The same name in the form that overrides it.
+  // Not open(): its check compares the path only, without a query. A missing page shows as a missing text below.
+  await page.goto(`${base}/mappings?edit=${encodeURIComponent(name)}`, { waitUntil: "networkidle" });
+  await page.getByText("Overriding").waitFor();
+  if (inDialog) broken.push(...(await inDialog("mapping override")));
   const count = sent.length;
   await remove.click();
   await dialog.getByRole("button", { name: "Delete mapping" }).click();
   await remove.waitFor({ state: "detached" });
   expect(sent.length === count + 1, "delete mapping: confirming did not send exactly one request");
+
+  // The strict panel with a key that cannot be opened and a finished audit.
+  await page.unroute("**/api/strict/status");
+  await page.route("**/api/strict/status", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.status.credentials = { configured: true, currentKid: "k1", rows: 1, encryptedCurrent: 0, encryptedPrevious: 0, plaintext: 0, unreadable: ["hevy"] };
+    await route.fulfill({ response, json: data });
+  });
+  await page.route("**/api/strict/duplicate-audit**", (route) =>
+    route.fulfill({ json: { ok: true, report: { window: { start: "2026-01-01", end: "2026-03-31" }, deleted: 0, reportSha256: "0123456789ab".repeat(5), truncatedDays: ["2026-02-01"], cleanupCandidates: [],
+      findings: [{ severity: "duplicate", kind: "two_activities_one_workout", evidence: "Activities 9100001 and 9100002 both start at 2026-02-01T10:00:00.000Z.", recommendation: "Compare both activities in Garmin Connect." }] } } }),
+  );
+  await open(page, base, "/dashboard", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Audit duplicates (read-only)" }).click();
+  await page.getByText("The report ID starts with").waitFor();
+  if (inDialog) broken.push(...(await inDialog("strict panel with audit and unreadable key")));
+  await page.unroute("**/api/strict/status");
+  await page.unroute("**/api/strict/duplicate-audit**");
 
   // Scrolled to the end, the last text of a long page stays above the phone bar:
   // measured on the screen, so that a lost padding shows.

@@ -25,6 +25,11 @@ const MAX_SECONDS = 15 * 60; // cap per-IP lockout at 15 minutes
 const GLOBAL_MAX_FAILS = 50; // aggregate failures (all IPs) before a soft global lockout
 const GLOBAL_SECONDS = 15 * 60; // global soft lockout window
 const WINDOW_SECONDS = 15 * 60; // counters reset if the last failure is older than this
+/**
+ * How long a row means anything after its last write. Past it the lockout is over (no lockout is
+ * longer than this) and the counter starts again from zero, so the row reads the same as no row.
+ */
+const EXPIRY_SECONDS = Math.max(WINDOW_SECONDS, MAX_SECONDS, GLOBAL_SECONDS);
 
 interface FailState {
   fails?: number;
@@ -41,18 +46,6 @@ async function readState(sql: Sql, key: string): Promise<FailState> {
     return v && typeof v === "object" ? (v as FailState) : {};
   } catch {
     return {};
-  }
-}
-
-async function writeState(sql: Sql, key: string, state: FailState): Promise<void> {
-  try {
-    await sql`
-      INSERT INTO app_cache (key, value, updated_at)
-      VALUES (${key}, ${sql.json(state)}, NOW())
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
-    `;
-  } catch {
-    /* best-effort: never let a storage failure lock the admin out */
   }
 }
 
@@ -139,19 +132,42 @@ export async function lockoutRemaining(sql: Sql, clientKey: string): Promise<num
 }
 
 /**
+ * Remove the limiter's rows that no longer mean anything, and `alsoKey` whatever its age. A row's
+ * key holds the visitor's IP address, so it is kept only as long as the limiter needs it (#884).
+ * Best-effort like every other statement here.
+ */
+async function removeExpired(sql: Sql, alsoKey: string | null = null): Promise<void> {
+  try {
+    await sql`
+      DELETE FROM app_cache
+      WHERE key = ${alsoKey}
+         OR (left(key, ${PREFIX.length}) = ${PREFIX}
+             AND updated_at < NOW() - make_interval(secs => ${EXPIRY_SECONDS}))
+    `;
+  } catch {
+    /* best-effort: a row that stays is removed at the next attempt */
+  }
+}
+
+/**
  * Count this attempt for the client and for all clients together, before the
  * password is checked. False = refuse the attempt (429) without checking it.
  * A success then clears the client's counter; the global counter counts
  * attempts, which a single admin never comes near.
+ * A claim is the only thing that adds a row, so it also removes the rows that
+ * no longer mean anything.
  */
 export async function claimAttempt(sql: Sql, clientKey: string): Promise<boolean> {
-  if (!(await claim(sql, PREFIX + clientKey, MAX_FAILS, BASE_SECONDS, MAX_SECONDS))) return false;
-  return claim(sql, GLOBAL_KEY, GLOBAL_MAX_FAILS, GLOBAL_SECONDS, GLOBAL_SECONDS);
+  const allowed =
+    (await claim(sql, PREFIX + clientKey, MAX_FAILS, BASE_SECONDS, MAX_SECONDS)) &&
+    (await claim(sql, GLOBAL_KEY, GLOBAL_MAX_FAILS, GLOBAL_SECONDS, GLOBAL_SECONDS));
+  await removeExpired(sql);
+  return allowed;
 }
 
-/** Clear this client's failure counter after a successful login. */
+/** Forget this client after a successful login: its row is removed, not set to zero. */
 export async function clearFailures(sql: Sql, clientKey: string): Promise<void> {
-  await writeState(sql, PREFIX + clientKey, { fails: 0, until: null, ts: null });
+  await removeExpired(sql, PREFIX + clientKey);
 }
 
 /** Human "1 min 30 sec" style cooldown label — matches the Python format_cooldown. */

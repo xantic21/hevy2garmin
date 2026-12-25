@@ -105,8 +105,8 @@ function MappingFields({
   return (
     <>
       {editName && (
-        <div className="mb-2 flex items-center gap-2 text-xs text-teal">
-          <span>Overriding <span className="font-medium">{editName}</span></span>
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-teal">
+          <span className="min-w-0 max-w-full">Overriding <span className="font-medium" data-outside-text>{editName}</span></span>
           <button
             type="button"
             onClick={() => { setHevyName(""); setSubcategory("0"); setCategory(categories[0]?.id ?? 0); router.replace("/mappings"); }}
@@ -121,14 +121,22 @@ function MappingFields({
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-name">
           Hevy exercise name (exact)
         </label>
-        <input
+        {/* A textarea that grows: a long exercise name stays whole at large text. It holds one line of text. */}
+        <textarea
           id="mf-name"
-          type="text"
+          rows={1}
           value={hevyName}
-          onChange={(e) => setHevyName(e.target.value)}
-          placeholder="e.g. Cable Lateral Raise"
-          className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-teal focus:outline-none"
+          data-outside-text
+          onChange={(e) => setHevyName(e.target.value.replace(/[\r\n]+/g, " "))}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }}
+          aria-describedby="mf-name-hint"
+          className="field-sizing-content block min-h-12 w-full resize-none rounded-lg border border-border-input bg-surface px-3 py-3 text-sm text-text placeholder:text-text-muted focus:border-teal focus:outline-none"
         />
+        <p id="mf-name-hint" className="mt-1 text-xs text-text-muted">For example: Cable Lateral Raise</p>
       </div>
       <div>
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-cat">
@@ -142,8 +150,7 @@ function MappingFields({
         >
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {/* A soft hyphen, shown only where the word has to wrap. */}
-              {c.name.replace("Hyperextension", "Hyper\u00adextension")} ({c.id})
+              {c.name} ({c.id})
             </option>
           ))}
         </select>
@@ -188,7 +195,7 @@ export function DeleteMappingButton({ hevyName }: { hevyName: string }) {
   const [dialog, ask] = useDialog();
 
   async function remove() {
-    const ok = await ask({ title: "Delete mapping?", text: `Delete custom mapping for "${hevyName}"?`, confirmLabel: "Delete mapping", danger: true });
+    const ok = await ask({ title: "Delete mapping?", text: "The custom mapping for this exercise will be deleted:", name: hevyName.replace(/ ([-–—/·]) /g, "\u00a0$1 "), confirmLabel: "Delete mapping", danger: true });
     if (ok === null) return;
     setBusy(true);
     try {

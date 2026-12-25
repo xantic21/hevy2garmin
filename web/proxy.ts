@@ -3,6 +3,7 @@ import { quarantineViolation } from "@/lib/deploy-quarantine";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { countVisit } from "@/lib/visit-counter";
 import { safeNext } from "@/lib/safe-next";
+import { directGarminLogin } from "./lib/direct-login-flag";
 
 /* Session verify is INLINED here (not imported from @/lib/auth) because Vercel's
    proxy bundler rejects a cross-module reference from the proxy even when the
@@ -184,7 +185,7 @@ const DEMO_ALLOWED = ["/api/login", "/api/logout", "/api/client-error"];
 // In the demo these read-only API answers are fixed sample data, so Vercel's CDN
 // can hold them and a page view need not re-invoke a function. These few are left
 // out: cron must run, session-epoch/login/logout are auth, version must stay fresh
-// so a redeploy check is not masked, and client-error only takes POSTs.
+// so a redeploy check is not masked, client-error only takes POSTs.
 const DEMO_UNCACHED = ["/api/cron", "/api/session-epoch", "/api/login", "/api/logout", "/api/version", "/api/client-error"];
 const DEMO_API_CDN = "max-age=21600, stale-while-revalidate=86400";
 function demoMode(): boolean {
@@ -234,15 +235,26 @@ function strictLocked(pathname: string, method: string): boolean {
   return strictMode() && MUTATING.has(method.toUpperCase()) && STRICT_LOCKED.some((r) => r.test(pathname));
 }
 
-/** Gate every page + API route behind the shared-password session (mirrors auth.py).
-    When no secret/password is set: open in development, but a production deploy serves only
-    the setup and login pages until one is configured (#550). */
+/** With H2G_DIRECT_GARMIN_LOGIN on, a page's scripts may connect only to this server
+    (fetch, XHR, beacons, WebSockets) and its forms may post only to it. A link or another
+    navigation is not covered. The server-side half is lib/worker-block.ts. */
+export const DIRECT_LOGIN_CSP = "connect-src 'self'; form-action 'self'";
+
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   // The quarantine on every request, before anything else runs (instrumentation can be bypassed by a prebuilt deploy).
   const quarantined = quarantineViolation();
   if (quarantined) return NextResponse.json({ ok: false, quarantine: true, error: quarantined }, { status: 503 });
   // Optional visit counter: does nothing unless COLLECTOR_URL and COLLECTOR_TOKEN are set.
   countVisit(req, event);
+  const res = await gate(req);
+  if (directGarminLogin()) res.headers.set("Content-Security-Policy", DIRECT_LOGIN_CSP);
+  return res;
+}
+
+/** Gate every page + API route behind the shared-password session (mirrors auth.py).
+    When no secret/password is set: open in development, but a production deploy serves only
+    the setup and login pages until one is configured (#550). */
+async function gate(req: NextRequest): Promise<NextResponse> {
   const { pathname } = req.nextUrl;
   if (STATIC_PREFIX.test(pathname)) return NextResponse.next();
   if (strictLocked(pathname, req.method)) {

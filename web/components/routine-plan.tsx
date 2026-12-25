@@ -3,7 +3,7 @@ import type { PlannedExercise, PlannedUnit } from "@/lib/routine-plan";
 function Exercise({ e, lang }: { e: PlannedExercise; lang?: string }) {
   return (
     <>
-      <span lang={e.builtIn ? undefined : lang} className="hyphens-auto font-medium text-text">{e.name}</span>
+      <span lang={e.builtIn ? undefined : lang} className="break-words font-medium text-text" data-outside-text>{e.name}</span>
       <span className="block tabular-nums text-text-secondary">{e.sets.join(", ") || "no sets"}</span>
     </>
   );
@@ -21,7 +21,7 @@ export function RoutinePlan({ plan, title, lang }: { plan: PlannedUnit[]; title:
           unit.superset ? (
             <li key={i} className="rounded-lg border border-border bg-surface p-3">
               <span className="oui-pill bg-teal-bg text-teal">
-                Superset{unit.rounds != null ? ` · ${unit.rounds} rounds` : unit.uneven ? " · rounds differ" : ""}
+                Superset{unit.rounds != null ? `\u00a0· ${unit.rounds} rounds` : unit.uneven ? "\u00a0· rounds differ" : ""}
               </span>
               <ul className="mt-2 space-y-1.5 border-l-2 border-teal pl-3" aria-label="Superset, done back to back">
                 {unit.exercises.map((e, j) => (

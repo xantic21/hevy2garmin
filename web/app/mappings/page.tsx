@@ -135,11 +135,11 @@ export default async function MappingsPage() {
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
               >
                 <div className="min-w-40 flex-1">
-                  <div className="break-words text-sm font-medium text-text" data-user-title>
+                  <div className="break-words text-sm font-medium text-text" data-user-title data-outside-text>
                     {m.hevy_name}
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
-                    {categoryName(m.category)} · cat {m.category} · sub{" "}
+                    {categoryName(m.category)}&nbsp;· cat {m.category}&nbsp;· sub{" "}
                     {m.subcategory}
                   </div>
                 </div>
