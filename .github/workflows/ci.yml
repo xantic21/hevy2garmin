@@ -447,12 +447,12 @@ jobs:
           [ "$c" = "401" ] || { echo "anonymous live sync answered $c, expected 401"; exit 1; }
           echo "strict locks verified on the production server"
 
-      - name: The web app created the nine tables itself
+      - name: The web app created the ten tables itself
         run: |
-          for t in synced_workouts sync_log hr_cache pending_uploads platform_credentials custom_mappings app_cache synced_routines routine_schedules; do
+          for t in synced_workouts sync_log hr_cache pending_uploads platform_credentials custom_mappings app_cache synced_routines routine_schedules hevy_workouts; do
             psql "$DATABASE_URL" -tAc "SELECT to_regclass('public.$t')" | grep -qx "$t" || { echo "missing table: $t"; exit 1; }
           done
-          echo "all nine tables present"
+          echo "all ten tables present"
 
       - name: The web app created the strict ledger, with its insert-only trigger
         run: |
@@ -486,7 +486,7 @@ jobs:
       # concurrent connections show whether parallel attempts slip past it.
       - name: The store's upserts against real Postgres
         working-directory: web
-        run: TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run --no-file-parallelism lib/pending-store.db.test.ts lib/login-ratelimit.db.test.ts
+        run: TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run --no-file-parallelism lib/pending-store.db.test.ts lib/login-ratelimit.db.test.ts lib/workout-sets.db.test.ts
 
       # Strict in-place merge against real Postgres (contract item 8): the
       # ledger contract, insert-only backups, exclusivity in the schema, and the
