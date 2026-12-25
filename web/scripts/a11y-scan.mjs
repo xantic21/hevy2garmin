@@ -303,9 +303,14 @@ try {
   // Every dialog is also measured narrow at twice the text size.
   const inDialog = async (label) => {
     await page.setViewportSize({ width: 320, height: 900 });
+    // In the same wide face as the large-text views, so that the result does not depend on the machine's own font.
+    const wide = await page.addStyleTag({ content: '* { font-family: "DejaVu Sans" !important }' });
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    // The bar lets go of the edge a moment after the text has grown.
+    await page.waitForTimeout(250);
     const { found } = await checkText(page, 100);
     await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    await wide.evaluate((node) => node.remove());
     await page.setViewportSize({ width: 390, height: 844 });
     return found.map((f) => `${label} dialog: ${f.rule} "${f.text.slice(0, 40)}" (${f.detail})`);
   };

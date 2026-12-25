@@ -428,7 +428,10 @@ th {
 /* Dialogs: native <dialog>, so focus stays inside, Escape closes, focus returns. */
 .oui-dialog {
   margin: auto;
-  width: min(32rem, calc(100vw - 2rem));
+  /* The margin beside the dialog stops growing with the text, and the browser's own limit
+     (100% - 6px - 2em) is replaced, so that long words stay whole on a narrow screen. */
+  width: min(32rem, calc(100vw - min(2rem, 8vw)));
+  max-width: calc(100vw - min(2rem, 8vw));
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border: 1px solid var(--color-border);
