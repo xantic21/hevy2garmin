@@ -35,7 +35,7 @@ For requirements, setup, available deployments, maintenance and security guidanc
 | :---: | :---: |
 | <img src="docs/brand/icon.svg" width="76" alt="hevy2garmin portfolio icon: dumbbell with a synchronization arrow"> | <img src="docs/brand/icon-dark.svg" width="76" alt="hevy2garmin portfolio icon, tonal dark variant"> |
 
-The mint portfolio icon follows the xantform [Design System 2.0](https://github.com/xantic21/xantic21/blob/main/docs/xantform/DESIGN_SYSTEM.md) (palette: light `#E6F3EE` · medium `#A4C7B7` · ink `#1F5A4D` · dark `#253F38`). It is used on GitHub, in this fork's web dashboard and in the dashboard's home screen shortcut. It is **not** the original upstream app icon and does not imply original authorship: the project, its name, copyright and [license](LICENSE) are upstream's ([drkostas/hevy2garmin](https://github.com/drkostas/hevy2garmin)). This fork ships no phone app of its own; the retired Python dashboard remains in the prior fork history.
+The mint portfolio icon follows the xantform [Design System 2.0](https://github.com/xantic21/xantic21/blob/main/docs/xantform/DESIGN_SYSTEM.md) (palette: light `#E6F3EE` · medium `#A4C7B7` · ink `#1F5A4D` · dark `#253F38`; the arrow on the light tile uses `#608E7A`). It is used on GitHub, in this fork's web dashboard and in the dashboard's home screen shortcut. It is **not** the original upstream app icon and does not imply original authorship: the project, its name, copyright and [license](LICENSE) are upstream's ([drkostas/hevy2garmin](https://github.com/drkostas/hevy2garmin)). This fork ships no phone app of its own; the retired Python dashboard remains in the prior fork history.
 
 ## Technical reference
 

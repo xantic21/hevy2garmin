@@ -3,7 +3,7 @@
 The graphic in [icon.svg](icon.svg) is an **original xantform portfolio icon** (formerly the xantic21 portfolio illustration), originally intended only for GitHub documentation. It is deliberately distinct from the application's original upstream icon.
 
 - **Canvas:** 108 × 108 SVG, 26-unit corner radius, consistent with the xantform portfolio icon family.
-- **Palette (xantform Design System 2.0, 25 November 2026):** light tile `#E6F3EE`, dumbbell in ink `#1F5A4D` (7.01 : 1), synchronization arrow in medium `#A4C7B7`; tonal dark variant on `#253F38`. Geometry unchanged from the earlier portfolio illustration; the arrow moved from `#309780` to the approved secondary tone.
+- **Palette (xantform Design System 2.0, 25 November 2026):** light tile `#E6F3EE`, dumbbell in ink `#1F5A4D` (7.01 : 1), synchronization arrow in `#608E7A` (3.26 : 1); tonal dark variant on `#253F38` with the arrow in medium `#A4C7B7` (6.19 : 1). Until 25 December 2026 the light arrow used the medium tone too; it reached only 1.61 : 1 and was hard to see, so the owner approved the darker tone that day. Geometry unchanged from the earlier portfolio illustration; the arrow moved from `#309780` to the approved secondary tone.
 - **Meaning:** strength-training activity plus transfer/synchronization to Garmin Connect.
 - **Presentation surfaces:** this repository's README, hero and social preview, and the public `xantic21/xantic21` profile use the same SVG geometry. The hero and social preview embed the identical tile; the profile copy is byte-identical to `icon.svg`. The social preview previously showed an unrelated check-mark motif and now uses the icon.
 - **Not an upstream logo:** this illustration is **not** endorsed by, authored by, or represented as the original project/app icon from [drkostas/hevy2garmin](https://github.com/drkostas/hevy2garmin).
@@ -20,9 +20,9 @@ upstream app, name, license, author attribution, or strict synchronization
 contract. The owner-channel confirmation and merge/deployment remain subject
 to the existing governance gates.
 
-- The source is the unchanged central `icon.svg` (Git blob
-  `ccc7ba00966b7515d4f8f7bff643d33b4d4d8420`), byte-identical to this repository's
-  copy. No brand master is changed.
+- The source is the central `icon.svg` (Git blob
+  `1105072025909473d71f64a57afb894c51e1889e`, with the arrow color approved on
+  25 December 2026), byte-identical to this repository's copy.
 - **Motif size on the home screen (25 December 2026, owner's device check on
   the S26 Ultra):** at the master's size the motif looked clearly too large next
   to Axenphase and Endurhythm. The four home screen files
@@ -35,7 +35,8 @@ to the existing governance gates.
 - The tab icons `favicon.svg` (an exact copy of the master) and `favicon-32.png`
   keep the master's size, so they stay readable at 16 to 32 px.
 - `web/scripts/icon-source.mjs` defines that scaled source and
-  `web/scripts/render-icons.mjs` renders the four files from it with the pinned
+  `web/scripts/render-icons.mjs` renders the four files from it, and
+  `favicon-32.png` from the unscaled master, with the pinned
   Playwright Chromium. The Apple and maskable variants have the light tile
   color `#E6F3EE` as an opaque full-bleed background.
 - Before and after: [review/app-icon-motif-size.png](review/app-icon-motif-size.png).
