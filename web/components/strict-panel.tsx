@@ -310,7 +310,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        <Fact label="Network firewall" value={status.firewall.installed ? `On · ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
+        <Fact label="Network firewall" value={status.firewall.installed ? `On\u00a0· ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
         <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
         <Fact
           label="Automatic sync"
@@ -351,10 +351,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                     <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
                       {m.activityId}
                     </a>{" "}
-                    · {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
+                   &nbsp;· {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
                   </p>
                   <p className="t-caption text-text-muted">
-                    Workout {m.hevyId} · journal {m.journalId}
+                    Workout {m.hevyId}&nbsp;· journal {m.journalId}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -381,14 +381,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    Journal {e.id} · {PHASE_LABEL[e.phase] ?? e.phase}
+                    Journal {e.id}&nbsp;· {PHASE_LABEL[e.phase] ?? e.phase}
                   </p>
                   <p className="t-caption text-text-muted">
-                    {e.step === "exercise_sets" ? "Sets" : e.step === "metadata" ? "Name and description" : "Restore"} · activity{" "}
+                    {e.step === "exercise_sets" ? "Sets" : e.step === "metadata" ? "Name and description" : "Restore"}&nbsp;· activity{" "}
                     <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
                       {e.activityId}
                     </a>{" "}
-                    · workout {e.hevyId}
+                   &nbsp;· workout {e.hevyId}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -431,7 +431,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
             {status.reviewBindings.map((b) => (
               <li key={b.hevyId} className="px-4 py-3">
                 <p className="text-sm font-semibold text-text">
-                  Workout {b.hevyId} → activity {b.activityId} · {b.state === "claimed" ? "unfinished" : "needs review"}
+                  Workout {b.hevyId} → activity {b.activityId}&nbsp;· {b.state === "claimed" ? "unfinished" : "needs review"}
                 </p>
                 {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{b.lastError}</p>}
               </li>
@@ -469,10 +469,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            Duplicate audit · {audit.window.start} – {audit.window.end}
+            Duplicate audit&nbsp;· {audit.window.start}&nbsp;– {audit.window.end}
           </h3>
           <p className="t-caption text-text-muted">
-            Read-only. Deleted: {audit.deleted}. Report {audit.reportSha256.slice(0, 12)}… — cite it when approving any cleanup.
+            Read-only. Deleted: {audit.deleted}. Report {audit.reportSha256.slice(0, 12)}…&nbsp;— cite it when approving any cleanup.
             {audit.truncatedDays.length > 0 && ` Possibly truncated days: ${audit.truncatedDays.join(", ")}.`}
           </p>
           {audit.findings.length === 0 ? (
@@ -482,7 +482,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               {audit.findings.map((f, i) => (
                 <li key={i} className="px-4 py-3">
                   <p className="text-sm font-semibold text-text">
-                    {f.severity === "duplicate" ? "Duplicate" : f.severity === "conflict" ? "Conflict" : "Note"} · {f.kind.replace(/_/g, " ")}
+                    {f.severity === "duplicate" ? "Duplicate" : f.severity === "conflict" ? "Conflict" : "Note"}&nbsp;· {f.kind.replace(/_/g, " ")}
                   </p>
                   <p className="t-caption mt-0.5 text-text-secondary">{f.evidence}</p>
                   <p className="t-caption mt-0.5 text-text-muted">{f.recommendation}</p>

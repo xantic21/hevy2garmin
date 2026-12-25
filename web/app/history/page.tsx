@@ -128,7 +128,7 @@ export default async function HistoryPage() {
         <h1 className="oui-title">Sync history</h1>
         <p className="mt-1 text-sm text-text-secondary">
           {data.total} {data.total === 1 ? "workout" : "workouts"} resolved
-          {data.total > LIMIT && <span> · showing the {LIMIT} most recent</span>}
+          {data.total > LIMIT && <span>&nbsp;· showing the {LIMIT} most recent</span>}
         </p>
       </header>
 

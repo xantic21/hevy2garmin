@@ -278,8 +278,8 @@ export default async function DashboardPage() {
             {!data.hevyConnected && !data.garminConnected
               ? "Connect Hevy and Garmin to start syncing."
               : !data.garminConnected
-                ? `Garmin isn't connected — connect it to ${strict ? "merge workouts into your watch activities" : "upload workouts"}.`
-                : "Hevy isn't connected — connect it to pull workouts."}
+                ? `Garmin isn't connected\u00a0— connect it to ${strict ? "merge workouts into your watch activities" : "upload workouts"}.`
+                : "Hevy isn't connected\u00a0— connect it to pull workouts."}
           </p>
           <a
             href={withBasePath("/setup")}
@@ -306,7 +306,7 @@ export default async function DashboardPage() {
             <div>
               <h3 className="text-sm font-semibold text-text">Routines</h3>
               <p className="mt-0.5 text-xs text-text-muted tabular-nums">
-                {data.routinesSynced} synced · {data.routinesScheduled} scheduled
+                {data.routinesSynced} synced&nbsp;· {data.routinesScheduled} scheduled
               </p>
             </div>
             <a href={withBasePath("/routines")} className="inline-flex min-h-12 items-center text-xs font-medium text-teal underline">
@@ -371,8 +371,8 @@ export default async function DashboardPage() {
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
                     {formatDate(w.synced_at, data.timeZone)}
-                    {w.calories > 0 && <span> · {w.calories} kcal</span>}
-                    {w.avg_hr != null && <span> · {w.avg_hr} bpm avg</span>}
+                    {w.calories > 0 && <span>&nbsp;· {w.calories} kcal</span>}
+                    {w.avg_hr != null && <span>&nbsp;· {w.avg_hr} bpm avg</span>}
                   </div>
                 </div>
                 <StatusPill status={w.status} syncMethod={w.sync_method} />

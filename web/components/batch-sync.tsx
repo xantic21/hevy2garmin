@@ -163,7 +163,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
           {result.mode === "preview" && (
             <span className="text-text">
               {result.candidates === 0
-                ? "Nothing to sync — every workout is already handled."
+                ? "Nothing to sync\u00a0— every workout is already handled."
                 : `${result.candidates} workout${result.candidates === 1 ? "" : "s"} would sync.`}
             </span>
           )}

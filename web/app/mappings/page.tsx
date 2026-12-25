@@ -139,7 +139,7 @@ export default async function MappingsPage() {
                     {m.hevy_name}
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
-                    {categoryName(m.category)} · cat {m.category} · sub{" "}
+                    {categoryName(m.category)}&nbsp;· cat {m.category}&nbsp;· sub{" "}
                     {m.subcategory}
                   </div>
                 </div>

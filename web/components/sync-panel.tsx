@@ -33,10 +33,10 @@ interface SyncResult {
 
 const DECISION_LABEL: Record<string, string> = {
   would_upload: "A new Garmin activity would be uploaded",
-  already_synced: "Already synced — skipped",
-  existing_garmin_activity: "Garmin already has this — it will be matched, not re-uploaded",
+  already_synced: "Already synced\u00a0— skipped",
+  existing_garmin_activity: "Garmin already has this\u00a0— it will be matched, not re-uploaded",
   claim_lost: "Another sync is already handling this workout",
-  no_candidates: "Nothing to sync — every workout is already handled",
+  no_candidates: "Nothing to sync\u00a0— every workout is already handled",
   no_start_time: "The next workout has no start time, so it can't be matched safely",
 };
 
@@ -193,9 +193,9 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               </div>
               {result.fitStats && (
                 <div className="mt-1 text-xs text-text-muted tabular-nums">
-                  {result.fitStats.exercises} exercises · {result.fitStats.totalSets} sets ·{" "}
+                  {result.fitStats.exercises} exercises&nbsp;· {result.fitStats.totalSets} sets&nbsp;·{" "}
                   {result.fitStats.calories} kcal
-                  {result.fitStats.avgHr != null && <> · {result.fitStats.avgHr} bpm avg</>} ·{" "}
+                  {result.fitStats.avgHr != null && <>&nbsp;· {result.fitStats.avgHr} bpm avg</>}&nbsp;·{" "}
                   {fmtDuration(result.fitStats.durationS)}
                 </div>
               )}

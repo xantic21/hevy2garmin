@@ -24,8 +24,8 @@ describe("RoutinePlan", () => {
   });
 
   it("groups a superset and names its rounds only when they are all the same", () => {
-    expect(html).toContain("Superset · 3 rounds</span>");
-    expect(html).toContain("Superset · rounds differ</span>");
+    expect(html).toContain("Superset\u00a0· 3 rounds</span>");
+    expect(html).toContain("Superset\u00a0· rounds differ</span>");
     expect(html).toContain("Rest 60 s after each round");
     expect(html).toContain("Rest 45 s after the set");
     expect(html.match(/aria-label="Superset, done back to back"/g)).toHaveLength(2);

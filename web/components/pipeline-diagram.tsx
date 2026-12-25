@@ -26,7 +26,7 @@ interface Stage {
 const STAGES: Stage[] = [
   { key: "hevy", x: 8, w: 188, title: "Hevy", sub: "Fetch your workout", cls: "pl-teal", titleVar: "var(--color-teal-light)" },
   { key: "map", x: 224, w: 188, title: "Map exercises", sub: "", dynamic: true, cls: "pl-warm", titleVar: "var(--color-warm-light)" },
-  { key: "fit", x: 440, w: 188, title: "Generate FIT", sub: "sets · reps · HR · calories", cls: "pl-success", titleVar: "var(--color-success)" },
+  { key: "fit", x: 440, w: 188, title: "Generate FIT", sub: "sets\u00a0· reps\u00a0· HR\u00a0· calories", cls: "pl-success", titleVar: "var(--color-success)" },
   { key: "garmin", x: 656, w: 188, title: "Garmin", sub: "Upload activity", cls: "pl-tealL", titleVar: "var(--color-teal-light)" },
 ];
 
@@ -144,7 +144,7 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
           <span className="inline-block h-2.5 w-2.5 rounded-full bg-danger" /> Heart-rate enrichment
         </span>
         <span>
-          Runs when HR fusion is on — toggle it in{" "}
+          Runs when HR fusion is on&nbsp;— toggle it in{" "}
           <a href={withBasePath("/settings")} className="text-teal underline">
             Settings
           </a>

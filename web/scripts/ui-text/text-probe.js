@@ -1,6 +1,20 @@
+// xantform · text probe for web surfaces (rules T-1, T-4 to T-7, A-3 and L-5 of ../UI_STANDARD.md).
+// A product copies this file unchanged into its
+// browser suite. No network, no dependency, no change to the page except scrolling in covered().
+//
+//   await page.evaluate(source)                      load it (works with a strict CSP, unlike a script tag)
+//   await page.evaluate(() => xfText.check())        [{rule, text, where, detail}], empty when the page conforms
+//   await page.evaluate(() => xfText.sizes())        {path: {size, text}}; take it at 100 % and at 150 or 200 %
+//   await page.evaluate(([a, b, f]) => xfText.growth(a, b, f), [at100, at200, 2])
+//   await page.evaluate(() => xfText.covered())      text that a fixed bar hides even at the end of the page
+//   xfText.fixtures                                  pages with one deliberate error each; every suite runs them once:
+//                                                    the named rule must be reported, "ok" pages must report nothing
+//
+// Text that a person or another service wrote may break inside a very long word. Its element carries data-outside-text.
 (() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION', 'OPTGROUP', 'TEXTAREA', 'TITLE', 'DESC', 'METADATA', 'DEFS']);
   const INLINE = /^(inline|contents|ruby)/;
+  const LONE = /^[·•|/,;.:!?…)\]»”’“–—-]+$/;
   const css = (e) => getComputedStyle(e);
   const shown = (e) => e.checkVisibility({opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: false});
   const parent = (e) => e.parentElement || (e.getRootNode() instanceof ShadowRoot ? e.getRootNode().host : null);
@@ -159,12 +173,22 @@
         if (lh < 1.195) add('leading', w, `line height ${lh.toFixed(2)}`);
       }
     }
+    // A dot, dash, slash or closing mark stays with the word before it and never opens a line. Only the last line of that word
+    // counts, and a line that the author ended in preformatted text is no wrap.
+    list.forEach((w, i) => {
+      const p = list[i - 1];
+      if (!p || p.id !== w.id || w.hidden || !LONE.test(w.text) || w.el.closest('[data-outside-text]')) return;
+      const from = p.chars.at(-1), to = w.chars[0], last = rects(p.chars).at(-1);
+      if (from.node === to.node && /^(pre|break-spaces)/.test(css(w.el).whiteSpace) && from.node.data.slice(from.i, to.i).includes('\n')) return;
+      if (w.r.top >= last.top + 0.5 * last.height && w.r.left < last.right) add('lone-mark', w, `after "${p.text}"`);
+    });
     // Text outside its box counts when it is partly visible, or when other words of the same line of text are visible.
     for (const w of list) if (w.hidden === 'part' || (w.hidden === 'all' && inside.has(w.id))) add('cut', w, w.hidden === 'part' ? 'partly hidden' : 'hidden after visible words');
     for (const e of document.querySelectorAll('body *')) {
       if (!shown(e)) continue;
       const s = css(e);
-      const w = {el: e, text: (typeof e.value === 'string' ? e.value : (e.textContent ?? '')).trim().slice(0, 60)};
+      // Only form fields carry their text in value; for <li>, <progress> and <meter> it is a number.
+      const w = {el: e, text: (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) ? e.value : e.textContent).trim().slice(0, 60)};
       if (!w.text && !e.placeholder) continue;
       if (e.tagName === 'SELECT' || (e.tagName === 'INPUT' && !/^(checkbox|radio|range|color|file|hidden|image|date|time|month|week|datetime-local)$/.test(e.type))) {
         const g = document.createElement('canvas').getContext('2d');
@@ -220,6 +244,10 @@
   const page = (body, style = '') => `<!doctype html><html lang="de"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:1rem/1.5 sans-serif}h1{font-size:1.5rem;line-height:1.25;margin:0}${style}</style><body>${body}`;
   const fixtures = [
     {name: 'whole words wrap', rule: 'ok', html: page('<h1>Plan der Woche</h1><p style="width:120px">Alle Kurse und Tests stehen im Plan der Woche. Garmin-Daten und Schlaf-Werte auch.</p><button>Daten sichern</button>')},
+    {name: 'lists, gauges and bound marks', rule: 'ok', html: page('<ul><li>Alle Kurse</li></ul><ol start="3"><li value="7">Alle Tests</li></ol><progress value="3" max="9">3</progress><meter value="0.4">4</meter><p style="width:110px">Heute frei\u00a0· Morgen Lauf\u00a0– dann Pause</p>')},
+    {name: 'mark behind a word on two lines, marks in preformatted and outside text', rule: 'ok', html: page('<p style="width:110px">Latte-Art-Training · Mahlgrad</p><pre>Rezept\n- Mahlgrad\n– Menge</pre><p data-outside-text style="width:72px">Heute frei · Morgen Lauf</p>')},
+    {name: 'mark alone after a word on two lines', rule: 'lone-mark', html: page('<p style="width:min-content">Ist-Zubereitung · Lauf</p>')},
+    {name: 'mark alone at the start of a line', rule: 'lone-mark', html: page('<p style="width:72px">Heute frei · Morgen Lauf</p>')},
     {name: 'long word broken by the browser', rule: 'split', html: page('<p style="width:90px;overflow-wrap:anywhere">Datensicherungseinstellungen</p>')},
     {name: 'word broken across two elements', rule: 'split', html: page('<p style="width:90px;word-break:break-all">Wochen<b>uebersicht</b></p>')},
     {name: 'soft hyphen', rule: 'break-mark', html: page('<p>Kurs\u00adbibliothek</p>')},

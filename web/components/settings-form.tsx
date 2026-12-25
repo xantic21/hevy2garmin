@@ -42,9 +42,9 @@ interface Props {
 
 const INTERVALS = [30, 60, 120, 240, 360, 720, 1440];
 const STRATEGIES: { value: string; label: string }[] = [
-  { value: "replace", label: "Replace — upload a fresh strength activity" },
-  { value: "merge", label: "Merge — fold sets/reps into the watch activity" },
-  { value: "describe", label: "Describe — only set the watch activity's notes" },
+  { value: "replace", label: "Replace\u00a0— upload a fresh strength activity" },
+  { value: "merge", label: "Merge\u00a0— fold sets/reps into the watch activity" },
+  { value: "describe", label: "Describe\u00a0— only set the watch activity's notes" },
 ];
 
 function fmtInterval(m: number): string {
@@ -367,11 +367,11 @@ export function SettingsForm(p: Props) {
                   <input id="sf-warmup" type="number" min={1} max={3600} step={1} value={warmupSet} onChange={(e) => setWarmupSet(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-restsets">Rest / sets</label>
+                  <label className={labelCls} htmlFor="sf-restsets">Rest&nbsp;/ sets</label>
                   <input id="sf-restsets" type="number" min={0} max={3600} step={1} value={restSets} onChange={(e) => setRestSets(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-restex">Rest / exercises</label>
+                  <label className={labelCls} htmlFor="sf-restex">Rest&nbsp;/ exercises</label>
                   <input id="sf-restex" type="number" min={0} max={3600} step={1} value={restEx} onChange={(e) => setRestEx(e.target.value)} className={controlCls} />
                 </div>
               </div>

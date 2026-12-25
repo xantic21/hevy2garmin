@@ -65,7 +65,7 @@ export function previewSummary(p: PreviewLike | null | undefined): string | null
     typeof plan.rename === "string" && plan.rename ? `rename to “${plan.rename}”` : null,
     plan.descriptionChange ? "description updated" : null,
   ].filter(Boolean);
-  return `Would merge ${parts.join(" · ")}.`;
+  return `Would merge ${parts.join("\u00a0· ")}.`;
 }
 
 /** One line for a strict LIVE answer: merged, or why not. Null outside strict mode. */

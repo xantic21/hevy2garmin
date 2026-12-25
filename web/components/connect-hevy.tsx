@@ -44,7 +44,7 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
       }
       setKey("");
       setOkMsg(
-        `Connected — Hevy reports ${d.workout_count ?? 0} workout${d.workout_count === 1 ? "" : "s"}.`,
+        `Connected\u00a0— Hevy reports ${d.workout_count ?? 0} workout${d.workout_count === 1 ? "" : "s"}.`,
       );
       router.refresh();
     } catch (err) {
