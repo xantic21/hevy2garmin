@@ -19,9 +19,9 @@ function runner(failOn?: string) {
 beforeEach(() => resetSchemaForTests());
 
 describe("ensureSchema (#475)", () => {
-  it("creates the nine Python tables and the strict ledger tables, every statement idempotent", () => {
+  it("creates the nine Python tables, hevy_workouts and the strict ledger tables, every statement idempotent", () => {
     const creates = SCHEMA_STATEMENTS.filter((s) => s.startsWith("CREATE TABLE"));
-    expect(creates).toHaveLength(9 + STRICT_SCHEMA_TABLES.length);
+    expect(creates).toHaveLength(10 + STRICT_SCHEMA_TABLES.length);
     // The retired gate F mode's record is no longer created.
     expect(creates.some((s) => s.includes("strict_gate_f"))).toBe(false);
     for (const t of [...SCHEMA_TABLES, ...STRICT_SCHEMA_TABLES]) {

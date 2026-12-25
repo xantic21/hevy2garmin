@@ -395,21 +395,21 @@ export default async function DashboardPage() {
           <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-medium">When</th>
-                  <th className="px-4 py-2 font-medium">Trigger</th>
-                  <th className="px-4 py-2 text-right font-medium">Synced</th>
-                  <th className="px-4 py-2 text-right font-medium">Skipped</th>
-                  <th className="px-4 py-2 text-right font-medium">Failed</th>
+                <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-text-muted sm:text-xs">
+                  <th className="px-1.5 py-2 font-medium sm:px-4">When</th>
+                  <th className="px-1.5 py-2 font-medium sm:px-4">Trigger</th>
+                  <th className="px-1.5 py-2 text-right font-medium sm:px-4">Synced</th>
+                  <th className="px-1.5 py-2 text-right font-medium sm:px-4">Skipped</th>
+                  <th className="px-1.5 py-2 text-right font-medium sm:px-4">Failed</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {data.syncLog.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-4 py-2 text-text-secondary">{formatDate(entry.time, data.timeZone)}</td>
-                    <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger)}</td>
-                    <td className="px-4 py-2 text-right text-success">{entry.synced}</td>
-                    <td className="px-4 py-2 text-right text-text-muted">{entry.skipped}</td>
+                    <td className="px-1.5 py-2 text-text-secondary sm:px-4">{formatDate(entry.time, data.timeZone)}</td>
+                    <td className="px-1.5 py-2 text-text-secondary sm:px-4">{syncTriggerLabel(entry.trigger)}</td>
+                    <td className="px-1.5 py-2 text-right text-success sm:px-4">{entry.synced}</td>
+                    <td className="px-1.5 py-2 text-right text-text-muted sm:px-4">{entry.skipped}</td>
                     <td
                       className={`px-4 py-2 text-right ${
                         entry.failed > 0 ? "text-danger" : "text-text-muted"

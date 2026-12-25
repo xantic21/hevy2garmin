@@ -29,17 +29,10 @@ const props = (): Parameters<typeof SettingsForm>[0] => ({
 });
 
 describe("SettingsForm: weight units", () => {
-  const note = "Scheduled syncs through GitHub Actions still write kilograms.";
-
-  it("says GitHub Actions syncs still write kilograms", () => {
-    expect(renderToStaticMarkup(<SettingsForm {...props()} />)).toContain(note);
-  });
-
-  it("leaves the note out when the server runs its own schedule", () => {
-    expect(renderToStaticMarkup(<SettingsForm {...props()} serverSchedule="every 2 hours" />)).not.toContain(note);
-  });
-
-  it("leaves it out in strict mode, where GitHub Actions does not sync", () => {
-    expect(renderToStaticMarkup(<SettingsForm {...props()} strict />)).not.toContain(note);
+  // Every sync honours the saved unit now, the scheduled one too (#874).
+  it("says the unit applies to future syncs, with no exception for a schedule", () => {
+    const html = renderToStaticMarkup(<SettingsForm {...props()} />);
+    expect(html).toContain("Save to apply to future syncs and resyncs.");
+    expect(html).not.toContain("kilograms.");
   });
 });

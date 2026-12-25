@@ -6,17 +6,28 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-In this fork: engine `0.24.0-xantform.strict.1` with upstream's releases up to
-0.24 and their web changes. Garmin writes are unchanged: a strict deployment
+In this fork: engine `0.25.0-xantform.strict.1` with upstream's releases up to
+0.25.0 and their web changes (upstream `main` at `56d9179`). Garmin writes are unchanged: a strict deployment
 allows only the exercise sets and the name and description of a matched activity.
-Routines stay read-only, and upstream's Hevy photo upload is not included.
+Routines stay read-only, and upstream's Hevy photo upload is not included. Also not included: upstream's
+demo "try it" page, which signs a visitor in and uploads a workout (#909), its
+phone app, its logo and its npm release workflow.
 
 ### Added
 
+- With `H2G_DIRECT_GARMIN_LOGIN=true`, the server refuses every `fetch` to a Cloudflare Worker, whichever code makes it. At start-up it wraps the global `fetch` (`web/instrumentation.ts`, `web/lib/worker-block.ts`), so a request to `workers.dev` or any `*.workers.dev` host throws before it is sent, and so does a redirect to one. The log says the block is active. Every response the proxy handles carries `Content-Security-Policy: connect-src 'self'; form-action 'self'`, so a page's scripts can connect only to this server and its forms can post only to it. The header does not stop a link or another navigation. A test lists every `*.workers.dev` address in `web/` and in the compiled `garmin-auth` and `hevy2garmin` packages with the reason it stays unused under the flag, and fails on a new one. With the flag off nothing changes (#852).
+- Engine (npm 0.25.0): sign in with Hevy. `HevyClient` takes `{ accessToken }` instead of an API key, and then never uses `HEVY_API_KEY`, so a server that holds its owner's key cannot answer one person with another person's workouts. `hevyAuthorizeUrl`, `exchangeHevyCode` and `refreshHevyTokens` are the three steps of [Hevy's sign-in for apps](https://developers.hevy.com/authentication), and their errors never repeat a code, a token or the client secret. `memorySyncStore()` is a sync store that lives only in memory, for sending one workout without a database (#908).
+- The exercises and sets of each workout the app reads from Hevy are kept in the app's own database (a new table, `hevy_workouts`): names, weights, repetitions, times and routine, without notes, descriptions or photos. A card in Settings shows how many are kept, reads older ones, and deletes them all and stops keeping them. Nothing is written to Garmin or Hevy (#918).
+<<<<<<< HEAD
 - The Routines page shows what each Hevy routine plans, with every superset as one group and its rounds where they are all the same, grouped by the same engine functions that build the Garmin workout, with the planned rests.
 - A saved weight unit, kg or lbs, in Settings, with a converter next to it. It changes how the dashboard shows weights and, in this fork, the weights in the Hevy summary that a strict merge writes into the activity description. Weights sent as data stay in kilograms.
 - The dashboard footer shows the running version (#851).
 - The menu fetches a page in advance only when someone reaches for its link, not for every link at once (#872).
+=======
+- With `H2G_DIRECT_GARMIN_LOGIN=true`, the server refuses every `fetch` to a Cloudflare Worker, whichever code makes it. At start-up it wraps the global `fetch` (`web/instrumentation.ts`, `web/lib/worker-block.ts`), so a request to `workers.dev` or any `*.workers.dev` host throws before it is sent, and so does a redirect to one. The log says the block is active. Every response the proxy handles carries `Content-Security-Policy: connect-src 'self'; form-action 'self'`, so a page's scripts can connect only to this server and its forms can post only to it. The header does not stop a link or another navigation. A test lists every `*.workers.dev` address in `web/` and in the compiled `garmin-auth` and `hevy2garmin` packages with the reason it stays unused under the flag, and fails on a new one. With the flag off nothing changes (#852).
+- The routes behind a page of the demo site where a visitor tries hevy2garmin with their own accounts (`/api/try/...`). They sign in with Hevy, see their last five workouts, sign in to Garmin and send one. An activity that is already on Garmin at that time is left as it is. The site stores nothing. Both sign-ins live for an hour at most in sealed cookies of the visitor's browser, and the refresh tokens are dropped at once. The routes answer 404 unless `DEMO_MODE`, `HEVY_OAUTH_CLIENT_ID` and `HEVY_OAUTH_CLIENT_SECRET` are all set (#909).
+- Engine (npm 0.25.0): sign in with Hevy. `HevyClient` takes `{ accessToken }` instead of an API key, and then never uses `HEVY_API_KEY`, so a server that holds its owner's key cannot answer one person with another person's workouts. `hevyAuthorizeUrl`, `exchangeHevyCode` and `refreshHevyTokens` are the three steps of [Hevy's sign-in for apps](https://developers.hevy.com/authentication), and their errors never repeat a code, a token or the client secret. `memorySyncStore()` is a sync store that lives only in memory, for sending one workout without a database (#908).
+>>>>>>> upstream/main
 - Engine (npm 0.24.0): a routine set planned as a rep range (Hevy's `rep_range`, with `reps` empty) gets a rep target on the watch. The step ends on reps with the top of the range as the target, and the range ("8 to 12 reps") is in the step's notes. A range with one end uses that end, and a set with reps of its own keeps them. Sets with different ranges are no longer grouped into one repeat block. A routine with ranges builds a different workout from before, so a host sends it to Garmin once more (#831).
 - Engine (npm 0.23.0): the Garmin sign-in cooldown and sign-in replies, for any app that signs in with garmin-auth's sign-in client. `signInWithCooldown(sql, attempt)` runs one sign-in step under the cooldown the web app keeps in `app_cache` (`garmin_ratelimit`). While it runs, Garmin is not asked. A rate limit is recorded in the same call, 2 hours at first and doubling up to 24 hours, and a sign-in that works clears it. A cooldown that cannot be read counts as none. `signInReply(result)` gives the HTTP status and body for each outcome, including `mfa_failed` (Garmin rejected a two-factor code), which the web app answers as a 502 today. `signInCooldownRemaining`, `recordSignInRateLimit`, `clearSignInCooldown` and `formatCooldown` are exported too (#838).
 - Engine (npm 0.23.0): the `app_cache` sync lock (`appCacheLockBackend`) now stores its row as a JSON object through postgres.js too. postgres.js encoded the value a second time, so the row held a JSON string, the lock never matched its own token, and an app on postgres.js would have read the lock as taken on every run. The web app does not use this lock yet, and apps on node-postgres or the Neon driver were not affected (#838).
@@ -32,11 +43,24 @@ Routines stay read-only, and upstream's Hevy photo upload is not included.
 - The web dashboard can be served under a path prefix: `H2G_BASE_PATH`, set at build time, becomes the Next.js `basePath`, and `withBasePath()` prefixes the hand-written `fetch("/api/...")` calls and plain links that Next does not. Unset, the build is unchanged. `web/Dockerfile` takes it as a build argument, and the compose example passes it through. The Python dashboard had this since #305 (#658).
 - `web/Dockerfile` builds the dashboard from its standalone output: multi-stage, runs as the unprivileged `node` user, health check on `/api/version`, amd64 and arm64. `web/docker-compose.example.yml` runs it with Postgres 16 and a small scheduler that calls `GET /api/cron/sync` every two hours (#657).
 
+### Changed
+
+- No word is divided or cut at any screen width or text size: headings wrap between words, titles follow the portfolio type scale, identifiers to copy scroll on one line, and examples moved from placeholders into hint lines. A probe over every page without a database and over the rehearsed pages checks this.
+
 ### Fixed
 
+- The sign-in limiter removes its rows, whose keys hold the visitor's address, once they no longer mean anything, and a successful sign-in removes that visitor's row (#884).
+- Removed the unused route `/api/validate-hevy`, which took the Hevy API key in the address (#888).
+- A scheduled sync writes the weight unit saved in Settings (#874).
+- The sync log fits a phone 360 px wide (#883).
+- The demo's sample dates move with the day, and its sync log lists the newest runs on top (#871, #891).
+<<<<<<< HEAD
 - A strict run stops when the saved sync settings or custom mappings cannot be read, instead of running with defaults. A sets write refused with 401 stays a refusal when the token refresh then fails.
 - Routine titles and the user's own exercise names are hyphenated in the device's language instead of cut mid-word at large text.
 - Restore: when Garmin's answer to the sets write is lost, the restore reads the activity back and, if the restored sets are there, still puts the old name and description back instead of ending in review. The sets are not sent again, and nothing more is written if the read-back fails or differs.
+=======
+- The phone app reads a workout the way the server sends it. The Sync and History screens showed "undefined" for the day, the calories and the sets. Without an answer the app names the server it asked and claims nothing about Garmin (#913).
+>>>>>>> upstream/main
 - With a sync start date set, listing candidates no longer reads the whole Hevy history. The fetch walked every page (10 workouts a page, a 1 s pause after each call) and filtered by the date afterwards, so a history of about 480 workouts took 50 to 70 seconds on every view that lists candidates, long enough that the Workouts page and Preview looked empty. `fetchAllWorkouts` now takes the start date and stops at the first page whose workouts all started before it. It keeps paging when a page is not newest-first or has a workout without a readable start time, so no candidate is hidden. Without a start date, and for a **Resync**, it reads everything as before.
 - A routine set planned as a rep range gets its rep target on the dashboard too. The dashboard built Garmin workouts with its own copy of the routine builder, which had drifted from the engine's, and now uses the engine's `routineToGarminWorkout`. For a routine without a range the workout is the same to the byte, so nothing is sent to Garmin again. The copy, its exercise-name table and the dashboard's direct `@garmin/fitsdk` dependency are removed (#848).
 - Pressing **Sign in** during a Garmin cooldown no longer makes the cooldown longer. The browser recorded a new rate limit for every `rate_limited` answer, including the dashboard's own refusal during a cooldown, so each press doubled the wait up to 24 hours. The password and code steps now run under the engine's `signInWithCooldown` and answer with its `signInReply`, so the server records a rate limit in the request that got it from Garmin and clears the cooldown after a sign-in that works, a ticket sign-in included. `/api/garmin-rate-limited` is removed. The dashboard uses the engine of this repository (#843).

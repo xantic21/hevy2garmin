@@ -12,6 +12,8 @@ import { WeightConverter } from "@/components/weight-converter";
 import { SessionsCard } from "@/components/sessions-card";
 import { ThemeChoiceField } from "@/components/theme-choice";
 import { ScanDuplicates } from "@/components/scan-duplicates";
+import { KeptSets } from "@/components/kept-sets";
+import { loadKeptSets, type KeptSets as Kept } from "@/lib/workout-sets";
 import { serverSyncSchedule } from "@/lib/server-schedule";
 import { formatDate } from "@/lib/format-date";
 import { weightUnit } from "@/lib/weight-units";
@@ -46,9 +48,11 @@ interface SettingsData {
   platforms: PlatformRow[];
   config: ConfigEntry[];
   syncedCount: number;
+  /** The kept exercises and sets (#918). */
+  keptSets: Kept;
 }
 
-const EMPTY: SettingsData = { dbConfigured: false, platforms: [], config: [], syncedCount: 0 };
+const EMPTY: SettingsData = { dbConfigured: false, platforms: [], config: [], syncedCount: 0, keptSets: { enabled: true, complete: true, count: 0 } };
 
 // The user-editable config the Python app persists to app_cache (config.py).
 const CONFIG_KEYS = ["user_profile", "timing", "hr_fusion", "merge_settings", "auto_sync", "sync_window", "display_units"];
@@ -63,7 +67,7 @@ async function loadSettings(): Promise<SettingsData> {
   }
 
   try {
-    const [platforms, config, counts] = await Promise.all([
+    const [platforms, config, counts, keptSets] = await Promise.all([
       sql`
         SELECT platform, auth_type, status, connected_at, expires_at
         FROM platform_credentials
@@ -76,11 +80,13 @@ async function loadSettings(): Promise<SettingsData> {
         ORDER BY key ASC
       `.catch(ifNoTable([] as ConfigEntry[])),
       sql`SELECT count(*)::int AS n FROM synced_workouts`.catch(ifNoTable([] as Array<{ n: number }>)),
+      loadKeptSets(sql),
     ]);
 
     return {
       dbConfigured: true,
       syncedCount: Number(counts[0]?.n ?? 0),
+      keptSets,
       platforms: platforms.map((p) => ({
         platform: p.platform,
         auth_type: p.auth_type ?? "",
@@ -306,6 +312,7 @@ export default async function SettingsPage() {
       {/* Maintenance */}
       <section className="mt-8">
         <h2 className="mb-3 text-lg font-semibold text-text">Maintenance</h2>
+        {data.dbConfigured && <KeptSets initial={data.keptSets} />}
         <ScanDuplicates />
       </section>
 

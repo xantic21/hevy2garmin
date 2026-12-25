@@ -411,6 +411,7 @@ def sync_one_workout(
     merge_preserve_watch_timing = cfg.get("merge_preserve_watch_timing", True)
     description_enabled = cfg.get("description_enabled", True)
     hr_fusion_on = cfg.get("hr_fusion", {}).get("enabled", True)
+    weight_unit = (cfg.get("display_units") or {}).get("weight", "kg")
 
     merge_forced_fresh = False
     merge_delete_id = None
@@ -426,6 +427,7 @@ def sync_one_workout(
             activity_types=merge_activity_types,
             watch_strategy=merge_watch_strategy,
             preserve_watch_timing=merge_preserve_watch_timing,
+            weight_unit=weight_unit,
         )
         if merge_result.merged:
             fit_stats = _estimate_fit_stats(workout)
@@ -515,6 +517,7 @@ def sync_one_workout(
                 activity_types=merge_activity_types,
                 watch_strategy="merge",
                 preserve_watch_timing=merge_preserve_watch_timing,
+                weight_unit=weight_unit,
             )
             if fallback.merged:
                 fit_stats = _estimate_fit_stats(workout)
@@ -607,7 +610,10 @@ def sync_one_workout(
             sync_method = "upload_fallback" if merge_mode else "upload"
             desc = (
                 generate_description(
-                    workout, calories=result.get("calories"), avg_hr=result.get("avg_hr")
+                    workout,
+                    calories=result.get("calories"),
+                    avg_hr=result.get("avg_hr"),
+                    weight_unit=weight_unit,
                 )
                 if description_enabled
                 else ""
@@ -696,6 +702,7 @@ def sync_one_workout(
                     workout,
                     calories=result.get("calories"),
                     avg_hr=result.get("avg_hr"),
+                    weight_unit=weight_unit,
                 )
                 set_description(garmin_client, activity_id, desc)
 
