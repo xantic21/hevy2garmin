@@ -23,16 +23,22 @@ to the existing governance gates.
 - The source is the unchanged central `icon.svg` (Git blob
   `ccc7ba00966b7515d4f8f7bff643d33b4d4d8420`), byte-identical to this repository's
   copy. No brand master is changed.
-- **Motif size (25 December 2026, owner's device check on the S26 Ultra):** at
-  the master's size the motif looked clearly too large next to the other
-  portfolio icons. Every web rendition therefore wraps the unchanged paths in
-  one group, scale 0.76 about the canvas centre; tile, canvas and colours are
-  unchanged. The motif is about 47 % of the icon wide (master 61 %), within
-  radius 0.27 of the width, inside the 0.4 safe circle of a maskable icon. The
-  box stays centred; the dumbbell is not shifted for the arrow head.
-- `web/scripts/render-icons.mjs` writes `favicon.svg` and the five PNGs from the
-  master with the pinned Playwright Chromium. The Apple and maskable variants
-  have the light tile colour `#E6F3EE` as an opaque full-bleed background.
+- **Motif size on the home screen (25 December 2026, owner's device check on
+  the S26 Ultra):** at the master's size the motif looked clearly too large next
+  to Axenphase and Endurhythm. The four home screen files
+  (`apple-touch-icon-180`, `maskable-512`, `pwa-192`, `pwa-512`) use the
+  master's paths in one group, `translate(53.1 54.8) scale(0.775)
+  translate(-54 -54)`: 22.5 % smaller, about 51 x 39 of 108 units, farthest
+  point 0.275 of the width (maskable safe circle 0.4). The shift of -0.9 / +0.8
+  units evens out half of the arrow's weight. Colours, stroke proportions, tile
+  and canvas are unchanged.
+- The tab icons `favicon.svg` (an exact copy of the master) and `favicon-32.png`
+  keep the master's size, so they stay readable at 16 to 32 px.
+- `web/scripts/icon-source.mjs` defines that scaled source and
+  `web/scripts/render-icons.mjs` renders the four files from it with the pinned
+  Playwright Chromium. The Apple and maskable variants have the light tile
+  colour `#E6F3EE` as an opaque full-bleed background.
+- Before and after: [review/app-icon-motif-size.png](review/app-icon-motif-size.png).
 - `web/public/manifest.webmanifest` uses URLs relative to the manifest location
   to retain the configured deployment prefix, and identity defaults to its
   resolved start URL. Next.js metadata links it and the icons using the

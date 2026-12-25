@@ -1,10 +1,14 @@
 import { createServer, request as httpRequest } from "node:http";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { test, expect } from "@playwright/test";
+import { HOME_SCREEN_ICONS, scaledIcon } from "../scripts/icon-source.mjs";
 
 test("the login page exposes only static same-origin installation assets; the launch still requires auth", async ({ page }) => {
   await page.goto("/login");
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("crossorigin", "use-credentials");
   await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/icons/favicon.svg");
   await expect(page.locator('link[rel="icon"][sizes="32x32"]')).toHaveAttribute("href", "/icons/favicon-32.png");
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/apple-touch-icon-180.png");
@@ -59,33 +63,53 @@ test("the login page exposes only static same-origin installation assets; the la
   )).toBe(0);
 });
 
-test("the motif keeps the portfolio's optical size in every shipped PNG", async ({ page }) => {
+test("the home screen icons come from the scaled source and keep the motif's size", async ({ page }) => {
+  const master = readFileSync("../docs/brand/icon.svg", "utf8");
   await page.goto("/login");
-  for (const name of ["favicon-32", "apple-touch-icon-180", "pwa-192", "pwa-512", "maskable-512"]) {
-    const box = await page.evaluate(async (src) => {
-      const icon = new Image();
-      icon.src = src;
-      await icon.decode();
-      const { naturalWidth: w, naturalHeight: h } = icon;
-      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
-      const context = canvas.getContext("2d")!;
-      context.drawImage(icon, 0, 0);
-      const data = context.getImageData(0, 0, w, h).data;
-      const tile = [0xe6, 0xf3, 0xee];
-      let [left, top, right, bottom] = [w, h, 0, 0];
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const i = (y * w + x) * 4;
-          if (data[i + 3] <= 128 || tile.reduce((sum, c, n) => sum + Math.abs(data[i + n] - c), 0) <= 24) continue;
-          [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+  for (const [file, size, fullBleed] of HOME_SCREEN_ICONS) {
+    const result = await page.evaluate(
+      async ({ src, svg, size }) => {
+        const pixels = async (url: string) => {
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          const canvas = Object.assign(document.createElement("canvas"), { width: size, height: size });
+          const context = canvas.getContext("2d")!;
+          context.drawImage(image, 0, 0, size, size);
+          return context.getImageData(0, 0, size, size).data;
+        };
+        const shipped = await pixels(src);
+        const source = await pixels("data:image/svg+xml," + encodeURIComponent(svg));
+        const tile = [0xe6, 0xf3, 0xee];
+        let [left, top, right, bottom, reach, differing] = [size, size, 0, 0, 0, 0];
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const i = (y * size + x) * 4;
+            if ([0, 1, 2, 3].some((n) => Math.abs(shipped[i + n] - source[i + n]) > 48)) differing++;
+            if (shipped[i + 3] <= 128 || tile.reduce((sum, c, n) => sum + Math.abs(shipped[i + n] - c), 0) <= 24) continue;
+            [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+            reach = Math.max(reach, Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / size);
+          }
         }
-      }
-      return { width: (right - left) / w, x: (left + right) / 2 / w, y: (top + bottom) / 2 / h };
-    }, `/icons/${name}.png`);
-    expect(box.width, name).toBeGreaterThan(0.44);
-    expect(box.width, name).toBeLessThan(0.51);
-    expect(Math.abs(box.x - 0.5), name).toBeLessThan(0.02);
-    expect(Math.abs(box.y - 0.5), name).toBeLessThan(0.02);
+        return {
+          width: (right - left) / size,
+          height: (bottom - top) / size,
+          x: (left + right) / 2 / size,
+          y: (top + bottom) / 2 / size,
+          reach,
+          differing: differing / (size * size),
+        };
+      },
+      { src: `/icons/${file}`, svg: scaledIcon(master, fullBleed).replace("<svg ", `<svg width="${size}" height="${size}" `), size },
+    );
+    // 108-unit grid: box about 51 x 39, centre 53.1 / 54.8, farthest point 0.275 of the width.
+    expect(result.width, file).toBeCloseTo(0.475, 1.5);
+    expect(result.height, file).toBeCloseTo(0.362, 1.5);
+    expect(result.x, file).toBeCloseTo(53.1 / 108, 2);
+    expect(result.y, file).toBeCloseTo(54.8 / 108, 2);
+    expect(result.reach, file).toBeGreaterThan(0.26);
+    expect(result.reach, file).toBeLessThan(0.29);
+    expect(result.differing, file).toBeLessThan(0.005);
   }
 });
 

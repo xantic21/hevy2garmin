@@ -20,16 +20,9 @@ describe("web app icon distribution", () => {
     }
   });
 
-  it("shows the central brand mark unchanged, with only the motif scaled about the centre", () => {
-    const master = readFileSync(new URL("../../docs/brand/icon.svg", import.meta.url), "utf8");
-    const shipped = readFileSync(new URL("icons/favicon.svg", publicDir), "utf8");
-    const group = shipped.match(/<g transform="translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)">/);
-    expect(group).not.toBeNull();
-    const [open, x, y, scale] = group!;
-    expect(Number(scale)).toBe(0.76);
-    expect([Number(x), Number(y)]).toEqual([12.96, 12.96]);
-    // Without the group the file is the master, byte for byte: same tile, paths and colours.
-    expect(shipped.replace(open, "").replace("</g></svg>", "</svg>")).toBe(master);
+  it("uses the central brand SVG without modification for the tab", () => {
+    const svg = readFileSync(new URL("icons/favicon.svg", publicDir));
+    expect(svg.equals(readFileSync(new URL("../../docs/brand/icon.svg", import.meta.url)))).toBe(true);
   });
 
   it("contains real PNGs with the declared icon dimensions", () => {
