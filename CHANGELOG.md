@@ -45,6 +45,7 @@ phone app, its logo, its footer link to soma and its npm release workflow.
 
 ### Changed
 
+- Dependencies are on their newest compatible minor and patch releases (among them Next.js 16.5 and React 19.3). Major updates are not taken in this round.
 - No word is divided or cut at any screen width or text size: headings wrap between words, titles follow the portfolio type scale, identifiers to copy scroll on one line, and examples moved from placeholders into hint lines. A probe over every page without a database and over the rehearsed pages checks this.
 
 ### Fixed
