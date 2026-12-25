@@ -31,9 +31,12 @@ The Python package is not deployed.
 
 **On `main`** (25.12.2026): the port of upstream up to `56d9179` and the text
 layout fixes wait for one `GO Deploy`. The new version creates one table,
-`hevy_workouts`, on its first database query and keeps in it the exercises and
-sets it reads from Hevy; the running version ignores that table.
-The rollback candidate is `8434659e` (`dpl_FLnHNAuaF1SrRmp6bz469L8Qo6vf`).
+`hevy_workouts`, on its first database query. The table stays empty unless you
+turn keeping on in Settings; then it holds the exercises and sets read from Hevy.
+The running version ignores it.
+Way back: after that deployment, to `645f15fa`
+(`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`). Until then production is `645f15fa`
+itself and its way back is `8434659e` (`dpl_FLnHNAuaF1SrRmp6bz469L8Qo6vf`).
 If these lines and GitHub disagree, the newest deployment report on the pull
 request of the last `GO Deploy` is authoritative for production and way back.
 

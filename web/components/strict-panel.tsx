@@ -461,7 +461,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       </div>
 
       {message && (
-        <p ref={messageRef} data-outside-text role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
+        <p ref={messageRef} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
           {message.text}
         </p>
       )}

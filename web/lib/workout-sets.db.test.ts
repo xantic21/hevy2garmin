@@ -87,6 +87,7 @@ describe.skipIf(!url)("hevy_workouts against Postgres (#918)", () => {
     await db`DELETE FROM hevy_workouts`;
     await db`DELETE FROM app_cache WHERE key = ${SETS_KEY}`;
     await db`DELETE FROM synced_workouts WHERE hevy_id LIKE 't918-%'`;
+    await keepWorkoutSetsAgain(sql);
   });
 
   afterAll(async () => {
@@ -217,6 +218,29 @@ describe.skipIf(!url)("hevy_workouts against Postgres (#918)", () => {
     ) as unknown as Sql;
     expect(await keepWorkouts(late, [workout(1)])).toBe(0);
     expect(asked).toBe(true);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("keeps nothing until it is turned on", async () => {
+    await db`DELETE FROM app_cache WHERE key = ${SETS_KEY}`;
+    expect((await loadKeptSets(sql)).enabled).toBe(false);
+    await rememberList(sql, [workout(1)], { readSince: new Date(), wholeHistory: true });
+    const { reader, calls } = hevy([workout(1)]);
+    await readWorkoutsStep(sql, reader);
+    expect(calls).toEqual([]);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("does not write without the setting, even if the first look said otherwise", async () => {
+    await db`DELETE FROM app_cache WHERE key = ${SETS_KEY}`;
+    const stale = Object.assign(
+      async (strings: TemplateStringsArray, ...values: unknown[]) =>
+        strings[0].includes("SELECT value FROM app_cache")
+          ? [{ value: { enabled: true } }]
+          : (db as unknown as (s: TemplateStringsArray, ...v: unknown[]) => Promise<unknown[]>)(strings, ...values),
+      { json: (v: unknown) => db.json(v as never) },
+    ) as unknown as Sql;
+    expect(await keepWorkouts(stale, [workout(1)])).toBe(0);
     expect(await rows()).toHaveLength(0);
   });
 });

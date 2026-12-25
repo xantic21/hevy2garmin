@@ -1,5 +1,6 @@
 "use client";
 
+import { Identifier } from "@/components/identifiers";
 import { withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -351,7 +352,7 @@ export function SettingsForm(p: Props) {
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-extratypes">Extra activity types</label>
                   <input id="sf-extratypes" aria-describedby="sf-extratypes-hint" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} className={controlCls} />
-                  <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted" data-outside-text>For example: indoor_cardio, yoga</p>
+                  <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted">For example <Identifier value="indoor_cardio" /> or yoga.</p>
                 </div>
               </div>
             </div>

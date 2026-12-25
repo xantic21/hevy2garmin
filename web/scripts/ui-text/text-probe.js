@@ -1,5 +1,4 @@
 // xantform · text probe for web surfaces (rules T-1, T-4 to T-7, A-3 and L-5 of ../UI_STANDARD.md).
-// A product copies this file unchanged into its
 // browser suite. No network, no dependency, no change to the page except scrolling in covered().
 //
 //   await page.evaluate(source)                      load it (works with a strict CSP, unlike a script tag)
@@ -177,11 +176,15 @@
         if (lh < 1.195) add('leading', w, `line height ${lh.toFixed(2)}`);
       }
     }
+    // In a flex or grid row, a bold label and the text after it are separate boxes: a separator between them can open a line too.
+    // A dash there is a value or a minus sign and does not count.
+    const row = (e) => { for (let n = e; n; n = parent(n)) if (/flex|grid/.test(css(n).display)) return n; return null; };
+    const apart = (p, w) => /^[·•|/,;:]+$/.test(w.text) && !!row(w.el)?.contains(p.el);
     // A dot, dash, slash or closing mark stays with the word before it and never opens a line. Only the last line of that word
     // counts, and a line that the author ended in preformatted text is no wrap.
     list.forEach((w, i) => {
       const p = list[i - 1];
-      if (!p || p.id !== w.id || w.hidden || !LONE.test(w.text) || w.el.closest('[data-outside-text]')) return;
+      if (!p || !(p.id === w.id || apart(p, w)) || w.hidden || !LONE.test(w.text) || w.el.closest('[data-outside-text]')) return;
       const from = p.chars.at(-1), to = w.chars[0], last = rects(p.chars).at(-1);
       if (from.node === to.node && /^(pre|break-spaces)/.test(css(w.el).whiteSpace) && from.node.data.slice(from.i, to.i).includes('\n')) return;
       if (w.r.top >= last.top + 0.5 * last.height && w.r.left < last.right) add('lone-mark', w, `after "${p.text}"`);
@@ -220,8 +223,10 @@
     return found;
   }
   const floating = (el) => { for (let n = el; n; n = parent(n)) if (/fixed|sticky/.test(css(n).position)) return n; return null; };
-  // Fixed or sticky bars at the lower or upper edge that are at least half as wide as the window; open dialogs are not bars.
-  const bars = () => [...document.querySelectorAll('body *')].filter((e) => shown(e) && /fixed|sticky/.test(css(e).position) && !e.closest('dialog,[role=dialog],[role=alertdialog],[aria-modal=true]'))
+  // Fixed or sticky bars at the lower or upper edge that are at least half as wide as the window. An open dialog is not a bar,
+  // and neither is the backdrop that holds it.
+  const DIALOG = 'dialog,[role=dialog],[role=alertdialog],[aria-modal=true]';
+  const bars = () => [...document.querySelectorAll('body *')].filter((e) => shown(e) && /fixed|sticky/.test(css(e).position) && !e.closest(DIALOG) && ![...e.querySelectorAll(DIALOG)].some(shown))
     .map((el) => ({el, r: el.getBoundingClientRect()})).filter(({r}) => r.width >= innerWidth / 2 && r.height > 0 && r.top < innerHeight && r.bottom > 0 && (r.top <= 1 || r.bottom >= innerHeight - 24))
     .map(({el, r}) => ({el, r, share: (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / innerHeight}));
 
@@ -253,10 +258,12 @@
     {name: 'whole words wrap', rule: 'ok', html: page('<h1>Plan der Woche</h1><p style="width:120px">Alle Kurse und Tests stehen im Plan der Woche. Garmin-Daten und Schlaf-Werte auch.</p><button>Daten sichern</button>')},
     {name: 'lists, gauges and bound marks', rule: 'ok', html: page('<ul><li>Alle Kurse</li></ul><ol start="3"><li value="7">Alle Tests</li></ol><progress value="3" max="9">3</progress><meter value="0.4">4</meter><p style="width:110px">Heute frei\u00a0· Morgen Lauf\u00a0– dann Pause</p>')},
     {name: 'mark behind a word on two lines, marks in preformatted and outside text', rule: 'ok', html: page('<p style="width:110px">Latte-Art-Training · Mahlgrad</p><pre>Rezept\n- Mahlgrad\n– Menge</pre><p data-outside-text style="width:72px">Heute frei · Morgen Lauf</p>')},
+    {name: 'values and markers in flex and grid rows', rule: 'ok', html: page('<div style="display:grid;width:150px"><span>Puls</span><span>–</span></div><div style="display:flex"><span>·</span><span>Kurs</span></div><div style="display:flex;width:300px"><strong>Vorschau</strong>\u00a0· Beispiele</div>')},
     {name: 'closed selection on several lines, word on two lines beside a badge', rule: 'ok', html: page('<select style="appearance:base-select;white-space:normal;width:150px"><option>Automatische Auswahl der Einheit</option></select><p style="width:150px"><span style="display:inline-block">Modus</span> Nur-Lesen-Betrieb</p>')},
     {name: 'closed selection too narrow for its longest word', rule: 'cut', html: page('<select style="appearance:base-select;white-space:normal;width:80px"><option>Automatische Auswahl der Einheit</option></select>')},
     {name: 'mark alone after a word on two lines', rule: 'lone-mark', html: page('<p style="width:min-content">Ist-Zubereitung · Lauf</p>')},
     {name: 'mark alone at the start of a line', rule: 'lone-mark', html: page('<p style="width:72px">Heute frei · Morgen Lauf</p>')},
+    {name: 'separator between two boxes of a flex row', rule: 'lone-mark', html: page('<div style="display:flex;flex-wrap:wrap;width:150px"><strong>Vorschau</strong>\u00a0· Beispiele ohne echte Daten</div>')},
     {name: 'long word broken by the browser', rule: 'split', html: page('<p style="width:90px;overflow-wrap:anywhere">Datensicherungseinstellungen</p>')},
     {name: 'word broken across two elements', rule: 'split', html: page('<p style="width:90px;word-break:break-all">Wochen<b>uebersicht</b></p>')},
     {name: 'soft hyphen', rule: 'break-mark', html: page('<p>Kurs\u00adbibliothek</p>')},
@@ -272,6 +279,8 @@
     {name: 'texts on top of each other', rule: 'overlap', html: page('<p style="margin:0">Heute frei</p><p style="margin:-20px 0 0">Morgen Lauf</p>')},
     {name: 'text shrunk by a transform', rule: 'small', html: page('<nav style="transform:scale(.7)"><a>Start</a></nav>')},
     {name: 'tight heading', rule: 'leading', html: page('<h1 style="line-height:1.1">Plan der Woche</h1>')},
+    {name: 'open dialog in its backdrop', rule: 'ok', html: page('<p>Inhalt</p><div style="position:fixed;inset:0;background:#0008"><div role="dialog" aria-modal="true" style="margin:120px 20px;background:#fff">Sicherung</div></div>')},
+    {name: 'high bar that keeps a closed dialog', rule: 'bar', html: page('<p>Inhalt</p><nav style="position:fixed;inset:auto 0 0;height:40vh;background:#fff">Start<div role="dialog" hidden>Sicherung</div></nav>')},
     {name: 'bar that takes the window', rule: 'bar', html: page('<p>Inhalt</p><nav style="position:fixed;inset:auto 0 0;height:40vh;background:#fff">Start</nav>')},
     {name: 'content under a bar', rule: 'covered', html: page('<main style="height:1500px;position:relative"><p style="position:absolute;bottom:0;margin:0">Letzter Eintrag</p></main><nav style="position:fixed;inset:auto 0 0;height:56px;background:#fff">Start</nav>')},
     {name: 'title capped by the window width', rule: 'growth', html: page('<h1>Plan</h1>', 'h1{font-size:min(1.5rem,9vw)}')},

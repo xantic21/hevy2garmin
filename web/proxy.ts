@@ -185,7 +185,7 @@ const DEMO_ALLOWED = ["/api/login", "/api/logout", "/api/client-error"];
 // In the demo these read-only API answers are fixed sample data, so Vercel's CDN
 // can hold them and a page view need not re-invoke a function. These few are left
 // out: cron must run, session-epoch/login/logout are auth, version must stay fresh
-// so a redeploy check is not masked, client-error only takes POSTs, and an answer of
+// so a redeploy check is not masked, client-error only takes POSTs.
 const DEMO_UNCACHED = ["/api/cron", "/api/session-epoch", "/api/login", "/api/logout", "/api/version", "/api/client-error"];
 const DEMO_API_CDN = "max-age=21600, stale-while-revalidate=86400";
 function demoMode(): boolean {

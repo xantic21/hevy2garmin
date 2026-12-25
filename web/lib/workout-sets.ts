@@ -3,7 +3,8 @@
  *
  * `synced_workouts` says that a workout is on Garmin and nothing about what was lifted, so a page
  * that draws a workout had to ask Hevy again, ten workouts at a time with a pause after each
- * request. This keeps a copy when the app reads the workouts from Hevy anyway.
+ * request. This keeps a copy when the app reads the workouts from Hevy anyway. In this fork it is
+ * off until the user turns it on: no page reads the copy yet.
  *
  * Kept are the title, the times, the routine it was started from, and for each exercise its name
  * and sets, under the names Hevy gives them. What Hevy does not know is null here, never 0. A workout's notes, description and photos are left out on purpose: no page needs
@@ -88,7 +89,7 @@ export function keptWorkout(raw: Raw): KeptWorkout | null {
 export const SETS_KEY = "workout_sets";
 
 export interface SetsState {
-  /** False once the user has deleted them, until they turn it on again. */
+  /** True only once the user has turned it on in Settings; deleting them turns it off again. */
   enabled: boolean;
   /** Every change Hevy had up to this moment is in the table. Null until the whole history was read. */
   readAt: Date | null;
@@ -108,7 +109,7 @@ export async function loadSetsState(sql: Sql): Promise<SetsState> {
   )) as Array<{ value: unknown }>;
   const v = (rows[0]?.value ?? {}) as Record<string, unknown>;
   return {
-    enabled: v.enabled !== false,
+    enabled: v.enabled === true,
     readAt: savedDate(v.read_at),
     startedAt: savedDate(v.started_at),
     nextPage: typeof v.next_page === "number" && v.next_page > 1 ? Math.floor(v.next_page) : 1,
@@ -120,8 +121,8 @@ const BATCH = 100;
 
 /**
  * Keep the sets of `workouts`: write the ones that are new or that Hevy has changed since, and
- * leave the rest alone. Returns how many were written; nothing is written while the user has it
- * turned off.
+ * leave the rest alone. Returns how many were written; nothing is written unless the user has
+ * turned it on.
  */
 export async function keepWorkouts(sql: Sql, workouts: readonly object[]): Promise<number> {
   const rows = workouts.map((w) => keptWorkout(w as Raw)).filter((w): w is KeptWorkout => w !== null);
@@ -150,8 +151,8 @@ export async function keepWorkouts(sql: Sql, workouts: readonly object[]): Promi
       FROM jsonb_to_recordset(${sql.json(changed.slice(i, i + BATCH))}::jsonb) AS r(
         hevy_id text, title text, start_time text, end_time text, routine_id text, exercises jsonb,
         hevy_updated_at text)
-      WHERE NOT EXISTS (
-        SELECT 1 FROM app_cache WHERE key = ${SETS_KEY} AND value->>'enabled' = 'false')
+      WHERE EXISTS (
+        SELECT 1 FROM app_cache WHERE key = ${SETS_KEY} AND value->>'enabled' = 'true')
       ON CONFLICT (hevy_id) DO UPDATE SET
         title = EXCLUDED.title, start_time = EXCLUDED.start_time, end_time = EXCLUDED.end_time,
         routine_id = EXCLUDED.routine_id, exercises = EXCLUDED.exercises,
@@ -303,7 +304,7 @@ export async function forgetWorkoutSets(sql: Sql): Promise<number> {
   return rows.length;
 }
 
-/** Keep sets again. The whole history is read anew, because all of it was deleted. */
+/** Turn keeping on. The whole history is read anew, because nothing of it is kept. */
 export async function keepWorkoutSetsAgain(sql: Sql): Promise<void> {
   await saveConfigKey(sql, SETS_KEY, { enabled: true, read_at: null, next_page: 1 });
 }
