@@ -11,11 +11,14 @@
 //                                                    the named rule must be reported, "ok" pages must report nothing
 //
 // Text that a person or another service wrote may break inside a very long word. Its element carries data-outside-text.
-// Not seen, so look at the picture: boxes drawn by ::before or ::after, SVG text on an SVG shape, text placed with position
-// absolute, relative or sticky over a box further out, text of ::before, ::after and textareas, and closed dialogs or details
-// (open them first).
-// Two layouts are reported on purpose: a label inside the fill of a progress bar (put it beside the fill), and a row whose background
-// ends inside a scrolling strip (give the row width: max-content).
+// Not seen, so look at the picture:
+// - boxes drawn by ::before or ::after, by a neighbor in the same grid cell, by filter: drop-shadow() or by border-image, table
+//   rows, and SVG text on an SVG shape
+// - text placed with position absolute, relative or sticky over a box further out
+// - text of ::before, ::after and textareas, and closed dialogs or details (open them first).
+// Reported although it can look right, so build it the other way: a label inside the fill of a progress bar (put it beside the
+// fill), a row whose background ends inside a scrolling strip (width: max-content), a badge moved over the edge by a transform
+// or a negative margin (use position), and a heading wider than its section that has only a divider line.
 (() => {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'OPTION', 'OPTGROUP', 'TEXTAREA', 'TITLE', 'DESC', 'METADATA', 'DEFS']);
   const INLINE = /^(inline|contents|ruby)/;
@@ -132,15 +135,16 @@
     return {out, x, fixed: false};
   }
   // The drawn boxes around a text (a button, a card, a chip): blocks with a border, a background, a shadow or an outline of
-  // their own. A background in the color of what lies under it is not visible. Text that is placed freely or moved from its
-  // place, drawn in SVG or held by a scrolling area has no such box.
+  // their own. An opaque background in the color of what lies under it is not visible. A table row is no box, because a cell
+  // over several rows is higher than its first row. Text that is placed freely or moved from its place, drawn in SVG or held by
+  // a scrolling area has no box either.
   const paint = (c) => !!c && c !== 'transparent' && !/^rgba\(.*, 0\)$|\/ 0%?\)$/.test(c);
   const under = (el) => {
     for (let n = parent(el); n; n = parent(n)) { const s = css(n); if (s.backgroundImage !== 'none') return ''; if (paint(s.backgroundColor)) return s.backgroundColor; }
     return 'rgb(255, 255, 255)';
   };
   const line = (s, k) => parseFloat(s[`${k}Width`]) > 0 && s[`${k}Style`] !== 'none' && paint(s[`${k}Color`]);
-  const visible = (n, s) => s.backgroundImage !== 'none' || (paint(s.backgroundColor) && s.backgroundColor !== under(n))
+  const visible = (n, s) => s.backgroundImage !== 'none' || (paint(s.backgroundColor) && (/^rgba\(|\//.test(s.backgroundColor) || s.backgroundColor !== under(n)))
     || ['borderTop', 'borderRight', 'borderBottom', 'borderLeft', 'outline'].some((k) => line(s, k))
     || (s.boxShadow !== 'none' && s.boxShadow.split(/,(?![^(]*\))/).some((x) => paint(x.match(/(rgba?|color|oklch|oklab|lab|lch)\([^)]*\)/)?.[0])));
   const drawn = (el) => {
@@ -148,7 +152,7 @@
     for (let n = el; n && n !== document.body && n !== document.documentElement; n = parent(n)) {
       const s = css(n);
       if (n instanceof SVGElement || /auto|scroll/.test(s.overflowX + s.overflowY)) break;
-      if (s.display !== 'contents' && (!INLINE.test(s.display) || /^inline-/.test(s.display)) && visible(n, s)) out.push(n);
+      if (!/^(contents|table-row)$/.test(s.display) && (!INLINE.test(s.display) || /^inline-/.test(s.display)) && visible(n, s)) out.push(n);
       if (/absolute|fixed|sticky/.test(s.position) || (s.position === 'relative' && ['top', 'right', 'bottom', 'left'].some((k) => parseFloat(s[k])))) break;
     }
     return out;
@@ -165,6 +169,15 @@
     return k;
   };
   const effective = (el) => parseFloat(css(el).fontSize) * scale(el);
+  // How far up and down the letters themselves reach, without the room that the font keeps above and below them.
+  const pen = document.createElement('canvas').getContext('2d');
+  const ink = (el, text, rs) => {
+    const s = css(el);
+    pen.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    const m = pen.measureText(s.textTransform === 'uppercase' ? text.toUpperCase() : text), up = m.fontBoundingBoxAscent, down = m.fontBoundingBoxDescent;
+    const room = (r, k) => r.height * k / (up + down);
+    return {top: Math.min(...rs.map((r) => r.top + room(r, up - m.actualBoundingBoxAscent))), bottom: Math.max(...rs.map((r) => r.bottom - room(r, down - m.actualBoundingBoxDescent)))};
+  };
 
   function check({smallest = 12} = {}) {
     const found = [];
@@ -197,17 +210,14 @@
       if (c.x && (w.r.right > innerWidth + 1 || w.r.left < -1)) hidden.push(w.r.left >= innerWidth || w.r.right <= 0 ? 'all' : 'part');
       w.hidden = hidden.includes('all') ? 'all' : hidden.length ? 'part' : '';
       if (!w.hidden) inside.set(w.id, true);
-      // Up and down, a quarter of the line may stand out: with a tight line height the box of the letters is higher than the line.
       // A word can span several elements, each with its own place.
       for (const el of w.hidden ? [] : new Set(w.chars.map((k) => k.el))) {
-        const rs = rects(w.chars.filter((k) => k.el === el)), of = (f, k) => f(...rs.map((r) => r[k]));
-        const n = rs.length && drawn(el).find((e) => {
-          const b = e.getBoundingClientRect(), h = 0.25 * of(Math.min, 'height');
-          return b.left - of(Math.min, 'left') > 1 || of(Math.max, 'right') - b.right > 1 || b.top - of(Math.min, 'top') > h || of(Math.max, 'bottom') - b.bottom > h;
-        });
-        if (!n) continue;
-        const b = n.getBoundingClientRect(), x = Math.max(b.left - of(Math.min, 'left'), of(Math.max, 'right') - b.right), y = Math.max(b.top - of(Math.min, 'top'), of(Math.max, 'bottom') - b.bottom);
-        add('edge', w, `${Math.ceil(x > 1 ? x : y)} px over the ${x > 1 ? 'side' : 'top or bottom'} of ${path(n)}`);
+        const chars = w.chars.filter((k) => k.el === el), rs = rects(chars), boxes = rs.length ? drawn(el) : [];
+        if (!boxes.length) continue;
+        const left = Math.min(...rs.map((r) => r.left)), right = Math.max(...rs.map((r) => r.right)), {top, bottom} = ink(el, chars.map((k) => k.ch).join(''), rs);
+        const over = boxes.map((n) => { const b = n.getBoundingClientRect(); return {n, x: Math.max(b.left - left, right - b.right), y: Math.max(b.top - top, bottom - b.bottom)}; })
+          .find(({x, y}) => x > 1 || y > 1);
+        if (over) add('edge', w, `${Math.ceil(over.x > 1 ? over.x : over.y)} px over the ${over.x > 1 ? 'side' : 'top or bottom'} of ${path(over.n)}`);
       }
       const size = effective(w.el);
       if (size < smallest - 0.05) add('small', w, `${size.toFixed(1)} px`);
@@ -321,6 +331,12 @@
     {name: 'long text in a scrolling card, badge on the corner of a card', rule: 'ok', html: page('<div style="width:90px;overflow:auto;border:1px solid #888"><p>Datensicherungseinstellungen</p></div><div style="position:relative;width:90px;height:60px;background:#eee"><b style="position:absolute;left:70px">Neu dabei</b></div>')},
     {name: 'text over the side of a black button', rule: 'edge', html: page('<button style="width:60px;padding:0;margin:0 100px;border:0;background:#000;color:#fff">Datensicherung</button>')},
     {name: 'two lines in a button of fixed height', rule: 'edge', html: page('<button style="width:200px;height:44px;margin:60px;padding:0;background:#ddd;font-size:2rem;line-height:1.2">Daten jetzt sichern</button>')},
+    {name: 'only the tails of the letters hang over a card', rule: 'edge', html: page('<div style="width:300px;height:50px;padding-top:16px;margin:40px 20px;background:#ddd;font-size:2rem;line-height:38px">Tagesplanung</div>')},
+    {name: 'letters over the upper edge of a card', rule: 'edge', html: page('<div style="width:300px;margin:60px 20px;background:#ddd"><p style="margin:0;transform:translateY(-12px)">Tagesplanung</p></div>')},
+    {name: 'sign that fills its round badge, tight capitals', rule: 'ok', html: page('<b style="display:inline-block;width:32px;height:32px;line-height:32px;margin:20px;text-align:center;border-radius:50%;background:#ddd;font-size:2rem">!</b><p style="line-height:.8;background:#eee;text-transform:uppercase">Tagesplan</p>')},
+    {name: 'text over a button that has only an outline', rule: 'edge', html: page('<button style="width:60px;padding:0;margin:0 100px;border:0;background:none;outline:1px solid #888">Datensicherung</button>')},
+    {name: 'text over a clear card on a clear area of the same color', rule: 'edge', html: page('<section style="background:rgba(0,0,0,.08);padding:20px"><div style="width:90px;background:rgba(0,0,0,.08)">Datensicherungseinstellungen</div></section>')},
+    {name: 'cell over two rows of a striped table, box with a clear shadow', rule: 'ok', html: page('<table><tr style="background:#eee"><td rowspan="2">Montag</td><td>Lauf</td></tr><tr><td>Kraft</td></tr></table><p style="width:60px;box-shadow:0 0 4px rgba(0,0,0,0)">Datensicherung</p>')},
     {name: 'chip that is wider than its card', rule: 'edge', html: page('<div style="width:90px;box-shadow:0 0 0 1px #888"><span style="display:inline-block;background:#fc0">Datensicherungseinstellungen</span></div>')},
     {name: 'tight line, moved badge, frame in the color of the page, label drawn in SVG', rule: 'ok', html: page('<button style="line-height:1;padding:0;border:0;background:#000;color:#fff">Daten sichern</button><p style="width:80px;background:#eee">Post<b style="position:relative;left:50px">12</b></p><main style="background:#fff;width:200px;margin:0 60px"><h2 style="margin:0 -40px">Plan der Woche und mehr</h2></main><div style="width:90px;border:1px solid #888"><svg width="300" height="40" style="overflow:visible"><foreignObject width="300" height="40"><p style="margin:0">Datensicherungseinstellungen</p></foreignObject></svg></div>')},
     {name: 'text over the left side of a card with a gradient', rule: 'edge', html: page('<p style="margin:0 90px;width:120px;background:linear-gradient(#eee,#ddd);text-indent:-40px">Heute frei</p>')},

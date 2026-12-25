@@ -6,6 +6,6 @@ import { describe, expect, it } from "vitest";
 describe("scripts/ui-text/text-probe.js", () => {
   it("is the pinned central file, byte for byte", () => {
     const bytes = readFileSync(new URL("../scripts/ui-text/text-probe.js", import.meta.url));
-    expect(createHash("sha256").update(bytes).digest("hex")).toBe("154c0e205efc830f1c49204aa59f67d678d238e4f5a1c309ebc042e8561a9287");
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe("1442b7886cd9ccd00625cd5ee45947816641adc54071e46a5a9ecb394ad9de1a");
   });
 });

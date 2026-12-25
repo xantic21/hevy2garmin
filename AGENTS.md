@@ -37,3 +37,10 @@ hevy2garmin here is a public fork of [drkostas/hevy2garmin](https://github.com/d
 - Central files (shared sections of this document, shared tools, brand masters) are changed only in henning-hub and arrive here as a pull request. Do not edit the copies. Product-specific rules belong in this repository's own sections.
 - A deviation from the standard is either corrected or recorded there as an exception with its reason, source and end date. An open point is never reported as met.
 - This section adds no gate, audit programme or approval level. Existing owner approvals for merges, signing, publication, deployment, permissions, security settings and deletions stay as they are. Secret values are never copied between repositories.
+
+## Working mode (owner order, 25 December 2026)
+- Carry out authorized work without being asked, as fast as possible, at full quality and with few resources. Run independent tasks in parallel. Nothing is put off without a stated reason.
+- Check what a change touches, and reuse checks, evidence and approvals that are still valid. Collect corrections into one push. Combine pull requests, documents and records where no rule keeps them apart; gate, audit and workflow changes keep their own pull requests.
+- Settle questions with the other projects, governance and ChatGPT directly. The owner is asked only for what no one else can decide or do, in one request with everything it needs, and hears about finished results, real risks and those requests, not about steps in between.
+- Report a step that improves neither quality, security nor evidence to governance, which drops it for everyone; no session drops one of its own controls. Governance is measured by its results and by how little time it takes, not by the number of its steps.
+- Security, privacy, quality and every required approval stay in full. This section adds no gate and grants no new authority. Source and the steps already dropped: [acceptance policy](https://github.com/xantic21/henning-hub/blob/main/docs/governance/ACCEPTANCE_POLICY.md#working-mode-owner-order-of-25122026).
