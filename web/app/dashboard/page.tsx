@@ -390,28 +390,46 @@ export default async function DashboardPage() {
             No sync runs recorded yet.
           </div>
         ) : (
-          // A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
-          // as in /history; it first showed when automatic runs started writing rows here.
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
+          <>
+          {/* A narrow screen lists the runs: five columns do not fit there at normal text size. */}
+          <ul aria-label="Sync log" className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm sm:hidden">
+            {data.syncLog.map((entry) => (
+              <li key={entry.id} className="px-3 py-3">
+                <div className="text-text-secondary">{formatDate(entry.time, data.timeZone)}</div>
+                <div className="text-text-muted">{syncTriggerLabel(entry.trigger)}</div>
+                <dl className="mt-1 flex flex-wrap gap-x-4">
+                  {([["Synced", entry.synced, "text-success"], ["Skipped", entry.skipped, "text-text-muted"], ["Failed", entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
+                    <div key={name} className="flex gap-1 whitespace-nowrap">
+                      <dt className="text-text-muted">{name}</dt>
+                      <dd className={color}>{count}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          {/* A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
+              as in /history; it first showed when automatic runs started writing rows here. */}
+          <div className="hidden overflow-x-auto sm:block rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-text-muted sm:tracking-wide">
-                  <th className="px-[0.1875rem] py-2 text-[0.75rem] font-medium sm:px-4 sm:text-xs">When</th>
-                  <th className="px-[0.1875rem] py-2 text-[0.75rem] font-medium sm:px-4 sm:text-xs">Trigger</th>
-                  <th className="px-[0.1875rem] py-2 text-[0.75rem] text-right font-medium sm:px-4 sm:text-xs">Synced</th>
-                  <th className="px-[0.1875rem] py-2 text-[0.75rem] text-right font-medium sm:px-4 sm:text-xs">Skipped</th>
-                  <th className="px-[0.1875rem] py-2 text-[0.75rem] text-right font-medium sm:px-4 sm:text-xs">Failed</th>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
+                  <th className="px-4 py-2 font-medium">When</th>
+                  <th className="px-4 py-2 font-medium">Trigger</th>
+                  <th className="px-4 py-2 text-right font-medium">Synced</th>
+                  <th className="px-4 py-2 text-right font-medium">Skipped</th>
+                  <th className="px-4 py-2 text-right font-medium">Failed</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {data.syncLog.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-[0.1875rem] py-2 text-text-secondary sm:px-4">{formatDate(entry.time, data.timeZone)}</td>
-                    <td className="px-[0.1875rem] py-2 text-text-secondary sm:px-4">{syncTriggerLabel(entry.trigger)}</td>
-                    <td className="px-[0.1875rem] py-2 text-right text-success sm:px-4">{entry.synced}</td>
-                    <td className="px-[0.1875rem] py-2 text-right text-text-muted sm:px-4">{entry.skipped}</td>
+                    <td className="px-4 py-2 text-text-secondary">{formatDate(entry.time, data.timeZone)}</td>
+                    <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger)}</td>
+                    <td className="px-4 py-2 text-right text-success">{entry.synced}</td>
+                    <td className="px-4 py-2 text-right text-text-muted">{entry.skipped}</td>
                     <td
-                      className={`px-[0.1875rem] py-2 text-right sm:px-4 ${
+                      className={`px-4 py-2 text-right ${
                         entry.failed > 0 ? "text-danger" : "text-text-muted"
                       }`}
                     >
@@ -422,6 +440,7 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
