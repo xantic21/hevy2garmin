@@ -38,7 +38,7 @@ export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syn
   const steps: string[] = [];
   if (!s.firstSyncVerified) steps.push("a first manual sync of one workout, merged and verified");
   if (!s.syncStartDate) steps.push("a sync start date in Settings");
-  if (!s.automaticEnabled) steps.push("the owner's flag H2G_STRICT_AUTOMATIC");
+  if (!s.automaticEnabled) steps.push("the H2G_STRICT_AUTOMATIC flag set by the owner");
   return steps;
 }
 
@@ -472,7 +472,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
             Duplicate audit&nbsp;· {audit.window.start}&nbsp;– {audit.window.end}
           </h3>
           <p className="t-caption text-text-muted">
-            Read-only. Deleted: {audit.deleted}. Report {audit.reportSha256.slice(0, 12)}…&nbsp;— cite it when approving any cleanup.
+            Read-only. Deleted: {audit.deleted}. The report ID starts with {audit.reportSha256.slice(0, 12)}. Cite it when approving any cleanup.
             {audit.truncatedDays.length > 0 && ` Possibly truncated days: ${audit.truncatedDays.join(", ")}.`}
           </p>
           {audit.findings.length === 0 ? (
@@ -484,7 +484,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                   <p className="text-sm font-semibold text-text">
                     {f.severity === "duplicate" ? "Duplicate" : f.severity === "conflict" ? "Conflict" : "Note"}&nbsp;· {f.kind.replace(/_/g, " ")}
                   </p>
-                  <p className="t-caption mt-0.5 text-text-secondary">{f.evidence}</p>
+                  <p className="t-caption mt-0.5 text-text-secondary">{f.evidence.replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2 UTC")}</p>
                   <p className="t-caption mt-0.5 text-text-muted">{f.recommendation}</p>
                 </li>
               ))}
@@ -499,7 +499,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 /** One line for the credential vault: sealed with the current key is the only "ok". Counts only, never a value. */
 export function describeVault(c: StrictStatusView["credentials"]): { label: string; tone: "ok" | "warn" | "bad" | "neutral"; problem: string | null } {
   if (!c) return { label: "Unknown", tone: "neutral", problem: null };
-  if (c.unreadable.length) return { label: "Cannot open", tone: "bad", problem: `Stored credentials cannot be opened with the configured keys (${c.unreadable.join(", ")}). Add the old key to H2G_CREDENTIALS_KEYS_PREVIOUS.` };
+  if (c.unreadable.length) return { label: "Cannot open", tone: "bad", problem: `Stored credentials cannot be opened with the configured keys (${c.unreadable.join(", ")}). Add the old key as H2G_CREDENTIALS_KEYS_PREVIOUS first.` };
   if (!c.configured) return { label: c.plaintext ? "Not encrypted" : "No key set", tone: "bad", problem: "H2G_CREDENTIALS_KEY is not set: credentials cannot be stored or used in strict mode." };
   if (c.plaintext) return { label: `${c.plaintext} not encrypted`, tone: "bad", problem: `${c.plaintext} stored credential${c.plaintext === 1 ? " is" : "s are"} still plaintext. Encrypt them ("Encrypt stored credentials…" below). Strict mode does not use them until then.` };
   if (c.encryptedPrevious) return { label: `${c.encryptedPrevious} on old key`, tone: "warn", problem: `${c.encryptedPrevious} credential${c.encryptedPrevious === 1 ? " is" : "s are"} sealed with a previous key. Re-encrypt before removing it.` };

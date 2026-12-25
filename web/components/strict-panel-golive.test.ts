@@ -7,12 +7,12 @@ describe("goLiveSteps", () => {
     expect(goLiveSteps({ firstSyncVerified: false, syncStartDate: null, automaticEnabled: false })).toEqual([
       "a first manual sync of one workout, merged and verified",
       "a sync start date in Settings",
-      "the owner's flag H2G_STRICT_AUTOMATIC",
+      "the H2G_STRICT_AUTOMATIC flag set by the owner",
     ]);
   });
   it("drops each one once it is met", () => {
     expect(goLiveSteps({ firstSyncVerified: true, syncStartDate: null, automaticEnabled: false })).toHaveLength(2);
-    expect(goLiveSteps({ firstSyncVerified: true, syncStartDate: "2026-12-01", automaticEnabled: false })).toEqual(["the owner's flag H2G_STRICT_AUTOMATIC"]);
+    expect(goLiveSteps({ firstSyncVerified: true, syncStartDate: "2026-12-01", automaticEnabled: false })).toEqual(["the H2G_STRICT_AUTOMATIC flag set by the owner"]);
     expect(goLiveSteps({ firstSyncVerified: true, syncStartDate: "2026-12-01", automaticEnabled: true })).toEqual([]);
   });
   it("a missing verified sync is never hidden by the other two", () => {

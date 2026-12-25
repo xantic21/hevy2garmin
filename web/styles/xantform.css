@@ -331,7 +331,8 @@ h3 {
   justify-content: center;
   gap: 0.5rem;
   min-height: 3rem;
-  border-radius: 999px;
+  /* A pill at one line; with wrapped large text the corners leave the letters room. */
+  border-radius: 1.5rem;
   padding: 0.625rem min(1.25rem, 6.25vw);
   font-weight: 600;
   font-size: var(--text-base);
@@ -428,17 +429,17 @@ th {
 /* Dialogs: native <dialog>, so focus stays inside, Escape closes, focus returns. */
 .oui-dialog {
   margin: auto;
-  /* The margin beside the dialog stops growing with the text, and the browser's own limit
-     (100% - 6px - 2em) is replaced, so that long words stay whole on a narrow screen. */
-  width: min(32rem, calc(100vw - min(2rem, 8vw)));
-  max-width: calc(100vw - min(2rem, 8vw));
+  /* At normal text size the margin and the padding are as before. With larger text they give
+     the room to the words, and the browser's own limit (100% - 6px - 2em) is replaced. */
+  width: min(32rem, calc(100vw - max(4vw, min(2rem, 8vw - (1rem - 16px)))));
+  max-width: calc(100vw - max(4vw, min(2rem, 8vw - (1rem - 16px))));
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-3xl);
   background: var(--color-surface);
   color: var(--color-text);
-  padding: min(1.5rem, 7.5vw);
+  padding: max(4vw, min(1.5rem, 7.5vw - (1rem - 16px) * 2));
 }
 .oui-dialog::backdrop {
   background: rgb(0 0 0 / 0.5);

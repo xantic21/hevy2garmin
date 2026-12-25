@@ -309,6 +309,8 @@ try {
     // The bar lets go of the edge a moment after the text has grown.
     await page.waitForTimeout(250);
     const { found } = await checkText(page, 100);
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (sideways > 1) found.push({ rule: "reflow", text: "page", detail: `${sideways} px wider than the screen` });
     await page.evaluate(() => (document.documentElement.style.fontSize = ""));
     await wide.evaluate((node) => node.remove());
     await page.setViewportSize({ width: 390, height: 844 });

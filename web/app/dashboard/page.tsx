@@ -234,7 +234,7 @@ function StatCard({
 
 function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
+    <span className={`inline-block rounded-xl px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
       {ledgerStatusLabel(status, syncMethod)}
     </span>
   );
@@ -399,7 +399,7 @@ export default async function DashboardPage() {
                 <div className="text-text-muted">{syncTriggerLabel(entry.trigger)}</div>
                 <dl className="mt-1 flex flex-wrap gap-x-4">
                   {([["Synced", entry.synced, "text-success"], ["Skipped", entry.skipped, "text-text-muted"], ["Failed", entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
-                    <div key={name} className="flex gap-1 whitespace-nowrap">
+                    <div key={name} className="flex gap-[0.3em] whitespace-nowrap">
                       <dt className="text-text-muted">{name}</dt>
                       <dd className={color}>{count}</dd>
                     </div>
