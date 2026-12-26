@@ -27,7 +27,7 @@ This repository is an **independently held fork**, not an original xantform prod
 
 ## Status, history and feedback
 
-- **Current status:** the running commit is shown at the foot of the dashboard and at `/api/version`; the last recorded production state, device acceptance and way back are in [Production and development](docs/OWNER_RUNBOOK.md#production-and-development).
+- **Current status:** production is commit `2a5ffda31cae42580c3a28b8b1f340ccc0e41084`, deployed on 26 December 2026 ([deployment report](https://github.com/xantic21/hevy2garmin/pull/63#issuecomment-8089481367)). The German/English interface is not deployed yet. The running commit is shown at the foot of the dashboard and at `/api/version`; the recorded production state, what is still outstanding and the way back are in [Production and development](docs/OWNER_RUNBOOK.md#production-and-development).
 - **Version history:** this fork's changes are under "Unreleased" in the [changelog](CHANGELOG.md), with the upstream releases they take in; the numbered entries below it are the package releases taken over from upstream. Deployments of this fork are listed in the [owner checklist](docs/OWNER_RUNBOOK.md).
 - **Feedback:** the owner reports problems through a private channel. Issues are switched off in this fork; problems with upstream behavior belong to the [upstream project](https://github.com/drkostas/hevy2garmin/issues).
 
