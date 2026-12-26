@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import type { KeptSets as Kept } from "@/lib/workout-sets";
+import { useLanguage } from "@/components/language-provider";
+import { training } from "@/lib/i18n/training";
 
 /** Fifty workouts a step, so this is a history of ten thousand. It only stops a server that never says complete. */
 const MAX_STEPS = 200;
@@ -19,6 +21,7 @@ const danger = "oui-button oui-button-tonal text-danger";
  */
 export function KeptSets({ initial }: { initial: Kept }) {
   const router = useRouter();
+  const t = training[useLanguage()];
   const [kept, setKept] = useState(initial);
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState(false);
@@ -38,7 +41,7 @@ export function KeptSets({ initial }: { initial: Kept }) {
       ...(action ? { body: JSON.stringify({ action }) } : {}),
     });
     const d = (await res.json().catch(() => ({}))) as Partial<Kept> & { ok?: boolean; error?: string };
-    if (!res.ok || !d.ok) throw new Error(d.error ?? `Request failed (${res.status}).`);
+    if (!res.ok || !d.ok) throw new Error(d.error ?? t.requestFailed(res.status));
     return { enabled: d.enabled !== false, complete: d.complete === true, count: Number(d.count ?? 0) };
   }
 
@@ -66,49 +69,47 @@ export function KeptSets({ initial }: { initial: Kept }) {
     }
   };
 
-  const workouts = `${kept.count} ${kept.count === 1 ? "workout is" : "workouts are"}`;
-
   return (
     <div className="mb-4 rounded-xl border border-border bg-surface-elevated p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1 basis-72">
-          <h3 className="text-sm font-semibold text-text">Exercises and sets</h3>
+          <h3 className="text-sm font-semibold text-text">{t.keptHeading}</h3>
           <p className="mt-0.5 text-xs text-text-muted" data-testid="kept-sets">
             {kept.enabled
-              ? `${workouts} kept in your own database with the exercises, weights and repetitions. No page shows them yet. Notes and photos are not kept.`
-              : "Not kept. A sync still sends the sets to Garmin, and this app does not remember them."}
+              ? t.keptCount(kept.count)
+              : t.notKept}
           </p>
           {busy === "read" && (
             <p className="mt-1 text-xs text-text-secondary" role="status">
-              Reading from Hevy, {kept.count} so far…
+              {t.readingFromHevy(kept.count)}
             </p>
           )}
         </div>
         {!kept.enabled ? (
           <button type="button" disabled={busy !== null} className={button}
             onClick={() => run("keep", async () => setKept(await ask("POST", "keep")))}>
-            Keep them
+            {t.keepThem}
           </button>
         ) : confirming ? (
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-text-muted">Delete all of them and stop keeping them?</span>
+            <span className="text-xs text-text-muted">{t.deleteAllQuestion}</span>
             <button type="button" disabled={busy !== null} className={danger}
               onClick={() => run("delete", async () => setKept(await ask("DELETE")))}>
-              {busy === "delete" ? "Deleting…" : "Delete"}
+              {busy === "delete" ? t.deleting : t.delete}
             </button>
             <button type="button" disabled={busy !== null} className={button} onClick={() => setConfirming(false)}>
-              Cancel
+              {t.cancel}
             </button>
           </span>
         ) : (
           <span className="flex flex-wrap items-center gap-2">
             {!kept.complete && (
               <button type="button" disabled={busy !== null} className={button} onClick={() => run("read", read)}>
-                {busy === "read" ? "Reading…" : "Read the older ones"}
+                {busy === "read" ? t.reading : t.readOlder}
               </button>
             )}
             <button type="button" disabled={busy !== null} className={button} onClick={() => setConfirming(true)}>
-              Delete them
+              {t.deleteThem}
             </button>
           </span>
         )}

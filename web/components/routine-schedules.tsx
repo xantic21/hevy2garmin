@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { training } from "@/lib/i18n/training";
+import { formatDate } from "@/lib/format-date";
 
 interface Entry {
   scheduleId: string;
@@ -25,6 +28,10 @@ export function RoutineSchedules({
   readOnly?: boolean;
 }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = training[language];
+  // English keeps the stored YYYY-MM-DD; German reads it as a date.
+  const shown = (date: string) => (language === "de" ? formatDate(date, "UTC", "date", date, language) : date);
   const [items, setItems] = useState(entries);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +47,7 @@ export function RoutineSchedules({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       setItems((x) => x.filter((e) => e.scheduleId !== scheduleId));
@@ -62,14 +69,14 @@ export function RoutineSchedules({
           key={e.scheduleId}
           className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-teal/15 px-2 py-0.5 text-xs font-medium text-teal"
         >
-          {e.date}
+          {shown(e.date)}
           {!readOnly && (
             <button
               type="button"
               onClick={() => unschedule(e.scheduleId)}
               disabled={busy !== null}
-              title="Unschedule"
-              aria-label={`Unschedule ${e.date}`}
+              title={t.unschedule}
+              aria-label={t.unscheduleDate(shown(e.date))}
               className="leading-none text-teal/70 transition-colors hover:text-danger disabled:opacity-50"
             >
               ×

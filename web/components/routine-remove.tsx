@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { training } from "@/lib/i18n/training";
 
 /**
  * Remove a synced routine (#733): POSTs to /api/routines/[id]/remove, which
@@ -11,6 +13,7 @@ import { withBasePath } from "@/lib/base-path";
  */
 export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string; title: string }) {
   const router = useRouter();
+  const t = training[useLanguage()];
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +25,7 @@ export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string;
       const res = await fetch(withBasePath(`/api/routines/${encodeURIComponent(hevyRoutineId)}/remove`), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       router.refresh();
@@ -41,24 +44,24 @@ export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string;
           type="button"
           onClick={() => setConfirming(true)}
           disabled={busy}
-          title={`Remove ${title} from Garmin and this list`}
+          title={t.removeTitle(title)}
           className="oui-button oui-button-danger"
         >
-          Remove
+          {t.remove}
         </button>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="text-xs text-text-muted">Delete it on Garmin too?</span>
+          <span className="text-xs text-text-muted">{t.deleteOnGarmin}</span>
           <button
             type="button"
             onClick={remove}
             disabled={busy}
             className="oui-button oui-button-danger"
           >
-            {busy ? "Removing…" : "Remove"}
+            {busy ? t.removing : t.remove}
           </button>
           <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="oui-button oui-button-text">
-            Cancel
+            {t.cancel}
           </button>
         </div>
       )}

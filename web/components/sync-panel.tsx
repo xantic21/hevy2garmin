@@ -5,6 +5,9 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
 import { syncResultLabel } from "@/lib/status-labels";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { useLanguage } from "@/components/language-provider";
+import { formatDisplayNumber } from "@/lib/language";
 
 /** Mirrors the SyncOneResult shape returned by /api/sync-one. */
 interface SyncResult {
@@ -31,15 +34,6 @@ interface SyncResult {
   strict?: PreviewLike["strict"];
 }
 
-const DECISION_LABEL: Record<string, string> = {
-  would_upload: "A new Garmin activity would be uploaded",
-  already_synced: "Already synced\u00a0— skipped",
-  existing_garmin_activity: "Garmin already has this\u00a0— it will be matched, not re-uploaded",
-  claim_lost: "Another sync is already handling this workout",
-  no_candidates: "Nothing to sync\u00a0— every workout is already handled",
-  no_start_time: "The next workout has no start time, so it can't be matched safely",
-};
-
 const STATUS_STYLE: Record<string, string> = {
   synced: "bg-success/15 text-success",
   dry_run: "bg-teal/15 text-teal",
@@ -48,13 +42,6 @@ const STATUS_STYLE: Record<string, string> = {
   none: "bg-surface-active text-text-muted",
   error: "bg-danger/15 text-danger",
 };
-
-function fmtDuration(s: number): string {
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60);
-  return `${h}h ${m % 60}m`;
-}
 
 /**
  * Sync controls for the dashboard.
@@ -71,6 +58,9 @@ function fmtDuration(s: number): string {
  */
 export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: boolean }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = dashboard[language];
+  const num = (n: number) => formatDisplayNumber(n, language);
   const [result, setResult] = useState<SyncResult | null>(null);
   const [busy, setBusy] = useState<null | "preview" | "live">(null);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +81,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       });
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       setResult(d);
@@ -108,11 +98,11 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
     <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-text">Run a sync</h2>
+          <h2 className="text-lg font-semibold text-text">{t.runSync}</h2>
           <p className="mt-0.5 text-sm text-text-secondary">
             {strict
-              ? "Preview shows which watch activity the next workout would merge into. Nothing is written until you choose Sync now, and then only the sets, name and description, each verified."
-              : "Preview shows what the next sync would do. Nothing is uploaded until you choose Sync now."}
+              ? t.runSyncStrict
+              : t.runSyncUpload}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -122,17 +112,17 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
             disabled={busy !== null}
             className="oui-button oui-button-tonal"
           >
-            {busy === "preview" ? "Previewing…" : "Preview"}
+            {busy === "preview" ? t.previewing : t.preview}
           </button>
           {!confirmLive ? (
             <button
               type="button"
               onClick={() => setConfirmLive(true)}
               disabled={busy !== null || !ready || (strict && !previewed)}
-              title={!ready ? "Connect Hevy and Garmin first" : strict && !previewed ? "Preview first: Sync now confirms exactly the previewed workout" : undefined}
+              title={!ready ? t.connectFirst : strict && !previewed ? t.previewFirst : undefined}
               className="oui-button oui-button-primary"
             >
-              Sync now
+              {t.syncNow}
             </button>
           ) : (
             <span className="flex flex-wrap items-center gap-2">
@@ -142,7 +132,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 disabled={busy !== null}
                 className="oui-button oui-button-primary"
               >
-                {busy === "live" ? "Syncing…" : strict ? "Confirm merge" : "Confirm upload"}
+                {busy === "live" ? t.syncing : strict ? t.confirmMerge : t.confirmUpload}
               </button>
               <button
                 type="button"
@@ -150,7 +140,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 disabled={busy !== null}
                 className="oui-button oui-button-tonal"
               >
-                Cancel
+                {t.cancel}
               </button>
             </span>
           )}
@@ -160,8 +150,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       {confirmLive && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
           {strict
-            ? "This merges the previewed workout's sets, name and description into its watch activity on Garmin Connect: a real write to that activity, after a verified backup and checked by read-back. Nothing is uploaded or deleted."
-            : "This uploads the next workout to Garmin Connect. It runs the same duplicate-safety checks as the automatic sync, but it is a real upload."}
+            ? t.warnMergeOne
+            : t.warnUploadOne}
         </p>
       )}
 
@@ -179,24 +169,24 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 STATUS_STYLE[result.status] ?? "bg-surface-active text-text-secondary"
               }`}
             >
-              {result.dryRun ? "Preview" : syncResultLabel(result.status, strict)}
+              {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language)}
             </span>
             <span className="text-sm text-text">
-              {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
+              {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? t.decisions[result.dedupDecision] ?? result.dedupDecision}
             </span>
           </div>
 
           {result.workout && (
             <div className="mt-3 text-sm">
               <div className="font-medium text-text">
-                {result.workout.title || "Untitled workout"}
+                {result.workout.title || t.untitled}
               </div>
               {result.fitStats && (
                 <div className="mt-1 text-xs text-text-muted tabular-nums">
-                  {result.fitStats.exercises} exercises&nbsp;· {result.fitStats.totalSets} sets&nbsp;·{" "}
-                  {result.fitStats.calories} kcal
-                  {result.fitStats.avgHr != null && <>&nbsp;· {result.fitStats.avgHr} bpm avg</>}&nbsp;·{" "}
-                  {fmtDuration(result.fitStats.durationS)}
+                  {t.exercises(result.fitStats.exercises, num(result.fitStats.exercises))}&nbsp;· {t.sets(result.fitStats.totalSets, num(result.fitStats.totalSets))}&nbsp;·{" "}
+                  {t.kcal(num(result.fitStats.calories))}
+                  {result.fitStats.avgHr != null && <>&nbsp;· {t.bpmAvg(num(result.fitStats.avgHr))}</>}&nbsp;·{" "}
+                  {t.duration(Math.floor(Math.round(result.fitStats.durationS / 60) / 60), Math.round(result.fitStats.durationS / 60) % 60)}
                 </div>
               )}
             </div>
@@ -204,13 +194,12 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
 
           {(result.garminActivityId || result.existingGarminActivityId) && (
             <div className="mt-2 text-xs text-text-muted">
-              Garmin activity {result.garminActivityId ?? result.existingGarminActivityId}
-              {result.syncMethod === "match" && " (matched existing)"}
+              {t.garminActivity((result.garminActivityId ?? result.existingGarminActivityId)!, result.syncMethod === "match")}
             </div>
           )}
 
           <div className="mt-2 text-xs text-text-muted">
-            {result.remaining} workout{result.remaining === 1 ? "" : "s"} left to consider
+            {t.leftToConsider(result.remaining, num(result.remaining))}
           </div>
         </div>
       )}

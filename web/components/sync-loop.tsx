@@ -11,6 +11,9 @@ import {
   type SyncOneLike,
 } from "@/lib/sync-loop";
 import { withBasePath } from "@/lib/base-path";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { useLanguage } from "@/components/language-provider";
+import { formatDisplayNumber } from "@/lib/language";
 
 /**
  * Live "Sync all" for the dashboard — ports the Python syncNow() loop. Clicking
@@ -48,6 +51,9 @@ async function recordRun(state: LoopState): Promise<void> {
 
 export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: boolean }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = dashboard[language];
+  const num = (n: number) => formatDisplayNumber(n, language);
   const [state, setState] = useState<LoopState>(initialLoopState);
   const [running, setRunning] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -63,7 +69,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
       // Cap iterations defensively so a misbehaving server can't spin forever.
       for (let i = 0; i < 500; i++) {
         if (stopRef.current) {
-          cur = { ...cur, done: true, message: `Paused after ${cur.synced + cur.skipped} workout(s).` };
+          cur = { ...cur, done: true, message: t.pausedAfter(cur.synced + cur.skipped, num(cur.synced + cur.skipped)) };
           setState(cur);
           break;
         }
@@ -80,7 +86,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           httpStatus = res.status;
           result = (await res.json().catch(() => ({}))) as SyncOneLike;
         } catch (err) {
-          cur = { ...cur, done: true, errorKind: "generic", message: err instanceof Error ? err.message : "Network error." };
+          cur = { ...cur, done: true, errorKind: "generic", message: err instanceof Error ? err.message : t.networkError };
           setState(cur);
           break;
         }
@@ -109,11 +115,11 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
     <div className="rounded-xl border border-border bg-surface-elevated p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-text">Sync all</h3>
+          <h3 className="text-sm font-semibold text-text">{t.syncAll}</h3>
           <p className="mt-0.5 text-xs text-text-muted">
             {strict
-              ? "Merge every unsynced workout into its watch activity, one at a time, with live progress. Workouts without a watch activity are passed over."
-              : "Upload every pending Hevy workout to Garmin, one at a time, with live progress."}
+              ? t.loopStrict
+              : t.loopUpload}
           </p>
         </div>
         {running ? (
@@ -122,28 +128,28 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
             onClick={() => { stopRef.current = true; }}
             className="oui-button oui-button-tonal"
           >
-            Stop
+            {t.stop}
           </button>
         ) : !confirming ? (
           <button
             type="button"
             onClick={() => setConfirming(true)}
             disabled={!ready}
-            title={!ready ? "Connect Hevy and Garmin first" : undefined}
+            title={!ready ? t.connectFirst : undefined}
             className="oui-button oui-button-primary"
           >
-            Sync all now
+            {t.syncAllNow}
           </button>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-text-muted">
-              {strict ? "Merge every unsynced workout into its watch activity?" : "Upload all pending to Garmin?"}
+              {strict ? t.askMergeAll : t.askUploadAll}
             </span>
             <button type="button" onClick={runLoop} className="oui-button oui-button-primary">
-              Start
+              {t.start}
             </button>
             <button type="button" onClick={() => setConfirming(false)} className="oui-button oui-button-text">
-              Cancel
+              {t.cancel}
             </button>
           </div>
         )}
@@ -156,17 +162,17 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
               className="h-full rounded-full bg-teal transition-all duration-300"
               style={{ width: `${pct}%` }}
               role="progressbar"
-              aria-label="Sync progress"
+              aria-label={t.progress}
               aria-valuenow={pct}
               aria-valuemin={0}
               aria-valuemax={100}
             />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-text-secondary">
-            <span>On Garmin: <span className="font-semibold text-text">{onGarmin}</span></span>
-            <span>Pending: <span className="font-semibold text-text">{state.remaining}</span></span>
-            <span>Synced: <span className="font-semibold text-success">{state.synced}</span></span>
-            {state.skipped > 0 && <span>Skipped: <span className="font-semibold text-text-muted">{state.skipped}</span></span>}
+            <span className="whitespace-nowrap">{t.onGarminCount} <span className="font-semibold text-text">{num(onGarmin)}</span></span>
+            <span className="whitespace-nowrap">{t.pendingCount} <span className="font-semibold text-text">{num(state.remaining)}</span></span>
+            <span className="whitespace-nowrap">{t.syncedCount} <span className="font-semibold text-success">{num(state.synced)}</span></span>
+            {state.skipped > 0 && <span className="whitespace-nowrap">{t.skippedCount} <span className="font-semibold text-text-muted">{num(state.skipped)}</span></span>}
             {running && state.currentTitle && <span className="text-text-muted">· {state.currentTitle}…</span>}
           </div>
           {state.done && state.message && (

@@ -5,6 +5,9 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { withBasePath } from "@/lib/base-path";
 import type { PlannedUnit } from "@/lib/routine-plan";
 import { RoutinePlan } from "@/components/routine-plan";
+import { useLanguage } from "@/components/language-provider";
+import { training } from "@/lib/i18n/training";
+import { formatDate } from "@/lib/format-date";
 
 interface Routine {
   id: string;
@@ -16,8 +19,8 @@ interface Routine {
 const btn = "oui-button oui-button-tonal";
 
 /**
- * The device's language, for the user's own titles: the page is English, so long
- * words in another language only get hyphens when the text says which it is.
+ * The device's language, for the user's own titles: they need not be in the page's
+ * language, so long words only get hyphens when the text says which it is.
  */
 const noChange = () => () => {};
 const useDeviceLang = () => useSyncExternalStore<string | undefined>(noChange, () => navigator.language, () => undefined);
@@ -25,6 +28,8 @@ const useDeviceLang = () => useSyncExternalStore<string | undefined>(noChange, (
 export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: boolean; readOnly: boolean }) {
   const router = useRouter();
   const lang = useDeviceLang();
+  const language = useLanguage();
+  const t = training[language];
   const [busy, setBusy] = useState<null | "sync" | "schedule">(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +57,11 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
       const res = await fetch(withBasePath(`/api/routines/${encodeURIComponent(r.id)}/sync`), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; status?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       setSynced(true);
-      setMsg(d.status === "skipped" ? "Already on Garmin, nothing changed." : "Synced to Garmin as a planned workout.");
+      setMsg(d.status === "skipped" ? t.alreadyOnGarmin : t.syncedAsPlanned);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -67,7 +72,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
 
   async function schedule() {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setError(recurring ? "Pick a start date first." : "Pick a date first.");
+      setError(recurring ? t.pickStartDate : t.pickDate);
       return;
     }
     setBusy("schedule");
@@ -84,11 +89,11 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; scheduled?: number; total?: number };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       setShowSchedule(false);
-      setMsg(recurring ? `Scheduled ${d.scheduled ?? d.total} weekly sessions.` : `Scheduled for ${date}.`);
+      setMsg(recurring ? t.scheduledWeekly(d.scheduled ?? d.total) : t.scheduledFor(language === "de" ? formatDate(date, "UTC", "date", date, language) : date));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -103,14 +108,14 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
         <div className="min-w-0">
           <div lang={lang} className="break-words text-sm font-medium text-text" data-outside-text>{r.title}</div>
           <div className="mt-0.5 text-xs text-text-muted">
-            {r.exercises} exercise{r.exercises === 1 ? "" : "s"}
-            {synced && <span className="text-success">&nbsp;· on Garmin</span>}
+            <span className="whitespace-nowrap">{t.exercises(r.exercises)}</span>
+            {synced && <span className="text-success">&nbsp;· {t.onGarmin}</span>}
           </div>
         </div>
         {!readOnly && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={sync} disabled={busy !== null} className={btn}>
-              {busy === "sync" ? "Syncing…" : synced ? "Re-sync" : "Sync to Garmin"}
+              {busy === "sync" ? t.syncing : synced ? t.resyncRoutine : t.syncToGarmin}
             </button>
             <button
               type="button"
@@ -118,7 +123,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
               disabled={busy !== null}
               className={btn}
             >
-              {showSchedule ? "Cancel" : "Schedule"}
+              {showSchedule ? t.cancel : t.schedule}
             </button>
           </div>
         )}
@@ -127,7 +132,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
       {showSchedule && !readOnly && (
         <div className="mt-2 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor={dateId} className="text-xs text-text-muted">{recurring ? "Start date" : "Date"}</label>
+            <label htmlFor={dateId} className="text-xs text-text-muted">{recurring ? t.startDate : t.date}</label>
             <input
               id={dateId}
               type="date"
@@ -137,33 +142,35 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
             />
             <label className="flex items-center gap-1.5 text-xs text-text-secondary">
               <input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} className="h-3.5 w-3.5 accent-teal" />
-              Repeat weekly
+              {t.repeatWeekly}
             </label>
           </div>
           {recurring && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-text-muted">on</span>
+              <span className="text-xs text-text-muted">{t.on}</span>
               <select
                 value={weekday}
                 onChange={(e) => setWeekday(Number.parseInt(e.target.value, 10))}
-                aria-label="Weekday"
+                aria-label={t.weekday}
                 className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
               >
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+                {t.weekdays.map((d, i) => (
                   <option key={d} value={i}>{d}</option>
                 ))}
               </select>
-              <span className="text-xs text-text-muted">for</span>
-              <input
-                type="number"
-                min={1}
-                max={52}
-                value={weeks}
-                onChange={(e) => setWeeks(e.target.value)}
-                aria-label="Weeks"
-                className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
-              />
-              <span className="text-xs text-text-muted">weeks</span>
+              <span className="text-xs text-text-muted">{t.forWord}</span>
+              <span className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={52}
+                  value={weeks}
+                  onChange={(e) => setWeeks(e.target.value)}
+                  aria-label={t.weeksLabel}
+                  className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+                />
+                <span className="text-xs text-text-muted">{t.weeksUnit}</span>
+              </span>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
@@ -173,9 +180,9 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
               disabled={busy !== null}
               className="oui-button oui-button-primary"
             >
-              {busy === "schedule" ? "Scheduling…" : recurring ? "Add weekly" : "Add to calendar"}
+              {busy === "schedule" ? t.scheduling : recurring ? t.addWeekly : t.addToCalendar}
             </button>
-            <span className="text-xs text-text-muted">Sync the routine first if you haven&apos;t.</span>
+            <span className="text-xs text-text-muted">{t.syncFirst}</span>
           </div>
         </div>
       )}
@@ -208,6 +215,7 @@ interface BulkState {
  * Sync, Schedule or Sync all, and says why in one line.
  */
 export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedIds?: string[]; readOnly?: boolean }) {
+  const t = training[useLanguage()];
   const onGarmin = new Set(syncedIds);
   const router = useRouter();
   const [phase, setPhase] = useState<"loading" | "ready">("loading");
@@ -277,9 +285,9 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
     <section className="mb-8">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-text">Your Hevy routines</h2>
+          <h2 className="text-lg font-semibold text-text">{t.yourRoutines}</h2>
           {readOnly && (
-            <p className="mt-0.5 text-xs text-text-muted">Read-only: strict in-place mode refuses routine syncs and schedules.</p>
+            <p className="mt-0.5 text-xs text-text-muted">{t.readOnly}</p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -288,8 +296,8 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search"
-              aria-label="Search routines"
+              placeholder={t.search}
+              aria-label={t.searchRoutines}
               className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />
           )}
@@ -300,7 +308,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
                 onClick={() => { stopRef.current = true; }}
                 className="oui-button oui-button-tonal"
               >
-                Stop
+                {t.stop}
               </button>
             ) : !confirmAll ? (
               <button
@@ -308,16 +316,16 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
                 onClick={() => setConfirmAll(true)}
                 className="oui-button oui-button-primary"
               >
-                Sync all
+                {t.syncAll}
               </button>
             ) : (
-              <span className="flex items-center gap-2">
-                <span className="text-xs text-text-muted">Sync {filtered.length} to Garmin?</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-text-muted">{t.syncCountQuestion(filtered.length)}</span>
                 <button type="button" onClick={syncAll} className="oui-button oui-button-primary">
-                  Start
+                  {t.start}
                 </button>
                 <button type="button" onClick={() => setConfirmAll(false)} className="oui-button oui-button-text">
-                  Cancel
+                  {t.cancel}
                 </button>
               </span>
             ))}
@@ -327,32 +335,31 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
       {bulk && (
         <div className="mb-3" aria-live="polite">
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
-            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label="Routine sync progress" aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
+            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label={t.progressLabel} aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
           </div>
           <p className="mt-1.5 text-xs text-text-secondary tabular-nums">
-            {bulk.done ? "Done\u00a0— " : "Syncing\u00a0— "}
-            <span className="text-success">{bulk.synced} synced</span>
-            {bulk.failed > 0 && <span className="text-danger">&nbsp;· {bulk.failed} failed</span>}
-            {" of "}
-            {bulk.total}
+            {bulk.done ? t.bulkDone : t.bulkRunning}
+            <span className="whitespace-nowrap text-success">{t.bulkSynced(bulk.synced)}</span>
+            {bulk.failed > 0 && <span className="text-danger">&nbsp;· {t.bulkFailed(bulk.failed)}</span>}
+            {t.bulkTotal(bulk.total)}
           </p>
         </div>
       )}
       {phase === "loading" ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          Loading routines from Hevy…
+          {t.loadingRoutines}
         </div>
       ) : routines.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
           {demo
-            ? "The demo is not connected to a Hevy account, so there is nothing live to list here. The routines synced to Garmin are below."
+            ? t.demoNoRoutines
             : note
-              ? `Couldn't load routines: ${note}`
-              : "No routines found in Hevy."}
+              ? t.loadFailed(note)
+              : t.noRoutinesInHevy}
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          No routines match “{query}”.
+          {t.noMatch(query)}
         </div>
       ) : (
         <>
@@ -362,7 +369,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
             ))}
           </ul>
           <p className="mt-2 text-xs text-text-muted tabular-nums">
-            {filtered.length} of {routines.length} routine{routines.length === 1 ? "" : "s"}
+            {t.shownOfTotal(filtered.length, routines.length)}
           </p>
         </>
       )}

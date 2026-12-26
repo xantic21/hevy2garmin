@@ -10,8 +10,13 @@ import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
+import { requestLanguage } from "@/lib/i18n/server";
+import { training } from "@/lib/i18n/training";
+import type { Language } from "@/lib/language";
 
-export const metadata: Metadata = { title: "Routines" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: training[await requestLanguage()].routinesTitle };
+}
 
 import { connection } from "next/server";
 
@@ -120,13 +125,14 @@ async function loadRoutines(): Promise<RoutinesData> {
 }
 
 
-function StatusPill({ status }: { status: string }) {
+function StatusPill({ status, language }: { status: string; language: Language }) {
+  const t = training[language];
   const map: Record<string, { cls: string; label: string }> = {
-    success: { cls: "bg-success/15 text-success", label: "Synced" },
-    failed: { cls: "bg-danger/15 text-danger", label: "Failed" },
-    skipped: { cls: "bg-surface-active text-text-muted", label: "Skipped" },
+    success: { cls: "bg-success/15 text-success", label: t.statusSynced },
+    failed: { cls: "bg-danger/15 text-danger", label: t.statusFailed },
+    skipped: { cls: "bg-surface-active text-text-muted", label: t.statusSkipped },
   };
-  const s = map[status] ?? { cls: "bg-surface-active text-text-secondary", label: status };
+  const s = map[status] ?? { cls: "bg-surface-active text-text-secondary", label: t.statusOther(status) };
   return (
     <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${s.cls}`}>
       {s.label}
@@ -146,7 +152,9 @@ function StatCard({ label, value }: { label: string; value: number }) {
 export default async function RoutinesPage() {
   if (!demoMode()) await connection();
   const data = await loadRoutines();
-  if (data.dbDown) return <DatabaseDownPage title="Routines" />;
+  const language = await requestLanguage();
+  const t = training[language];
+  if (data.dbDown) return <DatabaseDownPage title={t.routinesTitle} />;
   // Strict mode refuses every routine write (sync, schedule, unschedule, remove; 423 in the
   // proxy and in each route), so the page offers none of them: it lists, read-only.
   const strict = strictModeActive();
@@ -154,21 +162,19 @@ export default async function RoutinesPage() {
   return (
     <main className="oui-page max-w-5xl">
       <header className="mb-4">
-        <h1 className="oui-title">Routines</h1>
+        <h1 className="oui-title">{t.routinesTitle}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Hevy routines synced to Garmin as planned workouts.
+          {t.routinesIntro}
         </p>
       </header>
 
       {strict ? (
         <div role="note" className="oui-card mb-6 border-warm-dim/60 bg-warm-bg text-sm text-text">
-          Strict in-place mode: routines are listed, but nothing is created, scheduled or removed on Garmin from here.
-          Routine writes are a separate path that is not qualified for this deployment.
+          {t.routinesStrictNote}
         </div>
       ) : (
         <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-          Sync a Hevy routine to Garmin as a planned workout and add it to a
-          calendar date. Synced routines are listed below.
+          {t.routinesHelp}
         </div>
       )}
 
@@ -181,49 +187,49 @@ export default async function RoutinesPage() {
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
-          No database is configured (DATABASE_URL is unset). Showing empty state.
+          {t.noDatabase}
         </div>
       )}
 
       <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-4">
-        <StatCard label="Synced routines" value={data.total} />
-        <StatCard label="With a schedule" value={data.scheduled} />
+        <StatCard label={t.syncedRoutines} value={data.total} />
+        <StatCard label={t.withSchedule} value={data.scheduled} />
       </div>
 
       {data.rows.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-8 text-center">
           <p className="text-sm font-medium text-text-secondary">
-            No routines synced yet.
+            {t.noRoutinesSynced}
           </p>
           <p className="mt-1 text-xs text-text-muted">
             {strict
-              ? "Routines synced to Garmin before strict mode would be listed here."
-              : "Routine → Garmin planned-workout sync runs from the pipeline; synced routines will appear here."}
+              ? t.noRoutinesStrict
+              : t.noRoutinesPipeline}
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Routines">
+        <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label={t.routinesTitle}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-                <th className="px-4 py-2 font-medium">Routine</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium">Garmin workout</th>
-                <th className="px-4 py-2 font-medium">Scheduled</th>
-                <th className="px-4 py-2 font-medium">Synced</th>
+                <th className="px-4 py-2 font-medium">{t.colRoutine}</th>
+                <th className="px-4 py-2 font-medium">{t.colStatus}</th>
+                <th className="px-4 py-2 font-medium">{t.colGarminWorkout}</th>
+                <th className="px-4 py-2 font-medium">{t.colScheduled}</th>
+                <th className="px-4 py-2 font-medium">{t.colSynced}</th>
                 {/* Labelled for screen readers without an sr-only span: that is absolutely
                     positioned, escapes the table's scroll box and widened the whole page. */}
-                {!strict && <th className="px-4 py-2 font-medium" aria-label="Remove" />}
+                {!strict && <th className="px-4 py-2 font-medium" aria-label={t.colRemove} />}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {data.rows.map((r) => (
                 <tr key={r.hevy_routine_id}>
                   <td className="px-4 py-2 font-medium text-text" data-user-title>
-                    {r.title || "Untitled routine"}
+                    {r.title || t.untitledRoutine}
                   </td>
                   <td className="px-4 py-2">
-                    <StatusPill status={r.status} />
+                    <StatusPill status={r.status} language={language} />
                   </td>
                   <td className="px-4 py-2 tabular-nums text-text-secondary">
                     {r.garmin_workout_id || "—"}
@@ -232,11 +238,11 @@ export default async function RoutinesPage() {
                     <RoutineSchedules hevyRoutineId={r.hevy_routine_id} entries={r.schedules} readOnly={strict} />
                   </td>
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-muted">
-                    {formatDate(r.synced_at, data.timeZone, "dateTimeYear")}
+                    {formatDate(r.synced_at, data.timeZone, "dateTimeYear", "—", language)}
                   </td>
                   {!strict && (
                     <td className="px-4 py-2 text-right">
-                      <RoutineRemove hevyRoutineId={r.hevy_routine_id} title={r.title || "this routine"} />
+                      <RoutineRemove hevyRoutineId={r.hevy_routine_id} title={r.title || t.thisRoutine} />
                     </td>
                   )}
                 </tr>

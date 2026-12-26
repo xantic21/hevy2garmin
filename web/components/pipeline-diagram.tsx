@@ -11,6 +11,8 @@
  *   matched to the workout, its calories computed, and fed back into the FIT.
  */
 import { withBasePath } from "@/lib/base-path";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { formatDisplayNumber, type Language } from "@/lib/language";
 
 interface Stage {
   key: string;
@@ -23,31 +25,32 @@ interface Stage {
   titleVar: string; // fill for the title text
 }
 
-const STAGES: Stage[] = [
-  { key: "hevy", x: 8, w: 188, title: "Hevy", sub: "Fetch your workout", cls: "pl-teal", titleVar: "var(--color-teal-light)" },
-  { key: "map", x: 224, w: 188, title: "Map exercises", sub: "", dynamic: true, cls: "pl-warm", titleVar: "var(--color-warm-light)" },
-  { key: "fit", x: 440, w: 188, title: "Generate FIT", sub: "sets\u00a0· reps\u00a0· HR\u00a0· calories", cls: "pl-success", titleVar: "var(--color-success)" },
-  { key: "garmin", x: 656, w: 188, title: "Garmin", sub: "Upload activity", cls: "pl-tealL", titleVar: "var(--color-teal-light)" },
+const stages = (t: (typeof dashboard)[Language]): Stage[] => [
+  { key: "hevy", x: 8, w: 188, title: "Hevy", sub: t.stageFetch, cls: "pl-teal", titleVar: "var(--color-teal-light)" },
+  { key: "map", x: 224, w: 188, title: t.stageMap, sub: "", dynamic: true, cls: "pl-warm", titleVar: "var(--color-warm-light)" },
+  { key: "fit", x: 440, w: 188, title: t.stageFit, sub: t.stageFitSub, cls: "pl-success", titleVar: "var(--color-success)" },
+  { key: "garmin", x: 656, w: 188, title: "Garmin", sub: t.stageUpload, cls: "pl-tealL", titleVar: "var(--color-teal-light)" },
 ];
 
-export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
-  const mapSub = `${(mappingCount ?? 433).toLocaleString()} mappings`;
+export function PipelineDiagram({ mappingCount, language = "en" }: { mappingCount?: number; language?: Language }) {
+  const t = dashboard[language];
+  const mapSub = t.mappings(formatDisplayNumber(mappingCount ?? 433, language));
 
   return (
     <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-4">
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-text-muted" aria-hidden="true">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
         </svg>
-        <h3 className="text-sm font-semibold text-text">Pipeline</h3>
-        <span className="text-xs text-text-muted">— how a workout reaches Garmin</span>
+        <h3 className="text-sm font-semibold text-text">{t.pipeline}</h3>
+        <span className="text-xs text-text-muted">{t.pipelineSubtitle}</span>
       </div>
 
-      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Pipeline diagram">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.pipelineRegion}>
         <svg
           viewBox="0 0 852 352"
           role="img"
-          aria-label="Hevy fetches the workout, exercises are mapped to Garmin FIT categories, a FIT file is generated with heart-rate and calories, and it is uploaded to Garmin. In a loop, Garmin's daily heart-rate is matched to the workout and its calories are computed, feeding back into the FIT."
+          aria-label={t.pipelineDescription}
           className="block h-auto w-full min-w-[800px]"
           style={{ fontFamily: "inherit" }}
         >
@@ -106,7 +109,7 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
           </g>
 
           {/* top-row stage cards */}
-          {STAGES.map((s) => (
+          {stages(t).map((s) => (
             <g key={s.key} className={s.cls}>
               <rect x={s.x} y="76" width={s.w} height="88" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.55" />
               <rect x={s.x} y="76" width={s.w} height="88" rx="16" fill="currentColor" opacity="0.07" />
@@ -121,16 +124,16 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
           {/* Fetch HR data (teal-light, dashed, under Garmin) */}
           <g className="pl-tealL">
             <rect x="656" y="262" width="188" height="76" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.4" strokeDasharray="7 4" />
-            <text x="750" y="296" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="var(--color-teal-light)">Fetch HR data</text>
-            <text x="750" y="316" textAnchor="middle" fontSize="13" className="pl-sub">Daily watch monitoring</text>
+            <text x="750" y="296" textAnchor="middle" fontSize="14.5" fontWeight="600" fill="var(--color-teal-light)">{t.fetchHr}</text>
+            <text x="750" y="316" textAnchor="middle" fontSize="13" className="pl-sub">{t.dailyMonitoring}</text>
           </g>
 
           {/* Match HR & calories (danger, under Generate FIT) */}
           <g className="pl-danger">
             <rect x="440" y="262" width="188" height="76" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.5" />
             <rect x="440" y="262" width="188" height="76" rx="16" fill="currentColor" opacity="0.06" />
-            <text x="534" y="296" textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--color-danger)">Match HR &amp; calories</text>
-            <text x="534" y="316" textAnchor="middle" fontSize="13" className="pl-sub">~90 bpm fallback</text>
+            <text x="534" y="296" textAnchor="middle" fontSize="14" fontWeight="600" fill="var(--color-danger)">{t.matchHr}</text>
+            <text x="534" y="316" textAnchor="middle" fontSize="13" className="pl-sub">{t.fallback}</text>
           </g>
         </svg>
       </div>
@@ -138,15 +141,15 @@ export function PipelineDiagram({ mappingCount }: { mappingCount?: number }) {
       {/* legend */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal" /> Workout data
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-teal" /> {t.legendData}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-danger" /> Heart-rate enrichment
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-danger" /> {t.legendHr}
         </span>
         <span>
-          Runs when HR fusion is on&nbsp;— toggle it in{" "}
+          {t.runsWhen}
           <a href={withBasePath("/settings")} className="text-teal underline">
-            Settings
+            {t.settings}
           </a>
           .
         </span>

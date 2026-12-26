@@ -4,8 +4,11 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { withBasePath } from "@/lib/base-path";
 import { safeNext } from "@/lib/safe-next";
+import { useLanguage } from "@/components/language-provider";
+import { access } from "@/lib/i18n/access";
 
 function LoginForm() {
+  const t = access[useLanguage()];
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,11 +35,11 @@ function LoginForm() {
       } else {
         // Server message covers both "Incorrect password" and the rate-limit
         // "Too many attempts. Try again in …" cooldown (HTTP 429).
-        setError(data.error ?? "Incorrect password");
+        setError(data.error ?? t.incorrectPassword);
         setLoading(false);
       }
     } catch {
-      setError("Something went wrong. Try again.");
+      setError(t.loginError);
       setLoading(false);
     }
   }
@@ -46,11 +49,11 @@ function LoginForm() {
       {/* The product name stands above the title: as the title it would not fit
           a narrow screen at large text without being divided. */}
       <p className="mb-1 text-base font-semibold text-text-secondary">hevy2garmin</p>
-      <h1 className="oui-title mb-1">Sign in</h1>
-      <p className="mb-6 text-sm text-text-secondary">Enter your dashboard password.</p>
+      <h1 className="oui-title mb-1">{t.loginTitle}</h1>
+      <p className="mb-6 text-sm text-text-secondary">{t.loginIntro}</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label htmlFor="login-password" className="text-sm font-semibold text-text">
-          Password
+          {t.password}
         </label>
         <input
           id="login-password"
@@ -73,7 +76,7 @@ function LoginForm() {
           disabled={loading || password.length === 0}
           className="oui-button oui-button-primary"
         >
-          {loading ? "Signing in…" : "Sign in"}
+          {loading ? t.signingIn : t.signIn}
         </button>
       </form>
     </main>

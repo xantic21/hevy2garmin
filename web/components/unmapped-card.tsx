@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { GENERIC_SUBCATEGORY } from "@/lib/garmin-categories";
+import { useLanguage } from "@/components/language-provider";
+import { mappings } from "@/lib/i18n/mappings";
+import { formatDisplayNumber } from "@/lib/language";
 
 interface CategoryOption {
   id: number;
@@ -23,6 +26,8 @@ interface Unmapped {
  */
 export function UnmappedCard({ categories }: { categories: CategoryOption[] }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = mappings[language];
   const [phase, setPhase] = useState<"loading" | "ready">("loading");
   const [items, setItems] = useState<Unmapped[]>([]);
 
@@ -51,10 +56,10 @@ export function UnmappedCard({ categories }: { categories: CategoryOption[] }) {
           <line x1="12" y1="9" x2="12" y2="13" />
           <line x1="12" y1="17" x2="12.01" y2="17" />
         </svg>
-        <h2 className="text-sm font-semibold text-warm">{items.length} unmapped exercise{items.length === 1 ? "" : "s"}</h2>
+        <h2 className="text-sm font-semibold text-warm">{t.unmappedHeading(items.length, formatDisplayNumber(items.length, language))}</h2>
       </div>
       <p className="mb-3 text-xs text-text-muted">
-        Unmapped exercises stop a strict sync. Pick a category. Use 65535 for its generic label.
+        {t.unmappedHint}
       </p>
       <ul className="space-y-2">
         {items.map((it) => (
@@ -74,6 +79,8 @@ export function UnmappedRow({
   categories: CategoryOption[];
   onMapped: () => void;
 }) {
+  const language = useLanguage();
+  const t = mappings[language];
   const [category, setCategory] = useState(categories[0]?.id ?? 0);
   const [sub, setSub] = useState(String(GENERIC_SUBCATEGORY));
   const [busy, setBusy] = useState(false);
@@ -91,7 +98,7 @@ export function UnmappedRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       setDone(true);
@@ -110,12 +117,12 @@ export function UnmappedRow({
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full min-w-0">
           <div className="break-words text-sm font-medium text-text" data-user-title>{item.name}</div>
-          <div className="text-xs text-text-muted">{item.count}× in recent workouts</div>
+          <div className="text-xs text-text-muted">{t.inRecent(formatDisplayNumber(item.count, language))}</div>
         </div>
         <select
           value={category}
           onChange={(e) => setCategory(Number.parseInt(e.target.value, 10))}
-          aria-label={`Category for ${item.name}`}
+          aria-label={t.categoryFor(item.name)}
           className="max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         >
           {categories.map((c) => (
@@ -129,7 +136,7 @@ export function UnmappedRow({
           min={0}
           value={sub}
           onChange={(e) => setSub(e.target.value)}
-          aria-label={`Sub ID for ${item.name}`}
+          aria-label={t.subIdFor(item.name)}
           className="w-[calc(6ch+4rem)] max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         />
         <button
@@ -138,7 +145,7 @@ export function UnmappedRow({
           disabled={busy}
           className="oui-button oui-button-primary"
         >
-          {busy ? "…" : "Map"}
+          {busy ? "…" : t.map}
         </button>
       </div>
       {error && (

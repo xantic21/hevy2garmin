@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { access } from "@/lib/i18n/access";
 
 /**
  * Sessions & Security card for the settings page. "Sign out everywhere" bumps
@@ -11,6 +13,7 @@ import { withBasePath } from "@/lib/base-path";
  * by an inline confirmation.
  */
 export function SessionsCard() {
+  const t = access[useLanguage()];
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,7 +26,7 @@ export function SessionsCard() {
       const res = await fetch(withBasePath("/api/logout-all"), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ?? t.requestFailed(res.status));
         return;
       }
       router.push("/login");
@@ -39,10 +42,9 @@ export function SessionsCard() {
     <div className="rounded-xl border border-border bg-surface-elevated p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-text">Sessions &amp; security</h3>
+          <h3 className="text-sm font-semibold text-text">{t.sessionsTitle}</h3>
           <p className="mt-0.5 text-xs text-text-muted">
-            This device is signed in. Sign out everywhere to revoke every device&apos;s
-            session (e.g. after losing a device).
+            {t.sessionsText}
           </p>
         </div>
         {!confirming ? (
@@ -51,18 +53,18 @@ export function SessionsCard() {
             onClick={() => setConfirming(true)}
             className="oui-button oui-button-tonal"
           >
-            Sign out everywhere
+            {t.signOutEverywhere}
           </button>
         ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-text-muted">Sign out all devices?</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-text-muted">{t.signOutAllQuestion}</span>
             <button
               type="button"
               onClick={signOutAll}
               disabled={busy}
               className="oui-button oui-button-danger"
             >
-              {busy ? "Signing out…" : "Confirm"}
+              {busy ? t.signingOut : t.confirm}
             </button>
             <button
               type="button"
@@ -70,7 +72,7 @@ export function SessionsCard() {
               disabled={busy}
               className="oui-button oui-button-text"
             >
-              Cancel
+              {t.cancel}
             </button>
           </div>
         )}

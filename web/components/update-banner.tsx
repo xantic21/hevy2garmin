@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import type { UpdateBanner as Banner } from "@/lib/update-check";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { useLanguage } from "@/components/language-provider";
+import { formatDisplayNumber } from "@/lib/language";
 
 /**
  * The dashboard's "update available" banner for a fork (#749).
@@ -87,6 +90,8 @@ export function UpdateBannerView({
   onUpdate?: () => void;
   onDismiss: () => void;
 }) {
+  const language = useLanguage();
+  const t = dashboard[language];
   const n = banner.behindBy ?? 0;
   const offerUpdate = banner.canUpdate && (phase === "idle" || phase === "requesting" || phase === "failed");
   return (
@@ -94,56 +99,65 @@ export function UpdateBannerView({
       <p className="min-w-0 flex-1 basis-full text-sm text-text sm:basis-60">
         {/* Already in sync, "Update available" and See what's new would contradict the line below. */}
         {phase === "up-to-date" ? null : banner.kind === "behind" ? (
-          <>Update available: {n} new {n === 1 ? "change" : "changes"} since your version.</>
+          <>{t.updateAvailable(n, formatDisplayNumber(n, language))}</>
         ) : (
           <>
-            An update is available. Your fork was made before this project&apos;s history was rewritten, so update it on
-            GitHub: <a href={banner.forkUrl} className={link}>open your fork</a> and follow{" "}
-            <a href={banner.docsUrl} className={link}>the update steps</a>.
+            {t.rewrittenIntro}
+            <a href={banner.forkUrl} className={link}>{t.rewrittenOpenFork}</a>
+            {t.andFollow}
+            <a href={banner.docsUrl} className={link}>{t.updateSteps}</a>.
           </>
         )}
         {phase === "started" && (
           <span className="mt-1 block text-text-secondary" role="status">
-            Updating… your dashboard will reload with the new version in about a minute.
+            {t.updatingReload}
           </span>
         )}
         {phase === "up-to-date" && (
           <span className="block text-text-secondary" role="status">
-            Your fork is already up to date (a new deployment may still be on its way).
+            {t.upToDate}
           </span>
         )}
         {phase === "cannot-merge" && (
           <span className="mt-1 block text-warm" role="alert">
-            GitHub can&apos;t update your fork automatically. <a href={banner.forkUrl} className={link}>Open your fork</a>{" "}
-            and follow <a href={banner.docsUrl} className={link}>the update steps</a>.
+            {t.cannotMerge}
+            <a href={banner.forkUrl} className={link}>{t.cannotMergeOpenFork}</a>
+            {t.andFollow}
+            <a href={banner.docsUrl} className={link}>{t.updateSteps}</a>.
           </span>
         )}
         {phase === "token" && (
           <span className="mt-1 block text-warm" role="alert">
-            The saved GitHub token can&apos;t sync your fork. It needs the <code>repo</code> scope, and{" "}
-            <code>workflow</code> when the update changes <code>.github/workflows/</code>. Replace it in{" "}
-            <a href={withBasePath("/settings")} className={link}>Settings</a>.
+            {t.tokenBeforeRepo}
+            <code>repo</code>
+            {t.tokenBeforeWorkflow}
+            <code>workflow</code>
+            {t.tokenBeforePath}
+            <code>.github/workflows/</code>
+            {t.tokenBeforeSettings}
+            <a href={withBasePath("/settings")} className={link}>{t.settings}</a>.
           </span>
         )}
         {phase === "failed" && (
           <span className="mt-1 block text-warm" role="alert">
-            The update didn&apos;t start. Try again, or use Sync fork on <a href={banner.forkUrl} className={link}>your fork</a>.
+            {t.updateFailed}
+            <a href={banner.forkUrl} className={link}>{t.yourFork}</a>.
           </span>
         )}
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {offerUpdate && (
           <button type="button" onClick={onUpdate} disabled={phase === "requesting"} className={button}>
-            {phase === "requesting" ? "Updating…" : "Update now"}
+            {phase === "requesting" ? t.updating : t.updateNow}
           </button>
         )}
         {banner.kind === "behind" && banner.compareUrl && phase !== "up-to-date" && (
           <a href={banner.compareUrl} className={`text-xs ${link}`}>
-            See what&apos;s new
+            {t.whatsNew}
           </a>
         )}
         <button type="button" onClick={onDismiss} className="oui-button oui-button-text">
-          Dismiss
+          {t.dismiss}
         </button>
       </div>
     </div>

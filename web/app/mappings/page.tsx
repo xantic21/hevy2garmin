@@ -12,11 +12,16 @@ import {
 import { DeleteMappingButton, MappingForm } from "@/components/mapping-form";
 import { MappingsTable } from "@/components/mappings-table";
 import { UnmappedCard } from "@/components/unmapped-card";
+import { requestLanguage } from "@/lib/i18n/server";
+import { mappings } from "@/lib/i18n/mappings";
+import { formatDisplayNumber } from "@/lib/language";
 
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-export const metadata: Metadata = { title: "Exercise mappings" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: mappings[await requestLanguage()].title };
+}
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -79,23 +84,22 @@ async function loadMappings(): Promise<MappingsData> {
 export default async function MappingsPage() {
   if (!demoMode()) await connection();
   const data = await loadMappings();
-  if (data.dbDown) return <DatabaseDownPage title="Exercise mappings" />;
+  const language = await requestLanguage();
+  const t = mappings[language];
+  if (data.dbDown) return <DatabaseDownPage title={t.title} />;
 
   return (
     <main className="oui-page max-w-5xl">
       <header className="mb-6">
-        <h1 className="oui-title">Exercise mappings</h1>
+        <h1 className="oui-title">{t.title}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          {data.builtin.length} Hevy exercises mapped to Garmin FIT categories.
-          When a workout syncs, each exercise is translated so it displays
-          correctly in Garmin Connect.
+          {t.intro(formatDisplayNumber(data.builtin.length, language))}
         </p>
       </header>
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
-          No database is configured (DATABASE_URL is unset). Custom mappings are
-          unavailable; the built-in map below still works.
+          {t.noDatabase}
         </div>
       )}
 
@@ -105,16 +109,14 @@ export default async function MappingsPage() {
       {/* Add a custom mapping */}
       <section className="mb-8" id="mapping-form">
         <h2 className="mb-3 text-lg font-semibold text-text">
-          Add a custom mapping
+          {t.addHeading}
         </h2>
         <div className="rounded-xl border border-border bg-surface-elevated p-4">
           <Suspense fallback={null}>
             <MappingForm categories={CATEGORY_OPTIONS} />
           </Suspense>
           <p className="mt-3 text-xs text-text-muted">
-            A custom mapping overrides the built-in map for that exact Hevy
-            exercise name. Sub ID 65535 uses the category&apos;s generic label.
-            Sub ID 0 is a specific exercise code, not a generic placeholder.
+            {t.addHint}
           </p>
         </div>
       </section>
@@ -122,11 +124,11 @@ export default async function MappingsPage() {
       {/* Custom mappings */}
       <section className="mb-8">
         <h2 className="mb-3 text-lg font-semibold text-text">
-          Your custom mappings ({data.custom.length})
+          {t.yours(formatDisplayNumber(data.custom.length, language))}
         </h2>
         {data.custom.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-            No custom mappings yet. Add one above to override a built-in mapping.
+            {t.none}
           </div>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">
@@ -140,8 +142,7 @@ export default async function MappingsPage() {
                     {m.hevy_name}
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
-                    {categoryName(m.category)}&nbsp;· cat {m.category}&nbsp;· sub{" "}
-                    {m.subcategory}
+                    {categoryName(m.category)}&nbsp;· {t.codes(m.category, m.subcategory)}
                   </div>
                 </div>
                 <DeleteMappingButton hevyName={m.hevy_name} />
@@ -153,7 +154,7 @@ export default async function MappingsPage() {
 
       {/* Full mapping table (built-in + custom, searchable) */}
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-text">All mappings</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.all}</h2>
         <MappingsTable
           builtin={data.builtin}
           custom={data.custom.map((m) => ({

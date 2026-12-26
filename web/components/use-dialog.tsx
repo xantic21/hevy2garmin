@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/components/language-provider";
+import { strict } from "@/lib/i18n/strict";
+
+/** A date such as 2026-01-01 (with or without its time) stays on one line. */
+export function keepDates(text: string): React.ReactNode {
+  return text.split(/(\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?)/).map((part, i) =>
+    i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : <Fragment key={i}>{part}</Fragment>,
+  );
+}
 
 export interface DialogRequest {
   title: string;
@@ -40,6 +49,7 @@ export function useDialog(): [React.ReactNode, (request: DialogRequest) => Promi
 }
 
 export function Dialog({ request, onClose }: { request: DialogRequest; onClose: (value: string | null) => void }) {
+  const t = strict[useLanguage()];
   const ref = useRef<HTMLDialogElement>(null);
   const [value, setValue] = useState("");
 
@@ -73,7 +83,7 @@ export function Dialog({ request, onClose }: { request: DialogRequest; onClose: 
       >
         <h2 id="dialog-title" className="t-headline text-text">{request.title}</h2>
         <p id="dialog-text" className="mt-2 whitespace-pre-line break-words text-base text-text-secondary">
-          {request.text}
+          {keepDates(request.text)}
           {request.name && <span className="block" data-outside-text>{request.name}</span>}
         </p>
         {request.field && (
@@ -93,7 +103,7 @@ export function Dialog({ request, onClose }: { request: DialogRequest; onClose: 
         )}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button type="button" className="oui-button oui-button-text" onClick={() => onClose(null)}>
-            Cancel
+            {t.cancel}
           </button>
           <button type="submit" className={`oui-button ${request.danger ? "oui-button-danger" : "oui-button-primary"}`}>
             {request.confirmLabel}

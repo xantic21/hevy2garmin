@@ -60,6 +60,6 @@ describe("the settings page", () => {
   it("points to Setup for connecting instead of promising a later phase", () => {
     const settings = readFileSync(join(__dirname, "../app/settings/page.tsx"), "utf8");
     expect(settings).not.toMatch(/later phase/);
-    expect(settings).toMatch(/<Link href="\/setup"[^>]*>\s*Setup\s*<\/Link>/);
+    expect(settings).toMatch(/<Link href="\/setup"[^>]*>\s*\{common\[language\]\.setup\}\s*<\/Link>/);
   });
 });
