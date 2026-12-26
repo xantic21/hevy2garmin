@@ -20,14 +20,14 @@ not a release, deployment or device/Garmin acceptance record.
   `tests/test_mapper.py` fails on a name outside the pinned copy
   `tests/fixtures/garmin_listed_exercises.json`.
 - 97 standard names corrected; 361 retained. 428 existing global template
-  IDs checked; 87 pairs changed with their titles, 338 unchanged. No keys or IDs
+  IDs checked; 88 pairs changed with their titles, 340 unchanged. No keys or IDs
   added or deleted, no normalized-key collisions. The 30 standard names lacking
   a committed global template ID are not new claims about current Hevy coverage.
 - No invalid catalog pair or duplicate name before/after. Two stale inline
   comments before, zero after. Candidate: 415 named exercises, 39 intentional
   category-only sentinel pairs (65535), four explicit UNKNOWN neck exercises.
   Those four are deliberately blocked by the strict engine.
-- 125 existing Python lookup fixture cases refreshed (24 outputs changed).
+- 125 existing Python lookup fixture cases refreshed (27 outputs changed).
   97 targeted semantic regression cases cover both language paths, the candidate
   FIT enum strings, synthetic strict payload encoding and override precedence.
   The generic warning and strict rejection of unsupported categories remain.
