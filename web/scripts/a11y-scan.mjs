@@ -235,8 +235,9 @@ async function textMatrix(browser, locale) {
     }
     await context.close();
   }
-  const states = await checkStates(browser, base, session, pages, locale);
-  console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
+  // The loading, error and offline states once, in German: its words are the longer ones.
+  const states = locale === "de-DE" ? await checkStates(browser, base, session, pages, locale) : { found: [], views: 0 };
+  if (states.views) console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
   report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
   console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);

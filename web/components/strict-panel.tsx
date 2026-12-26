@@ -465,7 +465,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{audit.window.start}</span>&nbsp;– <span className="whitespace-nowrap">{audit.window.end}</span>
+            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{audit.window.start}&nbsp;–</span> <span className="whitespace-nowrap">{audit.window.end}</span>
           </h3>
           <p className="t-caption text-text-muted">
             {t.auditMeta(audit.deleted, audit.reportSha256.slice(0, 12))}

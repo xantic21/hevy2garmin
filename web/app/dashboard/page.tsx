@@ -232,7 +232,7 @@ function StatCard({
 }) {
   return (
     <div className="rounded-xl bg-surface-elevated border border-border p-5">
-      <div className="hyphens-auto break-words text-xs uppercase tracking-wide text-text-muted">{label}</div>
+      <div className="break-words text-xs uppercase tracking-wide text-text-muted">{label}</div>
       <div className={`mt-1 text-3xl font-bold ${accent}`}>{value}</div>
     </div>
   );
