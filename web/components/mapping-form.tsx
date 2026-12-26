@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { GENERIC_SUBCATEGORY } from "@/lib/garmin-categories";
 import { useDialog } from "@/components/use-dialog";
 
 interface CategoryOption {
@@ -41,7 +42,7 @@ function MappingFormInner({ categories }: { categories: CategoryOption[] }) {
       categories={categories}
       editName={editName}
       initialCategory={editName && Number.isFinite(cat) ? cat : (categories[0]?.id ?? 0)}
-      initialSubcategory={editName && sub != null ? sub : "0"}
+      initialSubcategory={editName && sub != null ? sub : String(GENERIC_SUBCATEGORY)}
     />
   );
 }
@@ -80,7 +81,7 @@ function MappingFields({
         body: JSON.stringify({
           hevy_name: name,
           category,
-          subcategory: Number.parseInt(subcategory || "0", 10),
+          subcategory: Number.parseInt(subcategory || String(GENERIC_SUBCATEGORY), 10),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -92,7 +93,7 @@ function MappingFields({
         return;
       }
       setHevyName("");
-      setSubcategory("0");
+      setSubcategory(String(GENERIC_SUBCATEGORY));
       if (editName) router.replace("/mappings"); // clear the edit param
       router.refresh();
     } catch (err) {
@@ -109,7 +110,7 @@ function MappingFields({
           <span className="min-w-0 max-w-full">Overriding <span className="font-medium" data-outside-text>{editName}</span></span>
           <button
             type="button"
-            onClick={() => { setHevyName(""); setSubcategory("0"); setCategory(categories[0]?.id ?? 0); router.replace("/mappings"); }}
+            onClick={() => { setHevyName(""); setSubcategory(String(GENERIC_SUBCATEGORY)); setCategory(categories[0]?.id ?? 0); router.replace("/mappings"); }}
             className="underline hover:text-teal/80"
           >
             Clear

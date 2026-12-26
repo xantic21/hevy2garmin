@@ -1,0 +1,1456 @@
+[
+  {
+    "title": "Incline Bench Press (Smith Machine)",
+    "before": [
+      0,
+      8
+    ],
+    "pair": [
+      0,
+      10
+    ],
+    "category": "BENCH_PRESS",
+    "name": "INCLINE_SMITH_MACHINE_BENCH_PRESS",
+    "template_ids": [
+      "3A6FA3D1"
+    ]
+  },
+  {
+    "title": "Chest Press (Band)",
+    "before": [
+      0,
+      1
+    ],
+    "pair": [
+      22,
+      0
+    ],
+    "category": "PUSH_UP",
+    "name": "CHEST_PRESS_WITH_BAND",
+    "template_ids": [
+      "EAC7D9C5"
+    ]
+  },
+  {
+    "title": "Pike Pushup",
+    "before": [
+      22,
+      49
+    ],
+    "pair": [
+      22,
+      84
+    ],
+    "category": "PUSH_UP",
+    "name": "PIKE_PUSH_UP",
+    "template_ids": [
+      "0EFE8162"
+    ]
+  },
+  {
+    "title": "Bent Over Row (Band)",
+    "before": [
+      23,
+      0
+    ],
+    "pair": [
+      23,
+      36
+    ],
+    "category": "ROW",
+    "name": "ROW",
+    "template_ids": [
+      "EA820646"
+    ]
+  },
+  {
+    "title": "Bent Over Row (Dumbbell)",
+    "before": [
+      23,
+      2
+    ],
+    "pair": [
+      23,
+      47
+    ],
+    "category": "ROW",
+    "name": "BENT_OVER_ROW_WITH_DUMBELL",
+    "template_ids": [
+      "23E92538"
+    ]
+  },
+  {
+    "title": "Chest Supported Incline Row (Dumbbell)",
+    "before": [
+      23,
+      2
+    ],
+    "pair": [
+      23,
+      40
+    ],
+    "category": "ROW",
+    "name": "CHEST_SUPPORTED_DUMBBELL_ROW",
+    "template_ids": [
+      "914F3A96"
+    ]
+  },
+  {
+    "title": "Inverted Row",
+    "before": [
+      23,
+      10
+    ],
+    "pair": [
+      23,
+      35
+    ],
+    "category": "ROW",
+    "name": "INVERTED_ROW",
+    "template_ids": [
+      "425805F4"
+    ]
+  },
+  {
+    "title": "Pendlay Row (Barbell)",
+    "before": [
+      23,
+      65535
+    ],
+    "pair": [
+      23,
+      45
+    ],
+    "category": "ROW",
+    "name": "BARBELL_ROW",
+    "template_ids": [
+      "018ADC12"
+    ]
+  },
+  {
+    "title": "Seal Row (Barbell)",
+    "before": [
+      23,
+      65535
+    ],
+    "pair": [
+      23,
+      45
+    ],
+    "category": "ROW",
+    "name": "BARBELL_ROW",
+    "template_ids": []
+  },
+  {
+    "title": "Seal Row (Dumbbell)",
+    "before": [
+      23,
+      2
+    ],
+    "pair": [
+      23,
+      40
+    ],
+    "category": "ROW",
+    "name": "CHEST_SUPPORTED_DUMBBELL_ROW",
+    "template_ids": []
+  },
+  {
+    "title": "Chin Up",
+    "before": [
+      21,
+      3
+    ],
+    "pair": [
+      21,
+      39
+    ],
+    "category": "PULL_UP",
+    "name": "CHIN_UP",
+    "template_ids": [
+      "29083183"
+    ]
+  },
+  {
+    "title": "Chin Up (Assisted)",
+    "before": [
+      21,
+      3
+    ],
+    "pair": [
+      21,
+      39
+    ],
+    "category": "PULL_UP",
+    "name": "CHIN_UP",
+    "template_ids": [
+      "D23C609B"
+    ]
+  },
+  {
+    "title": "Chin Up (Weighted)",
+    "before": [
+      21,
+      4
+    ],
+    "pair": [
+      21,
+      41
+    ],
+    "category": "PULL_UP",
+    "name": "WEIGHTED_CHIN_UP",
+    "template_ids": [
+      "023943F1"
+    ]
+  },
+  {
+    "title": "Pull Up (Assisted)",
+    "before": [
+      21,
+      0
+    ],
+    "pair": [
+      21,
+      38
+    ],
+    "category": "PULL_UP",
+    "name": "PULL_UP",
+    "template_ids": [
+      "2C37EC5E"
+    ]
+  },
+  {
+    "title": "Shoulder Press (Dumbbell)",
+    "before": [
+      24,
+      15
+    ],
+    "pair": [
+      24,
+      24
+    ],
+    "category": "SHOULDER_PRESS",
+    "name": "DUMBBELL_SHOULDER_PRESS",
+    "template_ids": [
+      "878CD1D0"
+    ]
+  },
+  {
+    "title": "Standing Military Press (Barbell)",
+    "before": [
+      24,
+      14
+    ],
+    "pair": [
+      24,
+      25
+    ],
+    "category": "SHOULDER_PRESS",
+    "name": "MILITARY_PRESS",
+    "template_ids": [
+      "073032BB"
+    ]
+  },
+  {
+    "title": "Chest Supported Y Raise (Dumbbell)",
+    "before": [
+      14,
+      10
+    ],
+    "pair": [
+      25,
+      21
+    ],
+    "category": "SHOULDER_STABILITY",
+    "name": "WEIGHTED_INCLINE_Y_RAISE",
+    "template_ids": [
+      "F21D5693"
+    ]
+  },
+  {
+    "title": "Standing Y Raise (Cable)",
+    "before": [
+      14,
+      10
+    ],
+    "pair": [
+      14,
+      4
+    ],
+    "category": "LATERAL_RAISE",
+    "name": "CABLE_DIAGONAL_RAISE",
+    "template_ids": []
+  },
+  {
+    "title": "Front Raise (Dumbbell)",
+    "before": [
+      14,
+      10
+    ],
+    "pair": [
+      24,
+      28
+    ],
+    "category": "SHOULDER_PRESS",
+    "name": "DUMBBELL_FRONT_RAISE",
+    "template_ids": [
+      "8293E554"
+    ]
+  },
+  {
+    "title": "Lateral Raise (Dumbbell)",
+    "before": [
+      14,
+      11
+    ],
+    "pair": [
+      14,
+      34
+    ],
+    "category": "LATERAL_RAISE",
+    "name": "DUMBBELL_LATERAL_RAISE",
+    "template_ids": [
+      "422B08F1"
+    ]
+  },
+  {
+    "title": "Plate Front Raise",
+    "before": [
+      14,
+      16
+    ],
+    "pair": [
+      24,
+      23
+    ],
+    "category": "SHOULDER_PRESS",
+    "name": "WEIGHT_PLATE_FRONT_RAISE",
+    "template_ids": [
+      "DBF9273A"
+    ]
+  },
+  {
+    "title": "Chest Supported Reverse Fly (Dumbbell)",
+    "before": [
+      9,
+      5
+    ],
+    "pair": [
+      9,
+      10
+    ],
+    "category": "FLYE",
+    "name": "FACE_DOWN_INCLINE_REVERSE_FLYE",
+    "template_ids": [
+      "B582299E"
+    ]
+  },
+  {
+    "title": "Shoulder Extension",
+    "before": [
+      25,
+      3
+    ],
+    "pair": [
+      25,
+      65535
+    ],
+    "category": "SHOULDER_STABILITY",
+    "name": null,
+    "template_ids": []
+  },
+  {
+    "title": "Shoulder Taps",
+    "before": [
+      25,
+      3
+    ],
+    "pair": [
+      19,
+      94
+    ],
+    "category": "PLANK",
+    "name": "STRAIGHT_ARM_PLANK_WITH_SHOULDER_TOUCH",
+    "template_ids": [
+      "502FCE31"
+    ]
+  },
+  {
+    "title": "Upright Row (Cable)",
+    "before": [
+      26,
+      6
+    ],
+    "pair": [
+      26,
+      24
+    ],
+    "category": "SHRUG",
+    "name": "UPRIGHT_ROW",
+    "template_ids": [
+      "286C1D0B"
+    ]
+  },
+  {
+    "title": "Behind the Back Bicep Wrist Curl (Barbell)",
+    "before": [
+      7,
+      4
+    ],
+    "pair": [
+      7,
+      5
+    ],
+    "category": "CURL",
+    "name": "BARBELL_WRIST_CURL",
+    "template_ids": [
+      "DDB29047"
+    ]
+  },
+  {
+    "title": "Bicep Curl (Dumbbell)",
+    "before": [
+      7,
+      37
+    ],
+    "pair": [
+      7,
+      46
+    ],
+    "category": "CURL",
+    "name": "DUMBBELL_BICEPS_CURL",
+    "template_ids": [
+      "37FCC2BB"
+    ]
+  },
+  {
+    "title": "Concentration Curl",
+    "before": [
+      7,
+      37
+    ],
+    "pair": [
+      7,
+      44
+    ],
+    "category": "CURL",
+    "name": "ONE_ARM_CONCENTRATION_CURL",
+    "template_ids": [
+      "724CDE60"
+    ]
+  },
+  {
+    "title": "EZ Bar Biceps Curl",
+    "before": [
+      7,
+      19
+    ],
+    "pair": [
+      7,
+      38
+    ],
+    "category": "CURL",
+    "name": "STANDING_EZ_BAR_BICEPS_CURL",
+    "template_ids": [
+      "01A35BF9"
+    ]
+  },
+  {
+    "title": "Behind the Back Wrist Curl (Barbell)",
+    "before": [
+      7,
+      18
+    ],
+    "pair": [
+      7,
+      5
+    ],
+    "category": "CURL",
+    "name": "BARBELL_WRIST_CURL",
+    "template_ids": []
+  },
+  {
+    "title": "Seated Wrist Curl (Barbell)",
+    "before": [
+      7,
+      18
+    ],
+    "pair": [
+      7,
+      5
+    ],
+    "category": "CURL",
+    "name": "BARBELL_WRIST_CURL",
+    "template_ids": []
+  },
+  {
+    "title": "Single Arm Curl (Cable)",
+    "before": [
+      7,
+      7
+    ],
+    "pair": [
+      7,
+      8
+    ],
+    "category": "CURL",
+    "name": "CABLE_BICEPS_CURL",
+    "template_ids": [
+      "B33B526E"
+    ]
+  },
+  {
+    "title": "Zottman Curl (Dumbbell)",
+    "before": [
+      7,
+      42
+    ],
+    "pair": [
+      7,
+      45
+    ],
+    "category": "CURL",
+    "name": "STANDING_ZOTTMAN_BICEPS_CURL",
+    "template_ids": [
+      "123EE239"
+    ]
+  },
+  {
+    "title": "Seated Dip Machine",
+    "before": [
+      30,
+      2
+    ],
+    "pair": [
+      30,
+      42
+    ],
+    "category": "TRICEPS_EXTENSION",
+    "name": "TRICEPS_PRESS",
+    "template_ids": [
+      "5122E7D9"
+    ]
+  },
+  {
+    "title": "Seated Triceps Press",
+    "before": [
+      30,
+      20
+    ],
+    "pair": [
+      30,
+      42
+    ],
+    "category": "TRICEPS_EXTENSION",
+    "name": "TRICEPS_PRESS",
+    "template_ids": [
+      "234BC743"
+    ]
+  },
+  {
+    "title": "Reverse Grip Triceps Pushdown",
+    "before": [
+      30,
+      39
+    ],
+    "pair": [
+      30,
+      18
+    ],
+    "category": "TRICEPS_EXTENSION",
+    "name": "REVERSE_GRIP_TRICEPS_PRESSDOWN",
+    "template_ids": []
+  },
+  {
+    "title": "Belt Squat (Machine)",
+    "before": [
+      28,
+      61
+    ],
+    "pair": [
+      28,
+      62
+    ],
+    "category": "SQUAT",
+    "name": "WEIGHTED_SQUAT",
+    "template_ids": [
+      "3D1CDC75"
+    ]
+  },
+  {
+    "title": "Squat (Band)",
+    "before": [
+      28,
+      61
+    ],
+    "pair": [
+      28,
+      63
+    ],
+    "category": "SQUAT",
+    "name": "SQUATS_WITH_BAND",
+    "template_ids": [
+      "F1258206"
+    ]
+  },
+  {
+    "title": "Squat (Machine)",
+    "before": [
+      28,
+      61
+    ],
+    "pair": [
+      28,
+      62
+    ],
+    "category": "SQUAT",
+    "name": "WEIGHTED_SQUAT",
+    "template_ids": [
+      "CC35A01F"
+    ]
+  },
+  {
+    "title": "Curtsy Lunge (Dumbbell)",
+    "before": [
+      17,
+      21
+    ],
+    "pair": [
+      17,
+      87
+    ],
+    "category": "LUNGE",
+    "name": "WEIGHTED_CURTSY_LUNGE",
+    "template_ids": [
+      "D39EC9EB"
+    ]
+  },
+  {
+    "title": "Lateral Lunge",
+    "before": [
+      17,
+      32
+    ],
+    "pair": [
+      17,
+      61
+    ],
+    "category": "LUNGE",
+    "name": "SIDE_LUNGE",
+    "template_ids": [
+      "F2A37357"
+    ]
+  },
+  {
+    "title": "Overhead Dumbbell Lunge",
+    "before": [
+      17,
+      40
+    ],
+    "pair": [
+      17,
+      83
+    ],
+    "category": "LUNGE",
+    "name": "OVERHEAD_DUMBBELL_LUNGE",
+    "template_ids": [
+      "4C6721B9"
+    ]
+  },
+  {
+    "title": "Reverse Lunge (Dumbbell)",
+    "before": [
+      17,
+      21
+    ],
+    "pair": [
+      17,
+      82
+    ],
+    "category": "LUNGE",
+    "name": "DUMBBELL_REVERSE_LUNGE",
+    "template_ids": [
+      "FFDA283B"
+    ]
+  },
+  {
+    "title": "Split Squat (Dumbbell)",
+    "before": [
+      17,
+      28
+    ],
+    "pair": [
+      28,
+      28
+    ],
+    "category": "SQUAT",
+    "name": "DUMBBELL_SPLIT_SQUAT",
+    "template_ids": [
+      "20C1A3CB"
+    ]
+  },
+  {
+    "title": "Romanian Deadlift (Barbell)",
+    "before": [
+      8,
+      1
+    ],
+    "pair": [
+      8,
+      23
+    ],
+    "category": "DEADLIFT",
+    "name": "ROMANIAN_DEADLIFT",
+    "template_ids": [
+      "2B4B7310"
+    ]
+  },
+  {
+    "title": "Romanian Deadlift (Dumbbell)",
+    "before": [
+      8,
+      4
+    ],
+    "pair": [
+      8,
+      23
+    ],
+    "category": "DEADLIFT",
+    "name": "ROMANIAN_DEADLIFT",
+    "template_ids": [
+      "72CFFAD5"
+    ]
+  },
+  {
+    "title": "Straight Leg Deadlift",
+    "before": [
+      8,
+      1
+    ],
+    "pair": [
+      8,
+      25
+    ],
+    "category": "DEADLIFT",
+    "name": "STRAIGHT_LEG_DEADLIFT",
+    "template_ids": [
+      "2A48E443"
+    ]
+  },
+  {
+    "title": "Lying Leg Curl (Machine)",
+    "before": [
+      15,
+      0
+    ],
+    "pair": [
+      15,
+      1
+    ],
+    "category": "LEG_CURL",
+    "name": "WEIGHTED_LEG_CURL",
+    "template_ids": [
+      "B8127AD1"
+    ]
+  },
+  {
+    "title": "Seated Leg Curl (Machine)",
+    "before": [
+      15,
+      0
+    ],
+    "pair": [
+      15,
+      1
+    ],
+    "category": "LEG_CURL",
+    "name": "WEIGHTED_LEG_CURL",
+    "template_ids": [
+      "11A123F3"
+    ]
+  },
+  {
+    "title": "Standing Calf Raise (Machine)",
+    "before": [
+      1,
+      18
+    ],
+    "pair": [
+      1,
+      19
+    ],
+    "category": "CALF_RAISE",
+    "name": "WEIGHTED_STANDING_CALF_RAISE",
+    "template_ids": [
+      "E05C2C38"
+    ]
+  },
+  {
+    "title": "Frog Pumps (Dumbbell)",
+    "before": [
+      10,
+      11
+    ],
+    "pair": [
+      10,
+      12
+    ],
+    "category": "HIP_RAISE",
+    "name": "WEIGHTED_HIP_RAISE",
+    "template_ids": [
+      "F6948F17"
+    ]
+  },
+  {
+    "title": "Glute Ham Raise",
+    "before": [
+      10,
+      11
+    ],
+    "pair": [
+      15,
+      0
+    ],
+    "category": "LEG_CURL",
+    "name": "LEG_CURL",
+    "template_ids": [
+      "68B83EE0"
+    ]
+  },
+  {
+    "title": "Hip Thrust",
+    "before": [
+      10,
+      0
+    ],
+    "pair": [
+      10,
+      11
+    ],
+    "category": "HIP_RAISE",
+    "name": "HIP_RAISE",
+    "template_ids": [
+      "92B8C7E1"
+    ]
+  },
+  {
+    "title": "Hip Thrust (Dumbbell)",
+    "before": [
+      10,
+      1
+    ],
+    "pair": [
+      10,
+      12
+    ],
+    "category": "HIP_RAISE",
+    "name": "WEIGHTED_HIP_RAISE",
+    "template_ids": []
+  },
+  {
+    "title": "Single Leg Hip Thrust (Dumbbell)",
+    "before": [
+      10,
+      30
+    ],
+    "pair": [
+      10,
+      31
+    ],
+    "category": "HIP_RAISE",
+    "name": "WEIGHTED_SINGLE_LEG_HIP_RAISE",
+    "template_ids": [
+      "D1CD146F"
+    ]
+  },
+  {
+    "title": "Hip Adduction (Machine)",
+    "before": [
+      11,
+      25
+    ],
+    "pair": [
+      11,
+      26
+    ],
+    "category": "HIP_STABILITY",
+    "name": "WEIGHTED_STANDING_ADDUCTION",
+    "template_ids": [
+      "8BEBFED6"
+    ]
+  },
+  {
+    "title": "Hip Adduction (Cable)",
+    "before": [
+      11,
+      25
+    ],
+    "pair": [
+      11,
+      26
+    ],
+    "category": "HIP_STABILITY",
+    "name": "WEIGHTED_STANDING_ADDUCTION",
+    "template_ids": []
+  },
+  {
+    "title": "Rear Kick (Machine)",
+    "before": [
+      11,
+      30
+    ],
+    "pair": [
+      11,
+      31
+    ],
+    "category": "HIP_STABILITY",
+    "name": "WEIGHTED_STANDING_REAR_LEG_RAISE",
+    "template_ids": [
+      "1ADF8723"
+    ]
+  },
+  {
+    "title": "Standing Cable Glute Kickbacks",
+    "before": [
+      11,
+      30
+    ],
+    "pair": [
+      11,
+      31
+    ],
+    "category": "HIP_STABILITY",
+    "name": "WEIGHTED_STANDING_REAR_LEG_RAISE",
+    "template_ids": [
+      "ACB2751D"
+    ]
+  },
+  {
+    "title": "Ab Scissors",
+    "before": [
+      5,
+      49
+    ],
+    "pair": [
+      5,
+      65
+    ],
+    "category": "CORE",
+    "name": "SCISSORS",
+    "template_ids": [
+      "B4F2FF72"
+    ]
+  },
+  {
+    "title": "Cable Twist (Down to up)",
+    "before": [
+      4,
+      2
+    ],
+    "pair": [
+      4,
+      1
+    ],
+    "category": "CHOP",
+    "name": "CABLE_ROTATIONAL_LIFT",
+    "template_ids": [
+      "92D858EA"
+    ]
+  },
+  {
+    "title": "Crunch (Machine)",
+    "before": [
+      6,
+      28
+    ],
+    "pair": [
+      6,
+      79
+    ],
+    "category": "CRUNCH",
+    "name": "WEIGHTED_CRUNCH",
+    "template_ids": [
+      "EB43ADD4"
+    ]
+  },
+  {
+    "title": "Elbow to Knee",
+    "before": [
+      27,
+      37
+    ],
+    "pair": [
+      6,
+      11
+    ],
+    "category": "CRUNCH",
+    "name": "ELBOW_TO_KNEE_CRUNCH",
+    "template_ids": [
+      "A01BE509"
+    ]
+  },
+  {
+    "title": "Jackknife Sit Up",
+    "before": [
+      27,
+      37
+    ],
+    "pair": [
+      27,
+      31
+    ],
+    "category": "SIT_UP",
+    "name": "V_UP",
+    "template_ids": [
+      "32B0B590"
+    ]
+  },
+  {
+    "title": "Dragon Flag",
+    "before": [
+      16,
+      1
+    ],
+    "pair": [
+      5,
+      65535
+    ],
+    "category": "CORE",
+    "name": null,
+    "template_ids": [
+      "AFC29472"
+    ]
+  },
+  {
+    "title": "Dragonfly",
+    "before": [
+      16,
+      1
+    ],
+    "pair": [
+      5,
+      65535
+    ],
+    "category": "CORE",
+    "name": null,
+    "template_ids": [
+      "B7192800"
+    ]
+  },
+  {
+    "title": "Lying Knee Raise",
+    "before": [
+      16,
+      8
+    ],
+    "pair": [
+      16,
+      65535
+    ],
+    "category": "LEG_RAISE",
+    "name": null,
+    "template_ids": [
+      "BD5935CF"
+    ]
+  },
+  {
+    "title": "Reverse Plank",
+    "before": [
+      19,
+      43
+    ],
+    "pair": [
+      19,
+      28
+    ],
+    "category": "PLANK",
+    "name": "LYING_REVERSE_PLANK",
+    "template_ids": [
+      "99B49684"
+    ]
+  },
+  {
+    "title": "Clean Pull",
+    "before": [
+      18,
+      11
+    ],
+    "pair": [
+      18,
+      65535
+    ],
+    "category": "OLYMPIC_LIFT",
+    "name": null,
+    "template_ids": [
+      "652FEA39"
+    ]
+  },
+  {
+    "title": "Clean and Press",
+    "before": [
+      18,
+      5
+    ],
+    "pair": [
+      18,
+      27
+    ],
+    "category": "OLYMPIC_LIFT",
+    "name": "CLEAN_AND_PRESS",
+    "template_ids": [
+      "D3095577"
+    ]
+  },
+  {
+    "title": "Dumbbell Snatch",
+    "before": [
+      18,
+      16
+    ],
+    "pair": [
+      18,
+      25
+    ],
+    "category": "OLYMPIC_LIFT",
+    "name": "DUMBBELL_SNATCH",
+    "template_ids": [
+      "F3717B0E"
+    ]
+  },
+  {
+    "title": "Press Under",
+    "before": [
+      18,
+      11
+    ],
+    "pair": [
+      18,
+      65535
+    ],
+    "category": "OLYMPIC_LIFT",
+    "name": null,
+    "template_ids": [
+      "84A77566"
+    ]
+  },
+  {
+    "title": "Box Jump",
+    "before": [
+      20,
+      13
+    ],
+    "pair": [
+      20,
+      33
+    ],
+    "category": "PLYO",
+    "name": "BOX_JUMP",
+    "template_ids": [
+      "56092DD1"
+    ]
+  },
+  {
+    "title": "High Knee Skips",
+    "before": [
+      20,
+      3
+    ],
+    "pair": [
+      20,
+      65535
+    ],
+    "category": "PLYO",
+    "name": null,
+    "template_ids": [
+      "C9CCB878"
+    ]
+  },
+  {
+    "title": "Lateral Box Jump",
+    "before": [
+      20,
+      19
+    ],
+    "pair": [
+      20,
+      33
+    ],
+    "category": "PLYO",
+    "name": "BOX_JUMP",
+    "template_ids": [
+      "07EBC4DC"
+    ]
+  },
+  {
+    "title": "Sled Push",
+    "before": [
+      20,
+      29
+    ],
+    "pair": [
+      29,
+      65535
+    ],
+    "category": "TOTAL_BODY",
+    "name": null,
+    "template_ids": [
+      "7757171F"
+    ]
+  },
+  {
+    "title": "Burpee Over the Bar",
+    "before": [
+      29,
+      0
+    ],
+    "pair": [
+      29,
+      18
+    ],
+    "category": "TOTAL_BODY",
+    "name": "TOTAL_BODY_BURPEE_OVER_BAR",
+    "template_ids": [
+      "86B00DDE"
+    ]
+  },
+  {
+    "title": "Bird Dog",
+    "before": [
+      11,
+      1
+    ],
+    "pair": [
+      5,
+      48
+    ],
+    "category": "CORE",
+    "name": "ARM_AND_LEG_EXTENSION_ON_KNEES",
+    "template_ids": [
+      "BD0AD077"
+    ]
+  },
+  {
+    "title": "Dead Hang",
+    "before": [
+      21,
+      38
+    ],
+    "pair": [
+      21,
+      65535
+    ],
+    "category": "PULL_UP",
+    "name": null,
+    "template_ids": [
+      "B9380898"
+    ]
+  },
+  {
+    "title": "Front Lever Hold",
+    "before": [
+      21,
+      38
+    ],
+    "pair": [
+      5,
+      20
+    ],
+    "category": "CORE",
+    "name": "MODIFIED_FRONT_LEVER",
+    "template_ids": [
+      "0E608350"
+    ]
+  },
+  {
+    "title": "Front Lever Raise",
+    "before": [
+      21,
+      38
+    ],
+    "pair": [
+      5,
+      20
+    ],
+    "category": "CORE",
+    "name": "MODIFIED_FRONT_LEVER",
+    "template_ids": [
+      "30F03BF0"
+    ]
+  },
+  {
+    "title": "Handstand Hold",
+    "before": [
+      22,
+      25
+    ],
+    "pair": [
+      29,
+      65535
+    ],
+    "category": "TOTAL_BODY",
+    "name": null,
+    "template_ids": [
+      "BE3615CF"
+    ]
+  },
+  {
+    "title": "Jack Knife (Suspension)",
+    "before": [
+      6,
+      83
+    ],
+    "pair": [
+      5,
+      33
+    ],
+    "category": "CORE",
+    "name": "TRX_SUSPENDED_JACKKNIFE",
+    "template_ids": [
+      "D410F649"
+    ]
+  },
+  {
+    "title": "L-Sit Hold",
+    "before": [
+      16,
+      1
+    ],
+    "pair": [
+      5,
+      88
+    ],
+    "category": "CORE",
+    "name": "L_SIT",
+    "template_ids": [
+      "6D54A050"
+    ]
+  },
+  {
+    "title": "Kettlebell Around the World",
+    "before": [
+      5,
+      46
+    ],
+    "pair": [
+      5,
+      65535
+    ],
+    "category": "CORE",
+    "name": null,
+    "template_ids": [
+      "55BA475A"
+    ]
+  },
+  {
+    "title": "Kettlebell Halo",
+    "before": [
+      25,
+      3
+    ],
+    "pair": [
+      25,
+      65535
+    ],
+    "category": "SHOULDER_STABILITY",
+    "name": null,
+    "template_ids": [
+      "4288G454"
+    ]
+  },
+  {
+    "title": "Kettlebell Turkish Get Up",
+    "before": [
+      29,
+      0
+    ],
+    "pair": [
+      5,
+      89
+    ],
+    "category": "CORE",
+    "name": "TURKISH_GET_UP",
+    "template_ids": [
+      "5F8903BF"
+    ]
+  },
+  {
+    "title": "Elliptical Trainer",
+    "before": [
+      2,
+      65535
+    ],
+    "pair": [
+      2,
+      22
+    ],
+    "category": "CARDIO",
+    "name": "ELLIPTICAL",
+    "template_ids": [
+      "3303376C"
+    ]
+  },
+  {
+    "title": "Spinning",
+    "before": [
+      2,
+      65535
+    ],
+    "pair": [
+      2,
+      23
+    ],
+    "category": "CARDIO",
+    "name": "SPINNING",
+    "template_ids": [
+      "213AB238"
+    ]
+  },
+  {
+    "title": "Cable Pull Through",
+    "before": [
+      10,
+      11
+    ],
+    "pair": [
+      4,
+      0
+    ],
+    "category": "CHOP",
+    "name": "CABLE_PULL_THROUGH",
+    "template_ids": [
+      "8C331CD8"
+    ]
+  },
+  {
+    "title": "Lateral Raise (Band)",
+    "before": [
+      14,
+      11
+    ],
+    "pair": [
+      14,
+      34
+    ],
+    "category": "LATERAL_RAISE",
+    "name": "DUMBBELL_LATERAL_RAISE",
+    "template_ids": [
+      "DF200976"
+    ]
+  },
+  {
+    "title": "Spider Curl (Dumbbell)",
+    "before": [
+      7,
+      37
+    ],
+    "pair": [
+      7,
+      46
+    ],
+    "category": "CURL",
+    "name": "DUMBBELL_BICEPS_CURL",
+    "template_ids": [
+      "90427D4A"
+    ]
+  }
+]

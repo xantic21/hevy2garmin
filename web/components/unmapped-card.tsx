@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { GENERIC_SUBCATEGORY } from "@/lib/garmin-categories";
 
 interface CategoryOption {
   id: number;
@@ -53,7 +54,7 @@ export function UnmappedCard({ categories }: { categories: CategoryOption[] }) {
         <h2 className="text-sm font-semibold text-warm">{items.length} unmapped exercise{items.length === 1 ? "" : "s"}</h2>
       </div>
       <p className="mb-3 text-xs text-text-muted">
-        These show as &ldquo;Unknown&rdquo; on Garmin. Pick a category to map them.
+        Unmapped exercises stop a strict sync. Pick a category. Use 65535 for its generic label.
       </p>
       <ul className="space-y-2">
         {items.map((it) => (
@@ -74,7 +75,7 @@ function UnmappedRow({
   onMapped: () => void;
 }) {
   const [category, setCategory] = useState(categories[0]?.id ?? 0);
-  const [sub, setSub] = useState("0");
+  const [sub, setSub] = useState(String(GENERIC_SUBCATEGORY));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -86,7 +87,7 @@ function UnmappedRow({
       const res = await fetch(withBasePath("/api/mapping"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hevy_name: item.name, category, subcategory: Number.parseInt(sub || "0", 10) }),
+        body: JSON.stringify({ hevy_name: item.name, category, subcategory: Number.parseInt(sub || String(GENERIC_SUBCATEGORY), 10) }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {

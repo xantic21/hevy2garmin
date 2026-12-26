@@ -113,7 +113,8 @@ export default async function MappingsPage() {
           </Suspense>
           <p className="mt-3 text-xs text-text-muted">
             A custom mapping overrides the built-in map for that exact Hevy
-            exercise name. Sub ID 0 uses the category&apos;s generic exercise.
+            exercise name. Sub ID 65535 uses the category&apos;s generic label.
+            Sub ID 0 is a specific exercise code, not a generic placeholder.
           </p>
         </div>
       </section>

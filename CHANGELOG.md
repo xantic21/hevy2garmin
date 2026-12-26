@@ -44,6 +44,7 @@ phone app, its logo, its footer link to soma and its npm release workflow.
 - No word is divided or cut at any screen width or text size: headings wrap between words, titles follow the portfolio type scale, identifiers to copy scroll on one line, and examples moved from placeholders into hint lines. A probe over every page without a database and over the rehearsed pages checks this.
 
 ### Fixed
+- Standard exercise mappings: 92 built-in Hevy exercises now reach Garmin as a closer exercise, or as the plain category where the old name showed a different movement; template IDs follow their titles, and your own mappings stay as they are. Four neck exercises stay blocked. The mapping form offers Garmin's unset value instead of 0 for a category-only mapping. Every row is listed in [`docs/MAPPING_AUDIT_2026-12-26.md`](docs/MAPPING_AUDIT_2026-12-26.md).
 
 - Large text: the number fields in Settings reflow instead of cutting values and dividing words, and one dialog title no longer divides a word. The text checks now also cover dialogs and the loading, error, offline and database-down states.
 - The sign-in limiter removes its rows, whose keys hold the visitor's address, once they no longer mean anything, and a successful sign-in removes that visitor's row (#884).
