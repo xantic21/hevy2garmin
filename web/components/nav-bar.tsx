@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
 import { IntentLink } from "@/components/intent-link";
 import { useEffect, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
@@ -65,9 +66,10 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         aria-label="Main"
         className={`hidden md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
-        <div className="flex items-center gap-3">
-          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center text-lg font-bold tracking-tight text-text">
-            hevy2garmin
+        <div className="flex flex-wrap items-center gap-3">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-bold tracking-tight text-text">
+            <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
+            <span>hevy2garmin</span>
           </IntentLink>
           {strictMode && (
             <span
@@ -111,9 +113,10 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           lives here, not in the bottom bar: an eighth 44 px item does not fit a
           320 px phone, and the bar clipped it off the right edge. */}
       <header className="md:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center text-base font-bold tracking-tight text-text">
-            hevy2garmin
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-bold tracking-tight text-text">
+            <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
+            <span>hevy2garmin</span>
           </IntentLink>
           {strictMode && (
             <span

@@ -192,7 +192,23 @@ export default async function SettingsPage() {
             No platform connections recorded.
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Platform connections">
+          <>
+            <ul className="space-y-3 sm:hidden" aria-label="Platform connections">
+              {data.platforms.map((p) => (
+                <li key={p.platform} className="oui-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold text-text">{p.platform}</h3>
+                    <StatusPill status={p.status} />
+                  </div>
+                  <dl className="mt-3 space-y-3 text-sm text-text-secondary">
+                    <div><dt className="font-semibold">Auth</dt><dd>{p.auth_type || "—"}</dd></div>
+                    <div><dt className="font-semibold">Connected</dt><dd className="tabular-nums">{fmtDate(p.connected_at)}</dd></div>
+                    <div><dt className="font-semibold">Expires</dt><dd className="tabular-nums">{fmtDate(p.expires_at)}</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface-elevated sm:block" tabIndex={0} role="region" aria-label="Platform connections">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
@@ -223,7 +239,8 @@ export default async function SettingsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
 
