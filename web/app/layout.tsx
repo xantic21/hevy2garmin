@@ -6,13 +6,17 @@ import { stagingMode } from "@/lib/staging-mode";
 import { withBasePath } from "@/lib/base-path";
 import { clientErrorScript } from "@/lib/visit-counter";
 import { THEME_COLOR, themeScript } from "@/lib/theme";
+import { LanguageProvider } from "@/components/language-provider";
+import { messages } from "@/lib/i18n";
+import { requestLanguage } from "@/lib/i18n/server";
 import "./globals.css";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  return {
   // Each page sets its own title ("Workouts · hevy2garmin"), so a tab, a
   // bookmark and a screen reader's page announcement say which page it is.
   title: { default: "hevy2garmin", template: "%s · hevy2garmin" },
-  description: "Sync your Hevy workouts to Garmin Connect",
+  description: messages(await requestLanguage()).common.description,
   icons: {
     icon: [
       { url: withBasePath("/icons/favicon.svg"), type: "image/svg+xml", sizes: "any" },
@@ -20,7 +24,8 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: withBasePath("/icons/apple-touch-icon-180.png"), type: "image/png", sizes: "180x180" }],
   },
-};
+  };
+}
 
 /**
  * The public demo's pages are stored at build time, and their sample dates count back from that
@@ -41,10 +46,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const language = await requestLanguage();
   return (
     // data-theme is set by the script below before React hydrates.
-    <html lang="en" suppressHydrationWarning>
+    <html lang={language} suppressHydrationWarning>
       <head>
         {/*
           Static, same-origin installation metadata only. A browser fetches a manifest without
@@ -57,13 +63,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: clientErrorScript(withBasePath("/api/client-error")) }} />
       </head>
       <body className="bg-canvas text-text min-h-screen antialiased">
+        <LanguageProvider language={language}>
         {stagingMode() && (
           <div role="status" className="bg-warm-bg px-4 py-2 text-center text-sm font-semibold text-text">
-            Synthetic staging: every workout and activity here is simulated. No real account is connected and nothing leaves this deployment.
+            {messages(language).common.staging}
           </div>
         )}
         <NavBar authEnabled={authEnabled()} strictMode={strictModeActive()} />
         <div className="pb-[var(--nav-space,6rem)] md:pb-0">{children}</div>
+        </LanguageProvider>
       </body>
     </html>
   );

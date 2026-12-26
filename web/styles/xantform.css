@@ -263,7 +263,7 @@ h3 {
 .oui-page {
   margin-inline: auto;
   width: 100%;
-  padding: 2.25rem min(1rem, 5vw) 3rem;
+  padding: 1.5rem min(1rem, 5vw) 3rem;
 }
 @media (min-width: 768px) {
   .oui-page {
@@ -287,26 +287,21 @@ h3 {
     font-size: 2rem;
   }
 }
-@media (max-width: 767px) {
-  /* One UI: the title sits low, so the top third of a phone is reading space. */
-  .oui-page > header:first-child,
-  .oui-page > div:first-child:has(> .oui-title) {
-    padding-top: 1.5rem;
-  }
-}
+/* The app header already occupies the top of a phone; do not stack a second empty viewing area. */
 
 /* Cards and groups */
 .oui-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: min(1.25rem, 6.25vw);
 }
 .oui-group {
   background: var(--color-surface);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: none;
   overflow: hidden;
 }
 .oui-group > * + * {

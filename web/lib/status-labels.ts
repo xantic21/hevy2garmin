@@ -7,19 +7,33 @@
  * own activity (sync_method 'strict_inplace').
  */
 
+import { DEFAULT_LANGUAGE, type Language } from "./language";
+
+const DE_LABELS: Record<string, string> = {
+  Merged: "Zusammengeführt", Matched: "Zugeordnet", Uploaded: "Hochgeladen",
+  "Marked as synced": "Als synchronisiert markiert", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
+  Manual: "Manuell", Scheduled: "Geplant", Webhook: "Webhook", "Sync all": "Alle synchronisieren",
+  Synced: "Synchronisiert", Preview: "Vorschau", Deferred: "Zurückgestellt",
+  "Waiting for the watch activity": "Wartet auf die Uhrenaktivität", "Needs review": "Prüfung erforderlich",
+  "Outcome uncertain": "Ergebnis unklar", "Nothing to do": "Nichts zu tun", Error: "Fehler",
+};
+function localized(label: string, language: Language): string {
+  return language === "de" ? DE_LABELS[label] ?? label : label;
+}
+
 /** synced_workouts.status, and how its sync_method says the workout reached Garmin. */
-export function ledgerStatusLabel(status: string, syncMethod?: string | null): string {
+export function ledgerStatusLabel(status: string, syncMethod?: string | null, language: Language = DEFAULT_LANGUAGE): string {
   switch (status) {
     case "success":
-      if (syncMethod === "strict_inplace" || syncMethod === "merge") return "Merged";
-      if (syncMethod === "match") return "Matched";
-      return "Uploaded";
+      if (syncMethod === "strict_inplace" || syncMethod === "merge") return localized("Merged", language);
+      if (syncMethod === "match") return localized("Matched", language);
+      return localized("Uploaded", language);
     case "manual":
-      return "Marked as synced";
+      return localized("Marked as synced", language);
     case "skipped":
-      return "Skipped";
+      return localized("Skipped", language);
     case "failed":
-      return "Failed";
+      return localized("Failed", language);
     default:
       return humanize(status);
   }
@@ -41,13 +55,14 @@ const LEDGER_STATUS_CLASS: Record<string, string> = {
  * A sync_log.trigger ("manual", "manual (one)", "cron · merged", "webhook · locked")
  * for people: the first word names who started the run, the rest is kept.
  */
-export function syncTriggerLabel(trigger: string): string {
+export function syncTriggerLabel(trigger: string, language: Language = DEFAULT_LANGUAGE): string {
   const t = trigger.trim();
   const m = /^([a-z_]+)(.*)$/i.exec(t);
   if (!m) return t || "—";
-  const who = TRIGGER_LABEL[m[1].toLowerCase()] ?? humanize(m[1]);
+  const who = localized(TRIGGER_LABEL[m[1].toLowerCase()] ?? humanize(m[1]), language);
   // A no-break space, so the dot before an outcome never opens a line.
-  return `${who}${m[2].replace(/ ·/g, "\u00a0·")}`;
+  const tail = language === "de" ? m[2].replace(/^ \(one\)$/, " (einzeln)").replace(/ · (merged|locked|skipped|failed|synced)(?= ·|$)/g, (_, state: string) => " · " + ({ merged: "zusammengeführt", locked: "gesperrt", skipped: "übersprungen", failed: "fehlgeschlagen", synced: "synchronisiert" } as Record<string, string>)[state]) : m[2];
+  return `${who}${tail.replace(/ ·/g, "\u00a0·")}`;
 }
 
 const TRIGGER_LABEL: Record<string, string> = {
@@ -58,9 +73,9 @@ const TRIGGER_LABEL: Record<string, string> = {
 };
 
 /** The pill text for a sync route's answer (lib/strict-routes.ts strictView, or the legacy engine's). */
-export function syncResultLabel(status: string, strict: boolean): string {
-  if (status === "synced") return strict ? "Merged" : "Synced";
-  return SYNC_RESULT_LABEL[status] ?? humanize(status);
+export function syncResultLabel(status: string, strict: boolean, language: Language = DEFAULT_LANGUAGE): string {
+  if (status === "synced") return localized(strict ? "Merged" : "Synced", language);
+  return localized(SYNC_RESULT_LABEL[status] ?? humanize(status), language);
 }
 
 const SYNC_RESULT_LABEL: Record<string, string> = {
