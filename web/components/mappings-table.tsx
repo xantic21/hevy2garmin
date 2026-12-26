@@ -129,7 +129,7 @@ export function MappingsTable({
                     {isOpen && (
                       <tr id={detailId} className="bg-surface/60">
                         <td colSpan={4} className="px-4 py-3">
-                          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
+                          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-x-6 gap-y-1 text-xs">
                             <div>
                               <dt className="text-text-muted">{t.hevyName}</dt>
                               <dd className="text-text" data-user-title>{e.name}</dd>

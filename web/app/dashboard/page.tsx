@@ -231,8 +231,8 @@ function StatCard({
   accent: string;
 }) {
   return (
-    <div className="rounded-xl bg-surface-elevated border border-border p-5">
-      <div className="break-words text-xs uppercase tracking-wide text-text-muted">{label}</div>
+    <div className="rounded-xl bg-surface-elevated border border-border p-4">
+      <div className="break-words text-xs text-text-muted">{label}</div>
       <div className={`mt-1 text-3xl font-bold ${accent}`}>{value}</div>
     </div>
   );
@@ -301,7 +301,7 @@ export default async function DashboardPage() {
       )}
 
       {/* Stat cards */}
-      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
+      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
         <StatCard label={t.onGarmin} value={num(data.totalSynced)} accent="text-teal" />
         <StatCard label={t.markedSynced} value={num(data.markedSynced)} accent="text-warm" />
         <StatCard label={t.skipped} value={num(data.skipped)} accent="text-text-muted" />
@@ -356,7 +356,7 @@ export default async function DashboardPage() {
 
       {/* Recent synced workouts */}
       <section className="mb-8">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text">{t.recentWorkouts}</h2>
           {data.recent.length > 0 && (
             <a href={withBasePath("/history")} className="oui-button oui-button-text">

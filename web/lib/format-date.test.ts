@@ -22,32 +22,32 @@ describe("formatDate", () => {
     const fromAuckland = formatDate(LATE, "Europe/Berlin");
     process.env.TZ = "America/Los_Angeles";
     const fromLosAngeles = formatDate(new Date(LATE), "Europe/Berlin");
-    expect(fromAuckland).toBe("Oct 8, 01:30");
+    expect(fromAuckland).toBe("Oct\u00a08, 01:30");
     expect(fromLosAngeles).toBe(fromAuckland);
   });
 
   it("differs between zones", () => {
-    expect(formatDate(LATE, "Europe/Berlin")).toBe("Oct 8, 01:30");
-    expect(formatDate(LATE, "America/New_York")).toBe("Oct 7, 19:30");
-    expect(formatDate(LATE, "Europe/Berlin", "dateTimeYear")).toBe("Oct 8, 2026, 01:30");
-    expect(formatDate(LATE, "America/New_York", "date")).toBe("Oct 7, 2026");
+    expect(formatDate(LATE, "Europe/Berlin")).toBe("Oct\u00a08, 01:30");
+    expect(formatDate(LATE, "America/New_York")).toBe("Oct\u00a07, 19:30");
+    expect(formatDate(LATE, "Europe/Berlin", "dateTimeYear")).toBe("Oct\u00a08, 2026, 01:30");
+    expect(formatDate(LATE, "America/New_York", "date")).toBe("Oct\u00a07, 2026");
   });
 
   it("falls back to UTC, and says so, when no valid zone is saved", () => {
     for (const zone of [null, undefined, "", "  ", "Not/AZone"]) {
       expect(displayTimeZone(zone)).toBe("UTC");
-      expect(formatDate(LATE, zone)).toBe("Oct 7, 23:30 UTC");
+      expect(formatDate(LATE, zone)).toBe("Oct\u00a07, 23:30 UTC");
     }
-    expect(formatDate(LATE, null, "date")).toBe("Oct 7, 2026");
+    expect(formatDate(LATE, null, "date")).toBe("Oct\u00a07, 2026");
   });
 
   it("accepts a saved zone in any spelling the runtime knows", () => {
     expect(displayTimeZone(" europe/berlin ")).toBe("Europe/Berlin");
-    expect(formatDate(LATE, "europe/berlin")).toBe("Oct 8, 01:30");
+    expect(formatDate(LATE, "europe/berlin")).toBe("Oct\u00a08, 01:30");
   });
 
   it("uses a 24-hour clock, so midnight is 00, not 24 or 12 AM", () => {
-    expect(formatDate("2026-10-07T00:05:00Z", "UTC")).toBe("Oct 7, 00:05 UTC");
+    expect(formatDate("2026-10-07T00:05:00Z", "UTC")).toBe("Oct\u00a07, 00:05 UTC");
   });
 
   it("answers the placeholder for a missing or invalid date", () => {

@@ -56,7 +56,7 @@ const en = {
 };
 
 const de: typeof en = {
-  title: "Übungszuordnungen",
+  title: "Übungs-Zuordnungen",
   intro: (shown) =>
     `${shown} Hevy-Übungen sind Garmin-FIT-Kategorien zugeordnet. Beim Synchronisieren eines Workouts wird jede Übung übersetzt, damit sie in Garmin Connect richtig angezeigt wird.`,
   noDatabase: "Es ist keine Datenbank konfiguriert (DATABASE_URL ist nicht gesetzt). Eigene Zuordnungen sind nicht verfügbar; die eingebaute Zuordnung unten funktioniert weiterhin.",
@@ -71,7 +71,7 @@ const de: typeof en = {
   search: "Übungen suchen",
   searchPlaceholder: "Suchen",
   count: (shown, total) => `${shown} von ${total}`,
-  tableLabel: "Übungszuordnungen",
+  tableLabel: "Übungs-Zuordnungen",
   hevyExercise: "Hevy-Übung",
   garminCategory: "Garmin-Kategorie",
   cat: "Kat.",

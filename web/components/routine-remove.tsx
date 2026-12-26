@@ -52,7 +52,7 @@ export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string;
           {t.remove}
         </button>
       ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <span className="text-xs text-text-muted">{t.deleteOnGarmin}</span>
           <button
             type="button"

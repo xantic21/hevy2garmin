@@ -59,7 +59,7 @@ const controlCls =
 function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
     <div className={cardCls}>
-      <label className="flex items-center justify-between gap-2">
+      <label className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold text-text">{label}</span>
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-teal" />
       </label>
@@ -227,7 +227,7 @@ export function SettingsForm(p: Props) {
           </div>
         ) : (
         <div className={cardCls}>
-          <label className="flex items-center justify-between gap-2">
+          <label className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-semibold text-text">{t.autoSync}</span>
             <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="h-4 w-4 accent-teal" />
           </label>
@@ -286,7 +286,7 @@ export function SettingsForm(p: Props) {
             {t.syncFromHint}
           </p>
         </div>
-        <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-2">
+        <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-3">
           {showCalc ? t.hide : t.howCalories}
         </button>
         {showCalc && (

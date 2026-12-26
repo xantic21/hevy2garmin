@@ -58,7 +58,7 @@ describe.each([
   ["Dashboard", () => DashboardPage(), "Letzte Workouts"],
   ["Workouts", () => WorkoutsPage(), "Zu synchronisieren"],
   ["Routines", () => RoutinesPage(), "Synchronisierte Routinen"],
-  ["History", () => HistoryPage(), "Synchronisierungsverlauf"],
+  ["History", () => HistoryPage(), "Sync-Verlauf"],
   ["Mappings", () => MappingsPage(), "Zuordnungen"],
   ["Settings", () => SettingsPage(), "Einstellungen"],
   ["Setup", () => SetupPage(), "Einrichtung"],

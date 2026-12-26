@@ -58,7 +58,7 @@ export function SessionsCard() {
             {t.signOutEverywhere}
           </button>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-text-muted">{t.signOutAllQuestion}</span>
             <button
               type="button"

@@ -93,7 +93,7 @@ export function KeptSets({ initial }: { initial: Kept }) {
             {t.keepThem}
           </button>
         ) : confirming ? (
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-text-muted">{t.deleteAllQuestion}</span>
             <button type="button" disabled={busy !== null} className={danger}
               onClick={() => run("delete", async () => setKept(await ask("DELETE")))}>

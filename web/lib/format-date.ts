@@ -66,7 +66,8 @@ export function formatDate(
     f = new Intl.DateTimeFormat(DISPLAY_LOCALE[language], { ...options, timeZone: zone, ...(labelZone ? { timeZoneName: "short" } : {}) });
     formatters.set(key, f);
   }
-  if (language === "en") return f.format(d);
+  // The day stays on its month's line.
+  if (language === "en") return f.format(d).replace(/^([A-Z][a-z]{2}) (?=\d)/, "$1\u00a0");
   // Explicit parts follow the German date convention with deterministic punctuation.
   const parts = Object.fromEntries(f.formatToParts(d).map(({ type, value }) => [type, value]));
   const day = `${parts.day}.${parts.month}.${style === "dateTime" ? "" : parts.year}`;

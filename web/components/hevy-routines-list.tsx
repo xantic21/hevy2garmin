@@ -321,7 +321,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
                 {t.syncAll}
               </button>
             ) : (
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex flex-wrap items-center gap-3">
                 <span className="text-xs text-text-muted">{t.syncCountQuestion(filtered.length)}</span>
                 <button type="button" onClick={syncAll} className="oui-button oui-button-primary">
                   {t.start}

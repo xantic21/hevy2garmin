@@ -191,7 +191,7 @@ export default async function RoutinesPage() {
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-4">
         <StatCard label={t.syncedRoutines} value={data.total} />
         <StatCard label={t.withSchedule} value={data.scheduled} />
       </div>

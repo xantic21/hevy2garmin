@@ -307,7 +307,7 @@ export default async function SettingsPage() {
                 key={c.key}
                 className="rounded-xl border border-border bg-surface-elevated p-4"
               >
-                <div className="mb-2 flex items-baseline justify-between gap-2">
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold text-text">
                     {configName(c.key, language)}
                   </h3>
@@ -319,10 +319,10 @@ export default async function SettingsPage() {
                   {Object.entries(c.value).map(([k, v]) => (
                     <div
                       key={k}
-                      className="flex items-baseline justify-between gap-3 text-sm"
+                      className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"
                     >
                       <dt className="text-text-muted">{configName(k, language)}</dt>
-                      <dd className="text-right font-medium text-text-secondary">
+                      <dd className="ml-auto min-w-0 text-right font-medium text-text-secondary">
                         {fmtValue(v, language)}
                       </dd>
                     </div>

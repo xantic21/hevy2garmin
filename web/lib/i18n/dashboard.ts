@@ -191,7 +191,7 @@ const de: typeof en = {
   routines: "Routinen",
   routinesSummary: (synced, scheduled) => `${synced}\u00a0synchronisiert\u00a0· ${scheduled}\u00a0geplant`,
   manage: "Verwalten\u00a0→",
-  automaticSync: "Automatische Synchronisierung",
+  automaticSync: "Auto-Sync",
   automaticOn: "Vom Inhaber aktiviert: Geplante Läufe und Webhook-Läufe nutzen nur das strikte Zusammenführen.",
   automaticOff:
     "Aus. Geplante Läufe und Webhook-Läufe bleiben gesperrt, bis eine erste manuelle Synchronisierung geprüft wurde, ein Startdatum für die Synchronisierung gesetzt ist und der Inhaber sie bewusst aktiviert.",
@@ -201,7 +201,7 @@ const de: typeof en = {
   untitled: "Workout ohne Titel",
   kcal: (n) => `${n}\u00a0kcal`,
   bpmAvg: (n) => `Ø\u00a0${n}\u00a0bpm`,
-  syncLog: "Synchronisierungsprotokoll",
+  syncLog: "Sync-Protokoll",
   noRuns: "Noch keine Synchronisierungsläufe aufgezeichnet.",
   synced: "Synchronisiert",
   failed: "Fehlgeschlagen",
@@ -212,7 +212,7 @@ const de: typeof en = {
   cancel: "Abbrechen",
   requestFailed: (status) => `Anfrage fehlgeschlagen (${status}).`,
 
-  runSync: "Synchronisierung starten",
+  runSync: "Sync starten",
   runSyncStrict:
     "Die Vorschau zeigt, in welche Aktivität von der Uhr das nächste Workout zusammengeführt würde. Geschrieben wird erst, wenn du „Jetzt synchronisieren“ wählst, und dann nur die Sätze, der Name und die Beschreibung, jeweils geprüft.",
   runSyncUpload: "Die Vorschau zeigt, was die nächste Synchronisierung tun würde. Hochgeladen wird erst, wenn du „Jetzt synchronisieren“ wählst.",
@@ -276,7 +276,7 @@ const de: typeof en = {
   syncedCount: "Synchronisiert:",
   skippedCount: "Übersprungen:",
 
-  autoSync: "Automatische Synchronisierung",
+  autoSync: "Auto-Sync",
   interval: (m) => {
     if (m < 60) return `${m}\u00a0Min.`;
     const h = m / 60;

@@ -142,7 +142,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
             {t.syncAllNow}
           </button>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-text-muted">
               {strict ? t.askMergeAll : t.askUploadAll}
             </span>

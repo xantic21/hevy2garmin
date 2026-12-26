@@ -192,7 +192,7 @@ const EXACT: Record<string, string> = {
 
   // strict preview
   "the watch activity is not there yet": "die Aktivität von der Uhr ist noch nicht da",
-  "this workout needs a person (see the strict panel)": "dieses Workout braucht einen Menschen (siehe „Strikte Zusammenführung an Ort und Stelle“)",
+  "this workout needs a person (see the strict panel)": "dieses Workout braucht einen Menschen (siehe „Strikter Modus“)",
   "already merged and verified": "bereits zusammengeführt und geprüft",
   "nothing to merge": "nichts zusammenzuführen",
   "live writes are blocked right now": "echtes Schreiben ist gerade blockiert",

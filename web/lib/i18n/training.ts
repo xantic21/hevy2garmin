@@ -189,7 +189,7 @@ const de: typeof en = {
   workoutsTitle: common.de.workouts,
   workoutsIntro: "Abgeschlossene und noch laufende Workouts, die in der Datenbank erfasst sind.",
   workoutsHelp:
-    "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Zu synchronisieren“, kläre ein laufendes mit Als synchronisiert markieren\u00a0/ Überspringen\u00a0/ Verwerfen und klappe ein Garmin zugeordnetes Workout auf, um seine zwischengespeicherte Herzfrequenz zu sehen.",
+    "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Zu synchronisieren“, kläre ein laufendes mit Als synchronisiert markieren\u00a0/ Überspringen\u00a0/ Verwerfen und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen.",
   noWorkoutsRecorded: "Noch keine Workouts erfasst.",
   workoutsWillAppear: "Synchronisierte und ausstehende Workouts erscheinen hier.",
 
@@ -229,7 +229,7 @@ const de: typeof en = {
   retrying: "Wird wiederholt…",
   confirmReupload: "Erneutes Hochladen bestätigen",
   loadingHr: "Herzfrequenz wird geladen…",
-  noHr: "Für dieses Workout ist noch keine Herzfrequenz zwischengespeichert.",
+  noHr: "Für dieses Workout ist noch keine Herzfrequenz im Cache.",
 
   routinesTitle: common.de.routines,
   routinesIntro: "Hevy-Routinen, die als geplante Workouts mit Garmin synchronisiert werden.",
@@ -317,7 +317,7 @@ const de: typeof en = {
   roundsDiffer: "Runden unterschiedlich",
   supersetLabel: "Supersatz, direkt nacheinander ausgeführt",
 
-  historyTitle: "Synchronisierungsverlauf",
+  historyTitle: "Sync-Verlauf",
   resolved: (n) => `${num(n)}\u00a0${n === 1 ? "Workout" : "Workouts"} erledigt`,
   showingRecent: (n) => `angezeigt werden die neuesten ${num(n)}`,
   noWorkoutsSynced: "Noch keine Workouts synchronisiert.",

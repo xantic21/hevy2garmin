@@ -33,7 +33,7 @@ describe("WorkoutRow: resynced", () => {
     const html = render(item({ resynced_at: "2026-10-09T14:52:00Z" }));
     expect(html).toMatch(/resynced/);
     const original = formatDate("2026-10-07T10:56:00Z", null);
-    expect(original).toBe("Oct 7, 10:56 UTC");
+    expect(original).toBe("Oct\u00a07, 10:56 UTC");
     expect(html.indexOf(original)).toBeLessThan(html.indexOf("resynced"));
   });
 
@@ -48,9 +48,9 @@ describe("WorkoutRow: dates in the saved timezone", () => {
   it("writes the date in the zone the page passes, the same way the server does", () => {
     // 23:30 UTC is already the next day in Berlin: the row follows the zone, not the host.
     const late = item({ when: "2026-10-07T23:30:00Z" });
-    expect(render(late, "Europe/Berlin")).toContain("Oct 8, 01:30");
-    expect(render(late, "America/New_York")).toContain("Oct 7, 19:30");
-    expect(render(late)).toContain("Oct 7, 23:30 UTC");
+    expect(render(late, "Europe/Berlin")).toContain("Oct\u00a08, 01:30");
+    expect(render(late, "America/New_York")).toContain("Oct\u00a07, 19:30");
+    expect(render(late)).toContain("Oct\u00a07, 23:30 UTC");
   });
 });
 

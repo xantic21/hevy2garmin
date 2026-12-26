@@ -72,7 +72,7 @@ export function SetupTimezone({ current }: { current: string | null }) {
       <p className="mb-3 text-sm text-text-secondary">
         {t.timezoneHelp}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="setup-timezone" className="w-full text-sm font-semibold text-text">
           {t.timezoneLabel}
         </label>

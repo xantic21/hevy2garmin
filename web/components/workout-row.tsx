@@ -403,7 +403,7 @@ export function WorkoutRow({
           <p className="mt-1 text-xs text-text-muted">
             {t.resyncWarning}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={resync}
@@ -430,7 +430,7 @@ export function WorkoutRow({
           <p className="text-xs text-text-muted">
             {t.unsyncWarning}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={unsync}
@@ -461,7 +461,7 @@ export function WorkoutRow({
           <p className="text-xs text-text-muted">
             {t.inFlight}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => resolve("mark-synced")}
@@ -494,7 +494,7 @@ export function WorkoutRow({
             )}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
             <span className="text-xs text-text-muted">{t.recovery}</span>
             <button
               type="button"

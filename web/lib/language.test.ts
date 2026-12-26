@@ -37,21 +37,21 @@ describe("display language", () => {
   });
   it("formats dates in the saved zone with separate locale caches", () => {
     const instant = "2026-10-07T23:30:00Z";
-    expect(formatDate(instant, "Europe/Berlin")).toBe("Oct 8, 01:30");
+    expect(formatDate(instant, "Europe/Berlin")).toBe("Oct\u00a08, 01:30");
     expect(formatDate(instant, "Europe/Berlin", "dateTime", "—", "de")).toBe("08.10., 01:30");
     expect(formatDate(instant, "Europe/Berlin", "dateTimeYear", "—", "de")).toBe("08.10.2026, 01:30");
     expect(formatDate(instant, "Europe/Berlin", "date", "—", "de")).toBe("08.10.2026");
     expect(formatDate(instant, null, "dateTime", "—", "de")).toBe("07.10., 23:30 UTC");
-    expect(formatDate(instant, "Europe/Berlin")).toBe("Oct 8, 01:30");
+    expect(formatDate(instant, "Europe/Berlin")).toBe("Oct\u00a08, 01:30");
     expect(formatDate("invalid", "Europe/Berlin", "date", "—", "de")).toBe("—");
     expect(formatDate("2026-10-07T00:05:00Z", "UTC", "dateTime", "—", "de")).toBe("07.10., 00:05 UTC");
   });
   it("follows the change from summer to winter time in both languages", () => {
     // Europe/Berlin leaves summer time on 25 October 2026 at 01:00 UTC.
     for (const [instant, en, de] of [
-      ["2026-10-25T00:30:00Z", "Oct 25, 02:30", "25.10., 02:30"],
-      ["2026-10-25T01:30:00Z", "Oct 25, 02:30", "25.10., 02:30"],
-      ["2026-10-25T02:30:00Z", "Oct 25, 03:30", "25.10., 03:30"],
+      ["2026-10-25T00:30:00Z", "Oct\u00a025, 02:30", "25.10., 02:30"],
+      ["2026-10-25T01:30:00Z", "Oct\u00a025, 02:30", "25.10., 02:30"],
+      ["2026-10-25T02:30:00Z", "Oct\u00a025, 03:30", "25.10., 03:30"],
     ]) {
       expect(formatDate(instant, "Europe/Berlin")).toBe(en);
       expect(formatDate(instant, "Europe/Berlin", "dateTime", "—", "de")).toBe(de);
