@@ -452,7 +452,7 @@ class TestReviewedStandardMappings:
         spec.loader.exec_module(module)
         original = module.OUT.read_text()
         module.OUT = tmp_path / "template_map.py"
-        stale = re.sub(r'(, )\d+(\),  # Bird Dog)$', r'\g<1>1\2', original, flags=re.MULTILINE)
+        stale = re.sub(r"(, )\d+(\),  # Bird Dog)$", r"\g<1>1\2", original, flags=re.MULTILINE)
         assert stale != original
         module.OUT.write_text(stale)
         assert module.refresh_existing() == 0

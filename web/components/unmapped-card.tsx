@@ -130,7 +130,7 @@ function UnmappedRow({
           value={sub}
           onChange={(e) => setSub(e.target.value)}
           aria-label={`Sub ID for ${item.name}`}
-          className="w-[calc(5ch+2rem)] max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+          className="w-[calc(6ch+4rem)] max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         />
         <button
           type="button"

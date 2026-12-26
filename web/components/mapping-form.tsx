@@ -166,7 +166,7 @@ function MappingFields({
           min={0}
           value={subcategory}
           onChange={(e) => setSubcategory(e.target.value)}
-          className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none sm:w-20"
+          className="w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none sm:w-[calc(6ch+4rem)]"
         />
       </div>
       <button
