@@ -192,9 +192,9 @@ const de: typeof en = {
   routinesSummary: (synced, scheduled) => `${synced}\u00a0synchronisiert\u00a0· ${scheduled}\u00a0geplant`,
   manage: "Verwalten\u00a0→",
   automaticSync: "Auto-Sync",
-  automaticOn: "Vom Inhaber aktiviert: Geplante Läufe und Webhook-Läufe nutzen nur das strikte Zusammenführen.",
+  automaticOn: "Vom Inhaber aktiviert: Geplante Läufe und Webhook-Läufe nutzen nur das strikte Vereinen.",
   automaticOff:
-    "Aus. Geplante Läufe und Webhook-Läufe bleiben gesperrt, bis eine erste manuelle Synchronisierung geprüft wurde, ein Startdatum für die Synchronisierung gesetzt ist und der Inhaber sie bewusst aktiviert.",
+    "Aus. Geplante Läufe und Webhook-Läufe bleiben gesperrt, bis ein erster manueller Sync geprüft wurde, ein Startdatum für den Sync gesetzt ist und der Inhaber sie bewusst aktiviert.",
   recentWorkouts: "Letzte Workouts",
   all: "Alle\u00a0→",
   noWorkouts: "Noch keine synchronisierten Workouts.",
@@ -221,7 +221,7 @@ const de: typeof en = {
   previewFirst: "Zuerst die Vorschau: „Jetzt synchronisieren“ bestätigt genau das Workout aus der Vorschau",
   syncNow: "Jetzt synchronisieren",
   syncing: "Synchronisierung läuft…",
-  confirmMerge: "Zusammenführen bestätigen",
+  confirmMerge: "Vereinen bestätigen",
   confirmUpload: "Hochladen bestätigen",
   warnMergeOne:
     "Dies führt die Sätze, den Namen und die Beschreibung des Workouts aus der Vorschau in seine Aktivität von der Uhr auf Garmin Connect zusammen: ein echter Schreibvorgang an dieser Aktivität, nach einer geprüften Sicherung und kontrolliert durch Zurücklesen. Nichts wird hochgeladen oder gelöscht.",

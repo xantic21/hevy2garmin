@@ -207,7 +207,7 @@ const de: typeof en = {
   edited: "In Hevy bearbeitet",
   resync: "Erneut synchronisieren",
   resyncing: "Wird erneut synchronisiert…",
-  resyncQuestion: "Erneut aus Hevy synchronisieren?",
+  resyncQuestion: "Erneut aus Hevy übertragen?",
   resyncWarning:
     "Dabei werden die Übungen, Sätze, der Name und die Beschreibung dieser Garmin-Aktivität durch die aktuelle Hevy-Version ersetzt. Alle Änderungen, die du daran in Garmin Connect vorgenommen hast, gehen verloren. Herzfrequenz und andere Daten der Uhr bleiben erhalten. Bei Aktivitäten, die hevy2garmin hochgeladen hat, behalten Dauer und Kalorien ihre ursprünglichen Werte.",
   unsync: "Synchronisierung aufheben",
@@ -286,7 +286,7 @@ const de: typeof en = {
   searchRoutines: "Routinen durchsuchen",
   stop: "Anhalten",
   syncAll: "Alle synchronisieren",
-  syncCountQuestion: (n) => `${num(n)} mit Garmin synchronisieren?`,
+  syncCountQuestion: (n) => `${num(n)} zu Garmin übertragen?`,
   start: "Starten",
   progressLabel: "Fortschritt der Routinen-Synchronisierung",
   bulkDone: "Fertig\u00a0— ",

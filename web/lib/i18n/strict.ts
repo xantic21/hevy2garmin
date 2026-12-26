@@ -171,8 +171,8 @@ const de: typeof en = {
   requestFailed: (status) => `Anfrage fehlgeschlagen (${status})`,
   requestFailedSentence: (status) => `Anfrage fehlgeschlagen (${status}).`,
 
-  stepFirstSync: "eine erste manuelle Synchronisierung eines Workouts, zusammengeführt und geprüft",
-  stepStartDate: "ein Startdatum für die Synchronisierung in den Einstellungen",
+  stepFirstSync: "ein erster manueller Sync eines Workouts, vereint und geprüft",
+  stepStartDate: "ein Startdatum für den Sync in den Einstellungen",
   stepAutomaticFlag: "das Flag H2G_STRICT_AUTOMATIC ist vom Eigentümer gesetzt",
   manualOnly: "Vorerst nur manueller Sync",
   lockedUntil: (steps) => `Synchronisiere jeweils nur ein Workout. „Alle synchronisieren“ und automatische Läufe bleiben gesperrt, bis Folgendes erfüllt ist: ${steps}.`,
@@ -206,8 +206,8 @@ const de: typeof en = {
   journalNotClosed: (id, reason) => `Journal ${id} wurde nicht abgeschlossen (${reason ?? "nicht in Prüfung"}).`,
 
   allStopped: "Alle strikten Schreibvorgänge sind gestoppt.",
-  liftTitle: "Stoppschalter aufheben?",
-  liftText: "Echtes Zusammenführen wird wieder möglich. Gib zur Bestätigung UNFREEZE ein.",
+  liftTitle: "Stopp-Schalter aufheben?",
+  liftText: "Echtes Vereinen wird wieder möglich. Gib zur Bestätigung UNFREEZE ein.",
   liftConfirm: "Stopp aufheben",
   stopLifted: "Stopp aufgehoben.",
   stillStopped: (reason) => `Weiterhin gestoppt: ${reason}`,
@@ -243,7 +243,7 @@ const de: typeof en = {
   envStopRest: " ist für dieses Deployment gesetzt: Echte Schreibvorgänge sind aus.",
   schemaIncomplete: (missing) => `Ledger-Schema unvollständig: ${missing}.`,
 
-  recentMerges: "Zuletzt zusammengeführt",
+  recentMerges: "Zuletzt vereint",
   activity: "Aktivität",
   restoredToOriginal: "auf das Original zurückgesetzt",
   mergedAndVerified: "vereint und geprüft",
