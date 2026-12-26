@@ -596,7 +596,7 @@ M = [
     (
         "N10 go-live notice hides a missing first sync",
         "web/components/strict-panel.tsx",
-        '  if (!s.firstSyncVerified) steps.push(t.stepFirstSync);',
+        "  if (!s.firstSyncVerified) steps.push(t.stepFirstSync);",
         "",
         ("web", ["npx", "vitest", "run", "components/strict-panel-golive.test.ts"]),
     ),
