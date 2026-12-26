@@ -27,7 +27,7 @@ This repository is an **independently held fork**, not an original xantform prod
 
 ## Status, history and feedback
 
-- **Current status:** the running commit is shown at the foot of the dashboard and at `/api/version`; the last recorded production state is in [Production and development](docs/OWNER_RUNBOOK.md#production-and-development).
+- **Current status:** the running commit is shown at the foot of the dashboard and at `/api/version`; the last recorded production state, device acceptance and way back are in [Production and development](docs/OWNER_RUNBOOK.md#production-and-development).
 - **Version history:** this fork's changes are under "Unreleased" in the [changelog](CHANGELOG.md), with the upstream releases they take in; the numbered entries below it are the package releases taken over from upstream. Deployments of this fork are listed in the [owner checklist](docs/OWNER_RUNBOOK.md).
 - **Feedback:** the owner reports problems through a private channel. Issues are switched off in this fork; problems with upstream behavior belong to the [upstream project](https://github.com/drkostas/hevy2garmin/issues).
 
