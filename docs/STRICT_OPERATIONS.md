@@ -508,8 +508,9 @@ upstream port:
 ## 11. Upstream cutover blockers
 
 - **#475** (web never created its schema): fixed upstream by `web/lib/schema.ts`;
-  proven by CI "Web against an empty database" (write round-trip, nine tables)
-  and here extended to the strict tables and triggers.
+  proven by CI "Web against an empty database" (write round-trip, all ten
+  bootstrap tables including `hevy_workouts`) and here extended to the strict
+  tables and triggers.
 - **#473** (auth middleware answered `/api/cron/*` with 401): `/api/cron` is a
   public path in `web/proxy.ts` with its own constant-time bearer check; the
   strict cron route answers 423 without the owner gate (CI-checked).
