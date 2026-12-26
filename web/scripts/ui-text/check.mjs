@@ -19,7 +19,8 @@ const WIDTHS = [320, 360, 390, 412, 600, 840, 1280];
 export const matrix = [
   ...WIDTHS.flatMap((width) => [100, 150, 200].map((text) => ({ width, height: 900, text }))),
   ...[100, 200].map((text) => ({ width: 640, height: 360, text })),
-  ...[320, 360].flatMap((width) => [100, 200].map((text) => ({ width, height: 900, text, wide: true }))),
+  // The CI runner's face, wider than most: every phone width.
+  ...[320, 360, 390, 412].flatMap((width) => [100, 200].map((text) => ({ width, height: 900, text, wide: true }))),
   ...[100, 200].map((text) => ({ width: 360, height: 900, text, dark: true })),
 ];
 
@@ -62,12 +63,27 @@ export async function checkText(page, text, reference) {
   return { sizes, found };
 }
 
-/** Narrow at large text, dark, and a low window: where a state's text breaks first. */
+/**
+ * Phones at large text in the CI runner's wide face, dark, and a low window: where a state's text breaks first.
+ *
+ * @type {Array<{width: number, height: number, text: number, wide?: boolean, dark?: boolean}>}
+ */
 export const STATE_RUNS = [
-  { width: 320, height: 900, text: 200 },
+  ...[320, 360, 390, 412].map((width) => ({ width, height: 900, text: 200, wide: true })),
   { width: 360, height: 900, text: 100, dark: true },
   { width: 640, height: 360, text: 200 },
 ];
+
+/** Run in the page before it paints: the text size, and the wide face where asked. */
+export function setText({ percent, wide }) {
+  document.addEventListener("DOMContentLoaded", () => {
+    document.documentElement.style.fontSize = `${percent}%`;
+    if (!wide) return;
+    const style = document.createElement("style");
+    style.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
+    document.head.append(style);
+  });
+}
 /** What the server does to every request the page sends. */
 const STATES = {
   loading: () => {},
@@ -84,19 +100,21 @@ const STATES = {
 export async function checkStates(browser, base, session, pages, locale) {
   const found = new Set();
   let views = 0;
-  for (const run of STATE_RUNS) {
-    for (const [state, answer] of Object.entries(STATES)) {
+  // Every run has its own context and every API answer is intercepted, so they do not touch each
+  // other: four at a time, so that the runs fit the time limit of the CI job.
+  const jobs = STATE_RUNS.flatMap((run) => Object.entries(STATES).map(([state, answer]) => ({ run, state, answer })));
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { run, state, answer } = job;
       const context = await browser.newContext({ locale, viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light", storageState: session });
-      await context.addInitScript((percent) => {
-        document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${percent}%`));
-      }, run.text);
+      await context.addInitScript(setText, { percent: run.text, wide: Boolean(run.wide) });
       await context.route("**/api/**", answer);
       const page = await context.newPage();
       for (const path of pages) {
         const measure = async () => {
           views += 1;
           const result = await checkText(page, 100);
-          for (const f of result.found) found.add(`${state} ${run.width}x${run.height}@${run.text} ${path} ${f.rule} "${f.text.slice(0, 40)}" (${f.detail})`);
+          for (const f of result.found) found.add(`${state} ${run.width}x${run.height}@${run.text}${run.wide ? " wide" : ""} ${path} ${f.rule} "${f.text.slice(0, 40)}" (${f.detail})`);
         };
         await page.goto(`${base}${path}`, { waitUntil: "load" });
         await page.waitForTimeout(400);
@@ -114,6 +132,7 @@ export async function checkStates(browser, base, session, pages, locale) {
       }
       await context.close();
     }
-  }
-  return { found: [...found], views };
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return { found: [...found].sort(), views };
 }

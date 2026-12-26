@@ -18,9 +18,10 @@ const html = renderToStaticMarkup(
 );
 
 describe("MappingsTable rows open from the keyboard", () => {
-  it("puts a collapsed button with the exercise name in every row", () => {
+  it("puts a collapsed button with the exercise name in every row, of the list and of the table", () => {
     const buttons = [...html.matchAll(/<button type="button" aria-expanded="false"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
-    expect(buttons).toEqual(["Bench Press (Barbell)", "Squat (Barbell)"]);
+    const names = ["Bench Press (Barbell)", "Squat (Barbell)"];
+    expect(buttons).toEqual([...names, ...names]);
   });
 
   it("starts with every detail panel closed and points at none", () => {

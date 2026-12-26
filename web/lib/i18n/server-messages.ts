@@ -18,12 +18,12 @@ export const UNTRANSLATED_MARK = "Meldung auf Englisch: ";
 /** Feature names inside "… is disabled in strict in-place mode". */
 const FEATURE: Record<string, string> = {
   "Updating this fork from upstream": "Das Aktualisieren dieses Forks aus dem Upstream",
-  "Toggling GitHub Actions auto-sync": "Das Umschalten der automatischen Synchronisierung über GitHub Actions",
-  "Setting up GitHub Actions sync": "Das Einrichten der Synchronisierung über GitHub Actions",
-  "Changing GitHub Actions sync": "Das Ändern der Synchronisierung über GitHub Actions",
-  "Dispatching a sync to GitHub Actions": "Das Auslösen einer Synchronisierung über GitHub Actions",
-  "Unsync": "Das Aufheben der Synchronisierung",
-  "Unsync all": "Das Aufheben aller Synchronisierungen",
+  "Toggling GitHub Actions auto-sync": "Das Umschalten des Auto-Syncs über GitHub Actions",
+  "Setting up GitHub Actions sync": "Das Einrichten des Syncs über GitHub Actions",
+  "Changing GitHub Actions sync": "Das Ändern des Syncs über GitHub Actions",
+  "Dispatching a sync to GitHub Actions": "Das Auslösen eines Syncs über GitHub Actions",
+  "Unsync": "Das Aufheben des Syncs",
+  "Unsync all": "Das Aufheben aller Syncs",
   "Retrying a legacy pending upload": "Das Wiederholen eines alten ausstehenden Uploads",
   "Abandoning a legacy pending upload": "Das Verwerfen eines alten ausstehenden Uploads",
   "Finalizing a legacy pending upload": "Das Abschließen eines alten ausstehenden Uploads",
@@ -51,12 +51,12 @@ const STATUS_WORD: Record<string, [en: string, de: string]> = {
   aborted: ["aborted, nothing was sent", "abgebrochen, nichts gesendet"],
   refused: ["refused", "abgelehnt"],
   not_open: ["not open", "nicht offen"],
-  restored: ["restored", "wiederhergestellt"],
+  restored: ["restored", "zurückgeholt"],
   failed: ["failed", "fehlgeschlagen"],
 };
 
 /** Evidence verdict: the state the check expected. */
-const EXPECTED: Record<string, string> = { merged: "zusammengeführt", original: "Original", untouched: "unberührt", review: "Prüfung erforderlich" };
+const EXPECTED: Record<string, string> = { merged: "vereint", original: "Original", untouched: "unberührt", review: "Prüfung erforderlich" };
 
 /** Duplicate audit finding kinds. English keeps the code without underscores. */
 const FINDING_KIND: Record<string, string> = {
@@ -90,12 +90,12 @@ const EXACT: Record<string, string> = {
   "Cross-origin request refused.": "Anfrage von einer anderen Herkunft abgelehnt.",
   "Not found.": "Nicht gefunden.",
   "Read-only in demo mode": "Im Demo-Modus nur lesend",
-  "sync is disabled in demo mode": "Im Demo-Modus ist die Synchronisierung aus",
+  "sync is disabled in demo mode": "Im Demo-Modus ist der Sync aus",
   "Auth is not configured: set H2G_PASSWORD (or H2G_PASSWORD_HASH) and redeploy": "Die Anmeldung ist nicht eingerichtet: Setze H2G_PASSWORD (oder H2G_PASSWORD_HASH) und deploye neu",
-  "Disabled in strict in-place mode.": "Im strikten Modus an Ort und Stelle deaktiviert.",
-  "Unauthorized: a live sync requires a session.": "Nicht angemeldet: Eine echte Synchronisierung braucht eine Anmeldung.",
-  "Unauthorized: a live batch sync requires a session.": "Nicht angemeldet: Eine echte Sammel-Synchronisierung braucht eine Anmeldung.",
-  "Unauthorized: a live batch sync requires a session or CRON_SECRET.": "Nicht angemeldet: Eine echte Sammel-Synchronisierung braucht eine Anmeldung oder CRON_SECRET.",
+  "Disabled in strict in-place mode.": "Im strikten Modus deaktiviert.",
+  "Unauthorized: a live sync requires a session.": "Nicht angemeldet: Ein echter Sync braucht eine Anmeldung.",
+  "Unauthorized: a live batch sync requires a session.": "Nicht angemeldet: Ein echter Sammel-Sync braucht eine Anmeldung.",
+  "Unauthorized: a live batch sync requires a session or CRON_SECRET.": "Nicht angemeldet: Ein echter Sammel-Sync braucht eine Anmeldung oder CRON_SECRET.",
   "Unauthorized: a live upload requires a session or CRON_SECRET.": "Nicht angemeldet: Ein echter Upload braucht eine Anmeldung oder CRON_SECRET.",
   "Unauthorized: a retry upload requires a session or CRON_SECRET.": "Nicht angemeldet: Ein wiederholter Upload braucht eine Anmeldung oder CRON_SECRET.",
   "Unauthorized: unscheduling requires a session or CRON_SECRET.": "Nicht angemeldet: Einen Termin zu entfernen braucht eine Anmeldung oder CRON_SECRET.",
@@ -116,7 +116,7 @@ const EXACT: Record<string, string> = {
   "category must be an integer.": "category muss eine ganze Zahl sein.",
   "subcategory must be an integer.": "subcategory muss eine ganze Zahl sein.",
   "No editable config provided.": "Es wurde keine änderbare Einstellung übergeben.",
-  "Failed to save settings.": "Die Einstellungen konnten nicht gespeichert werden.",
+  "Failed to save settings.": "Die Optionen konnten nicht gespeichert werden.",
   "Failed to read HR.": "Die Herzfrequenz konnte nicht gelesen werden.",
   "Send confirm=RESET to proceed": "Sende confirm=RESET, um fortzufahren",
   'Send { "action": "read" } or { "action": "keep" }.': 'Sende { "action": "read" } oder { "action": "keep" }.',
@@ -130,14 +130,14 @@ const EXACT: Record<string, string> = {
   "No pending operation.": "Kein ausstehender Vorgang.",
   "Explicit confirmation required.": "Eine ausdrückliche Bestätigung fehlt.",
   "Stored workout payload is unavailable.": "Die gespeicherten Workout-Daten sind nicht verfügbar.",
-  "Failed to trigger the sync workflow.": "Der Synchronisierungs-Workflow konnte nicht gestartet werden.",
-  "A sync is already running. Wait for it to finish, or try again in a few minutes.": "Es läuft bereits eine Synchronisierung. Warte, bis sie fertig ist, oder versuche es in ein paar Minuten erneut.",
-  "another sync is running": "eine andere Synchronisierung läuft",
+  "Failed to trigger the sync workflow.": "Der Workflow für den Sync konnte nicht gestartet werden.",
+  "A sync is already running. Wait for it to finish, or try again in a few minutes.": "Es läuft bereits ein Sync. Warte, bis er fertig ist, oder versuche es in ein paar Minuten erneut.",
+  "another sync is running": "ein anderer Sync läuft",
   "This workout has no stored Garmin activity to resync into.": "Zu diesem Workout ist keine Garmin-Aktivität gespeichert, in die erneut synchronisiert werden könnte.",
   "This engine version does not support resync yet. Nothing was changed.": "Diese Engine-Version kann noch nicht erneut synchronisieren. Es wurde nichts geändert.",
   "In strict in-place mode only an untouched workout can be skipped; this one has a pending, synced or bound record.":
-    "Im strikten Modus an Ort und Stelle kann nur ein unberührtes Workout übersprungen werden; zu diesem gibt es einen ausstehenden, synchronisierten oder gebundenen Eintrag.",
-  "This deployment is not in strict in-place mode.": "Dieses Deployment läuft nicht im strikten Modus an Ort und Stelle.",
+    "Im strikten Modus kann nur ein unberührtes Workout übersprungen werden; zu diesem gibt es einen ausstehenden, synchronisierten oder gebundenen Eintrag.",
+  "This deployment is not in strict in-place mode.": "Dieses Deployment läuft nicht im strikten Modus.",
 
   // Hevy, GitHub, Garmin sign-in
   "A Hevy API key is required.": "Ein Hevy-API-Schlüssel fehlt.",
@@ -145,13 +145,13 @@ const EXACT: Record<string, string> = {
   "No Hevy API key available.": "Kein Hevy-API-Schlüssel vorhanden.",
   "No Hevy API key available (arg, HEVY_API_KEY, or platform_credentials).": "Kein Hevy-API-Schlüssel vorhanden (Argument, HEVY_API_KEY oder platform_credentials).",
   "Auto-sync needs a GitHub token. Add one in Settings, then turn auto-sync on.":
-    "Die automatische Synchronisierung braucht ein GitHub-Token. Trage eines in den Einstellungen ein und schalte sie dann ein.",
+    "Der Auto-Sync braucht ein GitHub-Token. Trage eines in den Optionen ein und schalte ihn dann ein.",
   "GitHub token not set": "Kein GitHub-Token gesetzt",
   "Not deployed via Vercel (missing repo info)": "Nicht über Vercel deployt (Angaben zum Repository fehlen)",
   "There is no fork update to check here.": "Hier gibt es kein Fork-Update zu prüfen.",
   "Update now works on a Vercel deployment of a fork. Update this server the way you installed it.":
     "„Jetzt aktualisieren“ funktioniert auf einem Vercel-Deployment eines Forks. Aktualisiere diesen Server so, wie du ihn installiert hast.",
-  "Save a GitHub token in Settings to update from here.": "Speichere ein GitHub-Token in den Einstellungen, um von hier aus zu aktualisieren.",
+  "Save a GitHub token in Settings to update from here.": "Speichere ein GitHub-Token in den Optionen, um von hier aus zu aktualisieren.",
   "The saved GitHub token can't sync your fork. It needs the repo scope, and the workflow scope when the update changes .github/workflows/.":
     "Das gespeicherte GitHub-Token kann deinen Fork nicht synchronisieren. Es braucht den Scope repo und zusätzlich workflow, wenn das Update .github/workflows/ ändert.",
   "GitHub didn't start the update.": "GitHub hat das Update nicht gestartet.",
@@ -174,41 +174,41 @@ const EXACT: Record<string, string> = {
 
   // dashboard sync loop (lib/sync-loop.ts)
   "Sign in to sync.": "Melde dich an, um zu synchronisieren.",
-  "Sync error.": "Fehler bei der Synchronisierung.",
-  "Another sync is already running.": "Es läuft bereits eine andere Synchronisierung.",
+  "Sync error.": "Fehler beim Sync.",
+  "Another sync is already running.": "Es läuft bereits ein anderer Sync.",
   "All caught up.": "Alles ist auf dem Stand.",
   "Garmin needs upload consent. Enable third-party uploads in your Garmin Connect settings, then retry.":
     "Garmin braucht deine Zustimmung zum Upload. Erlaube in den Einstellungen von Garmin Connect Uploads durch Drittanbieter und versuche es erneut.",
   "Your Hevy API key looks expired. Update it on Setup, then retry.": "Dein Hevy-API-Schlüssel scheint abgelaufen zu sein. Aktualisiere ihn unter „Einrichtung“ und versuche es erneut.",
   "Garmin sign-in expired. Reconnect Garmin on Setup, then retry.": "Die Garmin-Anmeldung ist abgelaufen. Verbinde Garmin unter „Einrichtung“ neu und versuche es erneut.",
-  "Sign in to run a sync.": "Melde dich an, um eine Synchronisierung zu starten.",
-  "Something went wrong during the sync.": "Bei der Synchronisierung ist etwas schiefgelaufen.",
+  "Sign in to run a sync.": "Melde dich an, um einen Sync zu starten.",
+  "Something went wrong during the sync.": "Beim Sync ist etwas schiefgelaufen.",
 
   // resync row
-  "Resync failed.": "Die erneute Synchronisierung ist fehlgeschlagen.",
+  "Resync failed.": "Der erneute Sync ist fehlgeschlagen.",
   "Resynced from Hevy.": "Erneut aus Hevy synchronisiert.",
   "This activity is no longer on Garmin, so nothing was changed.": "Diese Aktivität ist nicht mehr bei Garmin, deshalb wurde nichts geändert.",
   "The source workout is unavailable for formatting its weight units.": "Das Ausgangs-Workout ist nicht verfügbar, um seine Gewichtseinheiten zu formatieren.",
 
   // strict preview
   "the watch activity is not there yet": "die Aktivität von der Uhr ist noch nicht da",
-  "this workout needs a person (see the strict panel)": "dieses Workout braucht einen Menschen (siehe „Strikter Modus“)",
-  "already merged and verified": "bereits zusammengeführt und geprüft",
-  "nothing to merge": "nichts zusammenzuführen",
+  "this workout needs a person (see the strict panel)": "dieses Workout musst du selbst prüfen (siehe „Strikter Modus“)",
+  "already merged and verified": "bereits vereint und geprüft",
+  "nothing to merge": "nichts zu vereinen",
   "live writes are blocked right now": "echtes Schreiben ist gerade blockiert",
   "no answer from the server": "keine Antwort vom Server",
   "no answer": "keine Antwort",
 
   // strict routes, app sync
   "time budget of this request spent; the next run continues": "Das Zeitbudget dieser Anfrage ist aufgebraucht; der nächste Lauf macht weiter",
-  "H2G_STRICT_STOP is set: live strict writes are stopped for this deployment": "H2G_STRICT_STOP ist gesetzt: Echte strikte Schreibvorgänge sind für dieses Deployment gestoppt",
+  "H2G_STRICT_STOP is set: live strict writes are stopped for this deployment": "H2G_STRICT_STOP ist gesetzt: Echtes striktes Schreiben ist für dieses Deployment gestoppt",
   "H2G_STRICT_STOP is set: every Garmin write is refused": "H2G_STRICT_STOP ist gesetzt: Jeder Schreibvorgang zu Garmin wird abgelehnt",
-  "H2G_STRICT_STOP is set: every Garmin write is refused, restores included": "H2G_STRICT_STOP ist gesetzt: Jeder Schreibvorgang zu Garmin wird abgelehnt, auch Wiederherstellungen",
+  "H2G_STRICT_STOP is set: every Garmin write is refused, restores included": "H2G_STRICT_STOP ist gesetzt: Jeder Schreibvorgang zu Garmin wird abgelehnt, auch das Zurückholen",
   "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history":
-    "setze zuerst in den Einstellungen ein Startdatum für die Synchronisierung: Automatische und Sammel-Synchronisierungen gehen nie den ganzen Verlauf durch",
-  "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)": "„Alle synchronisieren“ bleibt aus, bis der Eigentümer die automatische Synchronisierung freischaltet (H2G_STRICT_AUTOMATIC)",
-  "a live manual sync names its workout: preview that workout, then confirm it": "eine echte manuelle Synchronisierung nennt ihr Workout: Sieh dir die Vorschau dieses Workouts an und bestätige dann",
-  "a live manual sync needs the plan from its preview: preview the workout, then confirm it": "eine echte manuelle Synchronisierung braucht den Plan aus ihrer Vorschau: Sieh dir die Vorschau des Workouts an und bestätige dann",
+    "setze zuerst in den Optionen ein Startdatum für den Sync: Auto-Sync und Sammel-Sync gehen nie den ganzen Verlauf durch",
+  "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)": "Der Sammel-Sync bleibt aus, bis der Eigentümer den Auto-Sync freischaltet (H2G_STRICT_AUTOMATIC)",
+  "a live manual sync names its workout: preview that workout, then confirm it": "ein echter manueller Sync nennt sein Workout: Sieh dir die Vorschau dieses Workouts an und bestätige dann",
+  "a live manual sync needs the plan from its preview: preview the workout, then confirm it": "ein echter manueller Sync braucht den Plan aus seiner Vorschau: Sieh dir die Vorschau des Workouts an und bestätige dann",
   "no such journal entry": "diesen Journal-Eintrag gibt es nicht",
   "stopped from the dashboard": "von der Übersicht aus gestoppt",
   "confirm must be ENCRYPT": "die Bestätigung muss ENCRYPT lauten",
@@ -220,9 +220,9 @@ const EXACT: Record<string, string> = {
   "journalId is required": "journalId fehlt",
 
   // engine: strict sync
-  "automatic and batch syncs start only after a first verified manual sync": "automatische und Sammel-Synchronisierungen starten erst nach einer ersten geprüften manuellen Synchronisierung",
-  "automatic strict sync is off until the owner activates it": "die automatische strikte Synchronisierung ist aus, bis der Eigentümer sie aktiviert",
-  "a resync needs an explicit workout id": "eine erneute Synchronisierung braucht eine ausdrückliche Workout-ID",
+  "automatic and batch syncs start only after a first verified manual sync": "Auto-Sync und Sammel-Sync starten erst nach einem ersten geprüften manuellen Sync",
+  "automatic strict sync is off until the owner activates it": "der strikte Auto-Sync ist aus, bis der Eigentümer ihn aktiviert",
+  "a resync needs an explicit workout id": "ein erneuter Sync braucht eine ausdrückliche Workout-ID",
   "Hevy does not list this workout": "Hevy führt dieses Workout nicht auf",
   "a legacy pending upload exists for this workout; it is quarantined and never replayed": "zu diesem Workout gibt es einen alten ausstehenden Upload; er ist in Quarantäne und wird nie wiederholt",
   "binding needs review": "die Bindung muss geprüft werden",
@@ -238,29 +238,29 @@ const EXACT: Record<string, string> = {
   "existing exercise sets are unreadable": "die vorhandenen Übungssätze sind unlesbar",
   "description left unchanged: it would exceed Garmin's length limit": "Beschreibung unverändert gelassen: Sie würde Garmins Längengrenze überschreiten",
   "the plan differs from the previewed one (mappings, settings, the Hevy workout or the watch data changed); nothing was written: preview again":
-    "der Plan weicht von der Vorschau ab (Zuordnungen, Einstellungen, das Hevy-Workout oder die Daten der Uhr haben sich geändert); es wurde nichts geschrieben: Sieh dir die Vorschau erneut an",
+    "der Plan weicht von der Vorschau ab (Zuordnungen, Optionen, das Hevy-Workout oder die Daten der Uhr haben sich geändert); es wurde nichts geschrieben: Sieh dir die Vorschau erneut an",
   "the activity lock lapsed (lease expired or another operation took the activity); nothing more is sent":
     "die Sperre der Aktivität ist erloschen (Frist abgelaufen oder ein anderer Vorgang hat die Aktivität übernommen); es wird nichts weiter gesendet",
   "the activity lock lapsed (lease expired or another operation took the activity); nothing was sent":
     "die Sperre der Aktivität ist erloschen (Frist abgelaufen oder ein anderer Vorgang hat die Aktivität übernommen); es wurde nichts gesendet",
-  "the writes were verified but are not recorded yet; a manual sync records them": "die Schreibvorgänge wurden geprüft, sind aber noch nicht vermerkt; eine manuelle Synchronisierung vermerkt sie",
+  "the writes were verified but are not recorded yet; a manual sync records them": "die Schreibvorgänge wurden geprüft, sind aber noch nicht vermerkt; ein manueller Sync vermerkt sie",
   "the workout's binding changed after this run read it (a restore or a review happened meanwhile); nothing was written":
-    "die Bindung des Workouts hat sich geändert, nachdem dieser Lauf sie gelesen hat (inzwischen gab es eine Wiederherstellung oder Prüfung); es wurde nichts geschrieben",
+    "die Bindung des Workouts hat sich geändert, nachdem dieser Lauf sie gelesen hat (inzwischen wurde etwas zurückgeholt oder geprüft); es wurde nichts geschrieben",
   "the activity changed after this run read it (another operation finished in between); nothing was written; run the sync again":
-    "die Aktivität hat sich geändert, nachdem dieser Lauf sie gelesen hat (dazwischen wurde ein anderer Vorgang fertig); es wurde nichts geschrieben; starte die Synchronisierung erneut",
+    "die Aktivität hat sich geändert, nachdem dieser Lauf sie gelesen hat (dazwischen wurde ein anderer Vorgang fertig); es wurde nichts geschrieben; starte den Sync erneut",
   "backup could not be verified; nothing was written": "die Sicherung konnte nicht geprüft werden; es wurde nichts geschrieben",
   "journal could not be advanced; nothing was sent": "das Journal konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
   "the writer may still be running; try again after its lease": "der schreibende Vorgang läuft vielleicht noch; versuche es nach Ablauf seiner Sperrfrist erneut",
   "the writer still holds its lease; try again after it finishes or the lease expires": "der schreibende Vorgang hält seine Sperre noch; versuche es erneut, wenn er fertig oder die Frist abgelaufen ist",
   "backup missing or corrupt": "Sicherung fehlt oder ist beschädigt",
-  "restore reconciled as verified; review before syncing again": "Wiederherstellung durch Zurücklesen als geprüft abgeglichen; prüfe vor der nächsten Synchronisierung",
+  "restore reconciled as verified; review before syncing again": "Zurückholen durch Zurücklesen als geprüft abgeglichen; prüfe vor dem nächsten Sync",
   "read-back mismatch found by reconcile": "Abweichung beim Zurücklesen während des Abgleichs gefunden",
-  "a restore must be confirmed explicitly": "eine Wiederherstellung muss ausdrücklich bestätigt werden",
+  "a restore must be confirmed explicitly": "das Zurückholen muss ausdrücklich bestätigt werden",
   "backup missing, for another activity, or failed its integrity check": "die Sicherung fehlt, gehört zu einer anderen Aktivität oder hat die Integritätsprüfung nicht bestanden",
-  "backup holds no set list to restore": "die Sicherung enthält keine Satzliste zum Wiederherstellen",
+  "backup holds no set list to restore": "die Sicherung enthält keine Satzliste zum Zurückholen",
   "Garmin's answer does not identify the activity; nothing was written": "Garmins Antwort weist die Aktivität nicht eindeutig aus; es wurde nichts geschrieben",
-  "pre-restore backup could not be verified; nothing was written": "die Sicherung vor der Wiederherstellung konnte nicht geprüft werden; es wurde nichts geschrieben",
-  "restore journal could not be advanced; nothing was sent": "das Wiederherstellungs-Journal konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
+  "pre-restore backup could not be verified; nothing was written": "die Sicherung vor dem Zurückholen konnte nicht geprüft werden; es wurde nichts geschrieben",
+  "restore journal could not be advanced; nothing was sent": "das Journal für das Zurückholen konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
   "intent → put_sent was refused": "der Schritt intent → put_sent wurde abgelehnt",
   "activity lock lapsed before sending": "die Sperre der Aktivität erlosch vor dem Senden",
   "H2G_STRICT_STOP set before sending": "H2G_STRICT_STOP wurde vor dem Senden gesetzt",
@@ -299,7 +299,7 @@ const EXACT: Record<string, string> = {
   "several watch recordings overlap as well; decide by hand": "es überschneiden sich außerdem mehrere Uhrenaufzeichnungen; entscheide von Hand",
   "the ledger names none of them; decide by hand": "das Ledger nennt keine davon; entscheide von Hand",
   "strict mode will not merge into either until a person decides; nothing to delete automatically":
-    "der strikte Modus führt in keine davon zusammen, bis ein Mensch entscheidet; nichts wird automatisch gelöscht",
+    "der strikte Modus vereint mit keiner davon, bis jemand von Hand entscheidet; nichts wird automatisch gelöscht",
   "the activity was deleted or never existed; review the ledger row, do not re-upload automatically":
     "die Aktivität wurde gelöscht oder hat nie existiert; prüfe den Ledger-Eintrag und lade nicht automatisch erneut hoch",
   "only one workout can own an activity; strict mode keeps both out until resolved": "nur ein Workout kann zu einer Aktivität gehören; der strikte Modus lässt beide außen vor, bis das geklärt ist",
@@ -333,13 +333,19 @@ type Rule = [RegExp, (m: string[], tr: Tr) => string | null];
 
 const SET_MARK: Record<string, string> = { "Warm-up ": "Aufwärmsatz: ", "Drop set ": "Dropsatz: ", "Failure set ": "Satz bis zum Muskelversagen: " };
 
+/** The audit names a workout as "title" (start): German quotation marks around the title. */
+const quoted = (label: string) => label.replace(/^"([\s\S]*)"/, "„$1“");
+
+/** A number as German writes it: decimal comma, and a real minus sign. */
+const de = (number: string) => number.replace(".", ",").replace(/^-/, "\u2212");
+
 /** One piece of a set text; null when it is not one. */
 function setPart(part: string): string | null {
   let m: RegExpExecArray | null;
   if ((m = /^(\d+) to (\d+) reps$/.exec(part))) return `${m[1]} bis ${m[2]} Wdh.`;
-  if ((m = /^(\d+(?:\.\d+)?) reps$/.exec(part))) return `${m[1]} Wdh.`;
+  if ((m = /^(\d+(?:\.\d+)?) reps$/.exec(part))) return `${de(m[1])} Wdh.`;
   if (part === "open set") return "offener Satz";
-  return /^-?\d+(?:\.\d+)? (?:s|m|kg|lbs)$/.test(part) ? part : null;
+  return (m = /^(-?\d+(?:\.\d+)?)( (?:s|m|kg|lbs))$/.exec(part)) ? `${de(m[1])}${m[2]}` : null;
 }
 
 function setLine(text: string): string | null {
@@ -370,11 +376,11 @@ const RULES: Rule[] = [
 
   // strict mode and staging refusals
   [/^(.+) is disabled in strict in-place mode\. It can create, delete or replay Garmin data outside the verified merge path\.$/, (m) =>
-    `${feature(m[1])} ist im strikten Modus an Ort und Stelle deaktiviert. Dabei könnten Garmin-Daten außerhalb des geprüften Zusammenführungswegs angelegt, gelöscht oder erneut gesendet werden.`],
-  [/^(.+) is disabled in strict in-place mode$/, (m) => `${feature(m[1])} ist im strikten Modus an Ort und Stelle deaktiviert`],
+    `${feature(m[1])} ist im strikten Modus deaktiviert. Dabei könnten Garmin-Daten außerhalb des geprüften Wegs zum Vereinen angelegt, gelöscht oder erneut gesendet werden.`],
+  [/^(.+) is disabled in strict in-place mode$/, (m) => `${feature(m[1])} ist im strikten Modus deaktiviert`],
   [/^(.+) is disabled in the synthetic staging deployment: it never accepts or stores real credentials\.$/, (m) =>
     `${feature(m[1])} ist im synthetischen Staging deaktiviert: Es nimmt nie echte Zugangsdaten an und speichert keine.`],
-  [/^a production deployment runs strict in-place only: unset (.+)$/, (m) => `ein Produktions-Deployment läuft nur strikt an Ort und Stelle: Entferne ${m[1]}`],
+  [/^a production deployment runs strict in-place only: unset (.+)$/, (m) => `ein Produktions-Deployment läuft nur im strikten Modus: Entferne ${m[1]}`],
   [/^synthetic staging refuses to run with (.+) set$/, (m) => `synthetisches Staging läuft nicht, solange ${m[1]} gesetzt ist`],
   [/^Garmin request refused by strict mode firewall: ([\s\S]*)$/, (m, tr) => `Garmin-Anfrage von der Firewall des strikten Modus abgelehnt: ${tr(m[1])}`],
   [/^(\S+) (\S+) is not allowed in strict mode$/, (m) => `${m[1]} ${m[2]} ist im strikten Modus nicht erlaubt`],
@@ -388,22 +394,22 @@ const RULES: Rule[] = [
   [/^Failed to get repo public key: HTTP (\d+)$/, (m) => `Der öffentliche Schlüssel des Repositorys konnte nicht gelesen werden: HTTP ${m[1]}`],
   [/^Failed to set DATABASE_URL secret: HTTP (\d+)$/, (m) => `Das Secret DATABASE_URL konnte nicht gesetzt werden: HTTP ${m[1]}`],
   [/^Auto-sync enabled! Workouts will sync every (\d+) (minutes|hour|hours)\.$/, (m) =>
-    `Automatische Synchronisierung aktiviert! Workouts werden alle ${m[1] === "1" && m[2] === "hour" ? "60 Minuten" : `${m[1]} ${m[2] === "minutes" ? "Minuten" : "Stunden"}`} synchronisiert.`],
-  [/^Failed to set up auto-sync: ([\s\S]*)$/, (m, tr) => `Die automatische Synchronisierung konnte nicht eingerichtet werden: ${tr(m[1])}`],
+    `Auto-Sync aktiviert! Workouts werden alle ${m[1] === "1" && m[2] === "hour" ? "60 Minuten" : `${m[1]} ${m[2] === "minutes" ? "Minuten" : "Stunden"}`} synchronisiert.`],
+  [/^Failed to set up auto-sync: ([\s\S]*)$/, (m, tr) => `Der Auto-Sync konnte nicht eingerichtet werden: ${tr(m[1])}`],
 
   // lib/sync-loop.ts, lib/resync-row.ts
-  [/^Sync failed \((\d+)\)\.$/, (m) => `Synchronisierung fehlgeschlagen (${m[1]}).`],
-  [/^Something went wrong during the sync\. ([\s\S]+)$/, (m, tr) => `Bei der Synchronisierung ist etwas schiefgelaufen. ${tr(m[1])}`],
-  [/^Resync did not complete \((.*)\)\.$/, (m) => `Die erneute Synchronisierung wurde nicht abgeschlossen (${m[1] === "no status" ? "kein Status" : m[1]}).`],
+  [/^Sync failed \((\d+)\)\.$/, (m) => `Sync fehlgeschlagen (${m[1]}).`],
+  [/^Something went wrong during the sync\. ([\s\S]+)$/, (m, tr) => `Beim Sync ist etwas schiefgelaufen. ${tr(m[1])}`],
+  [/^Resync did not complete \((.*)\)\.$/, (m) => `Der erneute Sync wurde nicht abgeschlossen (${m[1] === "no status" ? "kein Status" : m[1]}).`],
 
   // lib/strict-preview.ts
   [/^The preview failed: ([\s\S]*)\.$/, (m, tr) => `Die Vorschau ist fehlgeschlagen: ${stop(tr(m[1]))}.`],
   [/^Nothing to confirm: the preview gave no strict answer(?: \(([\s\S]*)\))?\.$/, (m, tr) => `Nichts zu bestätigen: Die Vorschau hat keine strikte Antwort geliefert${m[1] ? ` (${tr(m[1])})` : ""}.`],
   [/^Nothing to confirm: ([\s\S]*)\.$/, (m, tr) => `Nichts zu bestätigen: ${stop(tr(m[1]))}.`],
-  [/^Not merged: ([\s\S]*)\.$/, (m, tr) => `Nicht zusammengeführt: ${stop(tr(m[1]))}.`],
-  [/^Merged and verified into Garmin activity (\S+)\.$/, (m) => `Zusammengeführt und geprüft in Garmin-Aktivität ${m[1]}.`],
+  [/^Not merged: ([\s\S]*)\.$/, (m, tr) => `Nicht vereint: ${stop(tr(m[1]))}.`],
+  [/^Merged and verified into Garmin activity (\S+)\.$/, (m) => `Vereint und geprüft in Garmin-Aktivität ${m[1]}.`],
   [/^Would merge (?:(\d+) sets|sets already on Garmin)\u00a0· into Garmin activity (\S+?)(\u00a0· set timing synthesized)?(?:\u00a0· rename to “([\s\S]*)”)?(\u00a0· description updated)?\.$/, (m) =>
-    `Würde zusammenführen: ${[
+    `Würde vereinen: ${[
       m[1] === undefined ? "Sätze bereits bei Garmin" : `${m[1]} ${m[1] === "1" ? "Satz" : "Sätze"}`,
       `in Garmin-Aktivität ${m[2]}`,
       m[3] ? "Satzzeiten berechnet" : null,
@@ -418,10 +424,10 @@ const RULES: Rule[] = [
 
   // lib/strict-evidence.ts
   [/^a restore was attempted and not applied \(journal (\S+), (\S+)\); the merge is unchanged$/, (m) =>
-    `eine Wiederherstellung wurde versucht und nicht angewendet (Journal ${m[1]}, ${m[2]}); die Zusammenführung ist unverändert`],
+    `ein Zurückholen wurde versucht und nicht angewendet (Journal ${m[1]}, ${m[2]}); das Vereinte ist unverändert`],
 
   // engine: strict sync
-  [/^strict writes are frozen: ([\s\S]*)$/, (m, tr) => `strikte Schreibvorgänge sind gesperrt: ${m[1] === "no reason recorded" ? "kein Grund vermerkt" : tr(m[1])}`],
+  [/^strict writes are frozen: ([\s\S]*)$/, (m, tr) => `striktes Schreiben ist gesperrt: ${m[1] === "no reason recorded" ? "kein Grund vermerkt" : tr(m[1])}`],
   [/^journal (\S+) \((\S+)\) on activity (\S+) must be reconciled first$/, (m) => `Journal ${m[1]} (${m[2]}) zu Aktivität ${m[3]} muss zuerst durch Zurücklesen abgeglichen werden`],
   [/^Garmin listing unavailable: ([\s\S]*)$/, (m, tr) => `Garmin-Liste nicht verfügbar: ${tr(m[1])}`],
   [/^Garmin activity unreadable under the lock: ([\s\S]*); nothing was written$/, (m, tr) => `Garmin-Aktivität unter der Sperre nicht lesbar: ${tr(m[1])}; es wurde nichts geschrieben`],
@@ -435,51 +441,51 @@ const RULES: Rule[] = [
   [/^binding refused: (\w+)$/, (m) =>
     `Bindung abgelehnt: ${({ hevy_bound_elsewhere: "das Workout ist anderswo gebunden", activity_bound_elsewhere: "die Aktivität ist anderswo gebunden", lease_held: "ein anderer Vorgang hält die Sperre", needs_review: "Prüfung erforderlich" } as Record<string, string>)[m[1]] ?? m[1]}`],
   [/^activity is locked by a (\w+) operation(; nothing was written)?$/, (m) =>
-    `die Aktivität ist durch ${({ sync: "eine Synchronisierung", restore: "eine Wiederherstellung", reconcile: "einen Abgleich", concurrent: "einen gleichzeitigen Vorgang" } as Record<string, string>)[m[1]] ?? `einen Vorgang (${m[1]})`} gesperrt${m[2] ? "; es wurde nichts geschrieben" : ""}`],
+    `die Aktivität ist durch ${({ sync: "einen Sync", restore: "ein Zurückholen", reconcile: "einen Abgleich", concurrent: "einen gleichzeitigen Vorgang" } as Record<string, string>)[m[1]] ?? `einen Vorgang (${m[1]})`} gesperrt${m[2] ? "; es wurde nichts geschrieben" : ""}`],
   [/^activity (\S+) is locked by a (\w+) operation$/, (m, tr) => `Aktivität ${m[1]}: ${tr(`activity is locked by a ${m[2]} operation`)}`],
   [/^activity (\S+) already has a write in flight; only one at a time$/, (m) => `für Aktivität ${m[1]} läuft bereits ein Schreibvorgang; immer nur einer`],
   [/^read-back failed \(([\s\S]*)\); strict writes stay blocked until journal (\S+) is reconciled$/, (m, tr) =>
-    `Zurücklesen fehlgeschlagen (${tr(m[1])}); strikte Schreibvorgänge bleiben blockiert, bis Journal ${m[2]} abgeglichen ist`],
+    `Zurücklesen fehlgeschlagen (${tr(m[1])}); striktes Schreiben bleibt blockiert, bis Journal ${m[2]} abgeglichen ist`],
   [/^activity (\S+) is gone after the write$/, (m) => `Aktivität ${m[1]} ist nach dem Schreiben verschwunden`],
   [/^read-back names activity (\S+|\(none\)), not (\S+)$/, (m) => `das Zurücklesen nennt Aktivität ${m[1] === "(none)" ? "(keine)" : m[1]}, nicht ${m[2]}`],
-  [/^journal (\S+) changed while its read-back ran; strict writes are frozen for review$/, (m) => `Journal ${m[1]} hat sich während des Zurücklesens geändert; strikte Schreibvorgänge sind zur Prüfung gesperrt`],
+  [/^journal (\S+) changed while its read-back ran; strict writes are frozen for review$/, (m) => `Journal ${m[1]} hat sich während des Zurücklesens geändert; striktes Schreiben ist zur Prüfung gesperrt`],
   [/^Garmin did not apply the (\S+) write(?:: ([\s\S]*))?; the activity is unchanged$/, (m, tr) =>
     `Garmin hat den Schreibvorgang ${m[1]} nicht angewendet${m[2] ? `: ${tr(m[2])}` : ""}; die Aktivität ist unverändert`],
   [/^read-back does not match the (\S+) write; strict writes are frozen until a person reviews journal (\S+)$/, (m) =>
-    `das Zurücklesen passt nicht zum Schreibvorgang ${m[1]}; strikte Schreibvorgänge sind gesperrt, bis ein Mensch Journal ${m[2]} prüft`],
+    `das Zurücklesen passt nicht zum Schreibvorgang ${m[1]}; striktes Schreiben ist gesperrt, bis jemand Journal ${m[2]} von Hand prüft`],
   [/^read-back mismatch on activity (\S+) \(journal (\S+)\)$/, (m) => `Abweichung beim Zurücklesen an Aktivität ${m[1]} (Journal ${m[2]})`],
   [/^journal is (\S+)$/, (m) => `das Journal steht auf ${m[1]}`],
   [/^journal moved to (\S+) meanwhile; look again$/, (m) => `das Journal steht inzwischen auf ${m[1] === "nothing" ? "nichts" : m[1]}; sieh noch einmal nach`],
   [/^backup for journal (\S+) missing or corrupt$/, (m) => `Sicherung zu Journal ${m[1]} fehlt oder ist beschädigt`],
-  [/^journal (\S+) changed while its restore was reconciled$/, (m) => `Journal ${m[1]} hat sich beim Abgleich seiner Wiederherstellung geändert`],
-  [/^restore reconciled as (\w+); review the activity$/, (m) => `Wiederherstellung abgeglichen: ${statusWord(m[1], "de")}; prüfe die Aktivität`],
-  [/^reconciled as (\w+); run a manual sync to finish$/, (m) => `abgeglichen: ${statusWord(m[1], "de")}; starte zum Abschluss eine manuelle Synchronisierung`],
-  [/^cannot restore from a (\S+) entry; reconcile it first$/, (m) => `aus einem Eintrag im Stand ${m[1] === "missing" ? "fehlend" : m[1]} kann nicht wiederhergestellt werden; gleiche ihn zuerst durch Zurücklesen ab`],
+  [/^journal (\S+) changed while its restore was reconciled$/, (m) => `Journal ${m[1]} hat sich beim Abgleich seines Zurückholens geändert`],
+  [/^restore reconciled as (\w+); review the activity$/, (m) => `Zurückholen abgeglichen: ${statusWord(m[1], "de")}; prüfe die Aktivität`],
+  [/^reconciled as (\w+); run a manual sync to finish$/, (m) => `abgeglichen: ${statusWord(m[1], "de")}; starte zum Abschluss einen manuellen Sync`],
+  [/^cannot restore from a (\S+) entry; reconcile it first$/, (m) => `aus einem Eintrag im Stand ${m[1] === "missing" ? "fehlend" : m[1]} kann nichts zurückgeholt werden; gleiche ihn zuerst durch Zurücklesen ab`],
   [/^could not read the activity: ([\s\S]*)$/, (m, tr) => `die Aktivität konnte nicht gelesen werden: ${tr(m[1])}`],
-  [/^restore journal (\S+) changed during its write$/, (m) => `das Wiederherstellungs-Journal ${m[1]} hat sich während des Schreibens geändert`],
-  [/^journal (\S+) changed while it was being restored$/, (m) => `Journal ${m[1]} hat sich während der Wiederherstellung geändert`],
-  [/^journal (\S+) changed during the restore; frozen for review$/, (m) => `Journal ${m[1]} hat sich während der Wiederherstellung geändert; zur Prüfung gesperrt`],
+  [/^restore journal (\S+) changed during its write$/, (m) => `das Journal ${m[1]} für das Zurückholen hat sich während des Schreibens geändert`],
+  [/^journal (\S+) changed while it was being restored$/, (m) => `Journal ${m[1]} hat sich während des Zurückholens geändert`],
+  [/^journal (\S+) changed during the restore; frozen for review$/, (m) => `Journal ${m[1]} hat sich während des Zurückholens geändert; zur Prüfung gesperrt`],
   [/^restored to the (original|pre_write) backup by an operator; review before syncing again$/, (m) =>
-    `manuell auf ${m[1] === "original" ? "die Original-Sicherung" : "die Sicherung von vor dem Schreiben"} wiederhergestellt; prüfe vor der nächsten Synchronisierung`],
+    `manuell auf ${m[1] === "original" ? "die Original-Sicherung" : "die Sicherung von vor dem Schreiben"} zurückgeholt; prüfe vor dem nächsten Sync`],
 
   // engine: intent
   [/^exercise (\d+) has no title$/, (m) => `Übung ${m[1]} hat keinen Titel`],
   [/^"([\s\S]*)" has no Garmin mapping; add one on the Mappings page \(strict mode never guesses\)$/, (m) =>
-    `"${m[1]}" hat keine Garmin-Zuordnung; lege eine auf der Seite „Zuordnungen“ an (der strikte Modus rät nie)`],
-  [/^"([\s\S]*)" maps to an unknown Garmin category (\S+)$/, (m) => `"${m[1]}" ist einer unbekannten Garmin-Kategorie ${m[2]} zugeordnet`],
-  [/^"([\s\S]*)" is written under (\S+) without a specific exercise name$/, (m) => `"${m[1]}" wird unter ${m[2]} ohne genauen Übungsnamen geschrieben`],
-  [/^set type "(.*)" is not known$/, (m) => `der Satztyp "${m[1]}" ist unbekannt`],
-  [/^reps (.+) is not a whole number 0\.\.(\d+)$/, (m) => `Wiederholungen ${m[1]} sind keine ganze Zahl 0..${m[2]}`],
-  [/^weight (.+) kg is outside 0\.\.(\d+)$/, (m) => `Gewicht ${m[1]} kg liegt außerhalb von 0..${m[2]}`],
-  [/^duration (.+) s is invalid$/, (m) => `die Dauer ${m[1]} s ist ungültig`],
-  [/^distance (.+) m is invalid$/, (m) => `die Distanz ${m[1]} m ist ungültig`],
+    `„${m[1]}“ hat keine Garmin-Zuordnung; lege eine auf der Seite „Zuordnungen“ an (der strikte Modus rät nie)`],
+  [/^"([\s\S]*)" maps to an unknown Garmin category (\S+)$/, (m) => `„${m[1]}“ ist einer unbekannten Garmin-Kategorie ${m[2]} zugeordnet`],
+  [/^"([\s\S]*)" is written under (\S+) without a specific exercise name$/, (m) => `„${m[1]}“ wird unter ${m[2]} ohne genauen Übungsnamen geschrieben`],
+  [/^set type "(.*)" is not known$/, (m) => `der Satztyp „${m[1]}“ ist unbekannt`],
+  [/^reps (.+) is not a whole number 0\.\.(\d+)$/, (m) => `Wiederholungen ${de(m[1])} sind keine ganze Zahl 0..${m[2]}`],
+  [/^weight (.+) kg is outside 0\.\.(\d+)$/, (m) => `Gewicht ${de(m[1])} kg liegt außerhalb von 0..${m[2]}`],
+  [/^duration (.+) s is invalid$/, (m) => `die Dauer ${de(m[1])} s ist ungültig`],
+  [/^distance (.+) m is invalid$/, (m) => `die Distanz ${de(m[1])} m ist ungültig`],
   [/^more than (\d+) sets$/, (m) => `mehr als ${m[1]} Sätze`],
 
   // engine: duplicate audit
-  [/^("[\s\S]*" \(.*?\)): watch recording (.+) and uploaded copy (.+) cover the same session$/, (m) => `${m[1]}: Uhrenaufzeichnung ${m[2]} und hochgeladene Kopie ${m[3]} decken dieselbe Einheit ab`],
-  [/^("[\s\S]*" \(.*?\)): (\d+) uploaded activities cover the same session$/, (m) => `${m[1]}: ${m[2]} hochgeladene Aktivitäten decken dieselbe Einheit ab`],
-  [/^("[\s\S]*" \(.*?\)): (\d+) watch recordings overlap \(watch started twice\?\)$/, (m) => `${m[1]}: ${m[2]} Uhrenaufzeichnungen überschneiden sich (Uhr zweimal gestartet?)`],
-  [/^("[\s\S]*" \(.*?\)): the ledger records activity (\S+), which Garmin no longer lists for that day$/, (m) => `${m[1]}: Das Ledger nennt Aktivität ${m[2]}, die Garmin für diesen Tag nicht mehr aufführt`],
+  [/^("[\s\S]*" \(.*?\)): watch recording (.+) and uploaded copy (.+) cover the same session$/, (m) => `${quoted(m[1])}: Uhrenaufzeichnung ${m[2]} und hochgeladene Kopie ${m[3]} decken dieselbe Einheit ab`],
+  [/^("[\s\S]*" \(.*?\)): (\d+) uploaded activities cover the same session$/, (m) => `${quoted(m[1])}: ${m[2]} hochgeladene Aktivitäten decken dieselbe Einheit ab`],
+  [/^("[\s\S]*" \(.*?\)): (\d+) watch recordings overlap \(watch started twice\?\)$/, (m) => `${quoted(m[1])}: ${m[2]} Uhrenaufzeichnungen überschneiden sich (Uhr zweimal gestartet?)`],
+  [/^("[\s\S]*" \(.*?\)): the ledger records activity (\S+), which Garmin no longer lists for that day$/, (m) => `${quoted(m[1])}: Das Ledger nennt Aktivität ${m[2]}, die Garmin für diesen Tag nicht mehr aufführt`],
   [/^keep the watch recording (\S+) \(heart rate, native metrics\); the upload is a cleanup candidate after separate approval and backup$/, (m) =>
     `behalte die Uhrenaufzeichnung ${m[1]} (Herzfrequenz, eigene Messwerte); der Upload ist nach gesonderter Freigabe und Sicherung ein Kandidat zum Bereinigen`],
   [/^keep (\S+), the one the ledger records; the others are cleanup candidates after separate approval$/, (m) =>
@@ -537,7 +543,7 @@ function needsNoMark(text: string): boolean {
   if (!/\s/.test(text.trim()) || !/[A-Za-z]/.test(text)) return true;
   // Quoted names are the user's words and say nothing about the sentence's language.
   const own = text.replace(/"[^"]*"|“[^”]*”/g, "");
-  return /[äöüÄÖÜß„]|\b(?:nicht|und|der|die|das|ist|wurde|wird|kein|keine|mit|für|zu|fehlgeschlagen|Meldung|Anfrage|Netzwerkfehler)\b/.test(own);
+  return /[äöüÄÖÜß„]|\b(?:nicht|und|der|das|ist|wurde|wird|kein|keine|mit|für|zu|fehlgeschlagen|Meldung|Anfrage|Netzwerkfehler)\b/.test(own);
 }
 
 /** A message from a route, a lib function or the engine, in the viewer's language. */

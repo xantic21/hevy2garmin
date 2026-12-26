@@ -56,11 +56,11 @@ const render = async (page: () => React.ReactNode | Promise<React.ReactNode>) =>
 
 describe.each([
   ["Dashboard", () => DashboardPage(), "Letzte Workouts"],
-  ["Workouts", () => WorkoutsPage(), "Zu synchronisieren"],
+  ["Workouts", () => WorkoutsPage(), "Noch ohne Sync"],
   ["Routines", () => RoutinesPage(), "Synchronisierte Routinen"],
   ["History", () => HistoryPage(), "Sync-Verlauf"],
   ["Mappings", () => MappingsPage(), "Zuordnungen"],
-  ["Settings", () => SettingsPage(), "Einstellungen"],
+  ["Settings", () => SettingsPage(), "Optionen"],
   ["Setup", () => SetupPage(), "Einrichtung"],
   ["Login", () => <LoginPage />, "Anmelden"],
 ] as const)("%s in German", (_name, page, heading) => {

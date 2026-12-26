@@ -1,9 +1,11 @@
 /** Texts of the exercise mappings page, table, form and unmapped card. */
+import { common } from "./common";
+
 const en = {
   title: "Exercise mappings",
   intro: (shown: string) =>
     `${shown} Hevy exercises mapped to Garmin FIT categories. When a workout syncs, each exercise is translated so it displays correctly in Garmin Connect.`,
-  noDatabase: "No database is configured (DATABASE_URL is unset). Custom mappings are unavailable; the built-in map below still works.",
+  noDatabase: `${common.en.noDatabase} Custom mappings are unavailable; the built-in map below still works.`,
   addHeading: "Add a custom mapping",
   addHint:
     "A custom mapping overrides the built-in map for that exact Hevy exercise name. Sub ID 65535 uses the category's generic label. Sub ID 0 is a specific exercise code, not a generic placeholder.",
@@ -56,10 +58,10 @@ const en = {
 };
 
 const de: typeof en = {
-  title: "Übungs-Zuordnungen",
+  title: "Zuordnung der Übungen",
   intro: (shown) =>
     `${shown} Hevy-Übungen sind Garmin-FIT-Kategorien zugeordnet. Beim Synchronisieren eines Workouts wird jede Übung übersetzt, damit sie in Garmin Connect richtig angezeigt wird.`,
-  noDatabase: "Es ist keine Datenbank konfiguriert (DATABASE_URL ist nicht gesetzt). Eigene Zuordnungen sind nicht verfügbar; die eingebaute Zuordnung unten funktioniert weiterhin.",
+  noDatabase: `${common.de.noDatabase} Eigene Zuordnungen sind nicht verfügbar; die eingebaute Zuordnung unten funktioniert weiterhin.`,
   addHeading: "Eigene Zuordnung hinzufügen",
   addHint:
     "Eine eigene Zuordnung ersetzt die eingebaute Zuordnung für genau diesen Hevy-Übungsnamen. Sub-ID 65535 verwendet die allgemeine Bezeichnung der Kategorie. Sub-ID 0 ist ein bestimmter Übungscode, kein allgemeiner Platzhalter.",
@@ -71,7 +73,7 @@ const de: typeof en = {
   search: "Übungen suchen",
   searchPlaceholder: "Suchen",
   count: (shown, total) => `${shown} von ${total}`,
-  tableLabel: "Übungs-Zuordnungen",
+  tableLabel: "Zuordnung der Übungen",
   hevyExercise: "Hevy-Übung",
   garminCategory: "Garmin-Kategorie",
   cat: "Kat.",
@@ -104,7 +106,7 @@ const de: typeof en = {
   delete: "Löschen",
 
   unmappedHeading: (count, shown) => `${shown}\u00a0${count === 1 ? "Übung" : "Übungen"} ohne Zuordnung`,
-  unmappedHint: "Übungen ohne Zuordnung stoppen eine strikte Synchronisierung. Wähle eine Kategorie. Nimm 65535 für ihre allgemeine Bezeichnung.",
+  unmappedHint: "Übungen ohne Zuordnung stoppen einen strikten Sync. Wähle eine Kategorie. Nimm 65535 für ihre allgemeine Bezeichnung.",
   inRecent: (shown) => `${shown}× in den letzten Workouts`,
   categoryFor: (name) => `Kategorie für ${name}`,
   subIdFor: (name) => `Sub-ID für ${name}`,

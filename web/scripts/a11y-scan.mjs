@@ -27,7 +27,8 @@ import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
-import { checkFixtures, checkStates, checkText, matrix } from "./ui-text/check.mjs";
+import { selectsCentred, tablesReachable } from "./layout-checks.mjs";
+import { checkFixtures, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -48,6 +49,8 @@ const viewports = [
   { name: "reflow-320", viewport: { width: 320, height: 640 }, reflowOnly: true },
   { name: "reflow-320-text-150", viewport: { width: 320, height: 640 }, reflowOnly: true, textPercent: 150 },
   { name: "reflow-320-text-200", viewport: { width: 320, height: 640 }, reflowOnly: true, textPercent: 200 },
+  { name: "reflow-384", viewport: { width: 384, height: 824 }, reflowOnly: true },
+  { name: "reflow-384-text-200", viewport: { width: 384, height: 824 }, reflowOnly: true, textPercent: 200 },
   { name: "desktop-text-200", viewport: { width: 1280, height: 900 }, reflowOnly: true, textPercent: 200 },
   { name: "desktop-dark", viewport: { width: 1280, height: 900 }, colorScheme: "dark" },
   { name: "mobile-dark", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" },
@@ -200,17 +203,12 @@ async function textMatrix(browser, locale) {
   await signIn(firstPage, base, password);
   const session = await first.storageState();
   await first.close();
-  for (const run of matrix) {
+  // One window and face after another at its three sizes (100 % first: the others are measured
+  // against it), four such series at a time, so that the scan fits the time limit of the CI job.
+  const series = Object.values(Object.groupBy(matrix, (run) => `${run.width}x${run.height} ${Boolean(run.wide)} ${Boolean(run.dark)}`));
+  const view = async (run) => {
     const context = await browser.newContext({ locale, viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light" });
-    await context.addInitScript(({ percent, wide }) => {
-      document.addEventListener("DOMContentLoaded", () => {
-        document.documentElement.style.fontSize = `${percent}%`;
-        if (!wide) return;
-        const w = document.createElement("style");
-        w.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
-        document.head.append(w);
-      });
-    }, { percent: run.text, wide: Boolean(run.wide) });
+    await context.addInitScript(setText, { percent: run.text, wide: Boolean(run.wide) });
     await context.route("**/api/unmapped-exercises", (route) =>
       route.fulfill({ json: { unmapped: [{ name: "Single Arm Landmine Rotational Press (synthetic)", count: 3 }] } }),
     );
@@ -234,14 +232,18 @@ async function textMatrix(browser, locale) {
       await measure(path);
     }
     await context.close();
-  }
-  // The loading, error and offline states once, in German: its words are the longer ones.
-  const states = locale === "de-DE" ? await checkStates(browser, base, session, pages, locale) : { found: [], views: 0 };
+  };
+  const worker = async () => {
+    for (let runs = series.shift(); runs; runs = series.shift()) for (const run of runs) await view(run);
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  // The loading, error and offline states, in both languages.
+  const states = await checkStates(browser, base, session, pages, locale);
   if (states.views) console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
   report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
   console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
-  for (const [id, at] of found) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
+  for (const [id, at] of [...found].sort()) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
   return found.size + fixtures.failed.length + states.found.length;
 }
 
@@ -274,9 +276,11 @@ try {
       for (const v of wcag) for (const n of v.nodes) console.log(`        ${v.id}: ${n}`);
     };
     const check = async (p) => {
-      if (vp.reflowOnly) return reflow(p);
-      const result = await scan(p);
-      result.violations.push(...(await sizes(p, Boolean(vp.hasTouch))));
+      const result = vp.reflowOnly ? await reflow(p) : await scan(p);
+      if (!vp.reflowOnly) result.violations.push(...(await sizes(p, Boolean(vp.hasTouch))));
+      const layout = async (id, help, nodes) => nodes.length && result.violations.push({ id, impact: "serious", wcag: true, help, nodes: nodes.slice(0, 8) });
+      await layout("ui-columns-reachable", "No column is reached only by scrolling sideways", await tablesReachable(p));
+      await layout("ui-select-centred", "A selection's value stands in the middle of its box", await selectsCentred(p));
       return result;
     };
     await open(page, base, "/login", { waitUntil: "networkidle" });

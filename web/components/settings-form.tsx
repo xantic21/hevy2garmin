@@ -244,7 +244,7 @@ export function SettingsForm(p: Props) {
       {/* Profile */}
       <div>
         <h3 className="mb-2 text-sm font-semibold text-text">{t.profile}</h3>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-4">
           <div className={cardCls}>
             <label className={labelCls} htmlFor="sf-weight">{t.bodyWeight(unit === "lb" ? "lbs" : "kg")}</label>
             <input id="sf-weight" type="number" min={weightFromKg(1, unit)} max={weightFromKg(499, unit)} step="any" value={weight} onChange={(e) => setWeightEntry({ value: e.target.value, unit })} placeholder={unit === "lb" ? "180" : "80"} className={controlCls} />

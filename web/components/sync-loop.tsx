@@ -113,11 +113,11 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
   const onGarmin = state.total > 0 ? state.total - state.remaining : state.synced;
 
   return (
-    <div className="rounded-xl border border-border bg-surface-elevated p-4">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+    <section className="rounded-xl border border-border bg-surface-elevated p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-text">{t.syncAll}</h3>
-          <p className="mt-0.5 text-xs text-text-muted">
+          <h2 className="text-lg font-semibold text-text">{t.liveSync}</h2>
+          <p className="mt-0.5 text-sm text-text-secondary">
             {strict
               ? t.loopStrict
               : t.loopUpload}
@@ -183,6 +183,6 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

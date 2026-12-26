@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const kind = (v: unknown) => (Array.isArray(v) ? "array" : typeof v);
 
 /** Look-up tables for codes: English shows the code's own words, so only German lists them. */
-const GERMAN_ONLY = ["settings.statusNames", "settings.configNames"];
+const GERMAN_ONLY = ["settings.statusNames"];
 
 function problems(en: unknown, de: unknown, at: string): string[] {
   if (kind(en) !== kind(de)) return [`${at}: en is ${kind(en)}, de is ${kind(de)}`];
@@ -26,7 +26,7 @@ function problems(en: unknown, de: unknown, at: string): string[] {
 
 const isCatalog = (v: unknown): v is { en: unknown; de: unknown } => typeof v === "object" && v !== null && "en" in v && "de" in v;
 /** Files of this folder that hold no catalog. */
-const NOT_CATALOGS = ["index.ts", "server.ts", "server-messages.ts"];
+const NOT_CATALOGS = ["index.ts", "server.ts", "server-messages.ts", "schedule.ts"];
 const files = readdirSync(__dirname).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !NOT_CATALOGS.includes(f));
 
 describe("catalogs", () => {

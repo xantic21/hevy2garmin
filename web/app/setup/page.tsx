@@ -16,6 +16,7 @@ import { SetupTimezone } from "@/components/setup-timezone";
 import { formatDate } from "@/lib/format-date";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
+import { Identifier } from "@/components/identifiers";
 
 import { connection } from "next/server";
 
@@ -109,7 +110,7 @@ function fill(template: string, parts: Record<string, React.ReactNode>) {
    (#550), so the connect forms would only fail. Say what to do instead. */
 function SetPasswordFirst({ language }: { language: Language }) {
   const t = access[language];
-  const code = (value: string) => <code className="rounded bg-surface px-1">{value}</code>;
+  const code = (value: string) => <Identifier value={value} className="rounded bg-surface px-1" />;
   return (
     <main className="oui-page max-w-3xl">
       <header className="mb-6">

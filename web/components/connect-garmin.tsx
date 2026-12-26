@@ -289,13 +289,10 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
       </div>
       <p className="text-xs text-text-muted">
         {t.trouble}{" "}
-        {/* One box, so the full stop never stands alone at the start of a line. */}
-        <span className="inline-flex max-w-full items-baseline">
-          <button type="button" onClick={() => { setManual(true); setError(null); }} className="oui-button oui-button-text">
-            {t.signInOnSite}
-          </button>
-          .
-        </span>
+        {/* A control of its own: no full stop follows it. */}
+        <button type="button" onClick={() => { setManual(true); setError(null); }} className="oui-button oui-button-text">
+          {t.signInOnSite}
+        </button>
       </p>
     </form>
   );

@@ -120,7 +120,7 @@ async function loadSettings(): Promise<SettingsData> {
 function titleCase(key: string): string {
   return key
     .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w, i) => (i ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(" ");
 }
 
@@ -129,7 +129,7 @@ function configName(key: string, language: Language): string {
 }
 
 function fmtValue(value: unknown, language: Language): string {
-  if (value === null || value === undefined) return "—";
+  if (value === null || value === undefined || value === "") return settings[language].notSet;
   if (typeof value === "boolean") return value ? settings[language].on : settings[language].off;
   // No grouping: a birth year is a number too.
   if (typeof value === "number" && language !== "en") return formatDisplayNumber(value, language, { useGrouping: false, maximumFractionDigits: 10 });

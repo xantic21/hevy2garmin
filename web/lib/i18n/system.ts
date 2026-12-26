@@ -10,7 +10,6 @@ const en = {
   notFoundTitle: "Page not found",
   notFoundText: "There is no page at this address. Nothing was changed.",
   toDashboard: "Go to the dashboard",
-  valueToCopy: "Value to copy",
 };
 
 const de: typeof en = {
@@ -24,7 +23,6 @@ const de: typeof en = {
   notFoundTitle: "Seite nicht gefunden",
   notFoundText: "Unter dieser Adresse gibt es keine Seite. Es wurde nichts geändert.",
   toDashboard: "Zur Übersicht",
-  valueToCopy: "Wert zum Kopieren",
 };
 
 export const system = { en, de };

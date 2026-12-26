@@ -149,14 +149,18 @@ describe("server messages", () => {
     for (const own of ["Die Anfrage ist fehlgeschlagen.", "lease_held", "H2G_STRICT_STOP"]) expect(serverMessage(own, "de")).toBe(own);
   });
 
+  it("marks an English error that holds a word German also has", () => {
+    expect(serverMessage("the worker did die in the middle", "de")).toBe(`${UNTRANSLATED_MARK}the worker did die in the middle`);
+  });
+
   it("translates the parts of composed sentences and keeps the values", () => {
     expect(serverMessage("Not merged: Garmin listing unavailable: DB unavailable: odd driver words here.", "de")).toBe(
-      `Nicht zusammengeführt: Garmin-Liste nicht verfügbar: Datenbank nicht verfügbar: ${UNTRANSLATED_MARK}odd driver words here.`,
+      `Nicht vereint: Garmin-Liste nicht verfügbar: Datenbank nicht verfügbar: ${UNTRANSLATED_MARK}odd driver words here.`,
     );
     expect(serverMessage('Hevy start and end must be explicit UTC instants; no timezone is guessed; set type "x" is not known', "de")).toBe(
-      'Beginn und Ende in Hevy müssen eindeutige UTC-Zeitpunkte sein; eine Zeitzone wird nicht geraten; der Satztyp "x" ist unbekannt',
+      'Beginn und Ende in Hevy müssen eindeutige UTC-Zeitpunkte sein; eine Zeitzone wird nicht geraten; der Satztyp „x“ ist unbekannt',
     );
-    expect(serverMessage("3 × Warm-up 8 to 12 reps\u00a0· 40.5 kg", "de")).toBe("3 × Aufwärmsatz: 8 bis 12 Wdh.\u00a0· 40.5 kg");
+    expect(serverMessage("3 × Warm-up 8 to 12 reps\u00a0· 40.5 kg", "de")).toBe("3 × Aufwärmsatz: 8 bis 12 Wdh.\u00a0· 40,5 kg");
     expect(serverMessage("Nothing to confirm: the watch activity is not there yet.", "de")).toBe("Nichts zu bestätigen: die Aktivität von der Uhr ist noch nicht da.");
   });
 });

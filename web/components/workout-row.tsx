@@ -333,7 +333,7 @@ export function WorkoutRow({
                   className="text-teal underline underline-offset-2 hover:text-teal-light"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  Garmin {item.garmin_activity_id}
+                  Garmin&nbsp;{item.garmin_activity_id}
                 </a>
               </>
             )}

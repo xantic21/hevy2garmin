@@ -142,8 +142,9 @@ export function MappingFields({
           aria-describedby="mf-name-hint"
           className="field-sizing-content block min-h-12 w-full resize-none rounded-lg border border-border-input bg-surface px-3 py-3 text-sm text-text placeholder:text-text-muted focus:border-teal focus:outline-none"
         />
-        <p id="mf-name-hint" className="mt-1 text-xs text-text-muted">{t.nameExample}</p>
       </div>
+      {/* Under the whole row on a wide screen, so that the fields stand on one line. */}
+      <p id="mf-name-hint" className="-mt-2 text-xs text-text-muted sm:order-last sm:mt-0 sm:w-full">{t.nameExample}</p>
       <div>
         <label className="mb-1 block text-xs text-text-muted" htmlFor="mf-cat">
           {t.garminCategory}

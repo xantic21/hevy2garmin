@@ -99,7 +99,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
   const stoppedReason = stopReason(result?.runs);
 
   return (
-    <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-5">
+    <section className="rounded-xl border border-border bg-surface-elevated p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-text">{t.syncEverything}</h2>

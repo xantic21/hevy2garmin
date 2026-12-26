@@ -395,6 +395,8 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
     overflow-wrap: anywhere;
     position: relative;
     padding-inline-end: 1.75em;
+    /* The value stands in the middle of the 48 px box, on one line or on several. */
+    align-items: center;
   }
   select::picker-icon {
     position: absolute;
@@ -451,31 +453,17 @@ th {
 }
 
 /* Narrow screens: the margins around the text give way as the text grows, so
-   that a long word keeps its line. At 100 % they are as before, never under 8 px. */
+   that a long word keeps its line. The page keeps 8 px, a card 12 px and a
+   button 16 px; at 100 % they are as before. Type is never made smaller. */
 @media (max-width: 480px) {
-  .oui-page,
-  .oui-card,
-  .oui-button,
-  :is(.p-3, .p-4, .p-5, .p-6, .p-8, .px-3, .px-4) {
+  .oui-page {
     padding-inline: clamp(8px, 32px - 1rem, 1rem);
   }
-}
-/* Small phones: headings, buttons and status pills are one step smaller, so that
-   a long word (most are German) keeps its line at twice the text size. */
-@media (max-width: 379px) {
-  .oui-title {
-    font-size: 1.25rem;
+  .oui-card,
+  :is(.p-3, .p-4, .p-5, .p-6, .p-8, .px-3, .px-4) {
+    padding-inline: clamp(12px, 32px - 1rem, 1rem);
   }
-  :is(h2, h3).text-lg,
-  .t-title {
-    font-size: 0.875rem;
-  }
-  h3.text-sm,
   .oui-button {
-    font-size: var(--text-xs);
-  }
-  span:is(.rounded-full, .rounded-xl).text-xs {
-    font-size: 0.8125rem;
-    padding-inline: 6px;
+    padding-inline: 16px;
   }
 }

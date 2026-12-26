@@ -120,6 +120,13 @@ export function RestoreChoice({
   );
 }
 
+/** A reason from a route or the engine as a sentence of its own: capital first, full stop last. */
+export function sentence(text: string): string {
+  // A short journal number stays with its word; a long one may take the next line.
+  const s = (text.charAt(0).toUpperCase() + text.slice(1)).replace(/\b([Jj]ournal) (?=\d{1,4}\b)/g, "$1\u00a0");
+  return /[.!?…]$/.test(s) ? s : `${s}.`;
+}
+
 async function send(path: string, body: unknown, language: Language) {
   const res = await fetch(withBasePath(path), {
     method: "POST",
@@ -320,7 +327,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
           {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong>{t.envStopRest}</p>}
-          {status.writeBlock.reason && <p>{withIdentifiers(serverMessage(status.writeBlock.reason, language))}</p>}
+          {status.writeBlock.reason && <p>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</p>}
           {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
           {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
         </div>
@@ -343,14 +350,13 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    {t.activity}{" "}
-                    <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
+                    {t.activity}{" "}<a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
                       {m.activityId}
                     </a>
                    &nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
                   </p>
                   <p className="t-caption text-text-muted">
-                    {t.workoutLabel} {m.hevyId}&nbsp;· {t.journalLower} {m.journalId}
+                    {t.workoutLabel} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -377,11 +383,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    {t.journal} {e.id}&nbsp;· {t.phase[e.phase] ?? e.phase}
+                    <span className="inline-block max-w-full">{t.journal} {e.id}&nbsp;·</span> {t.phase[e.phase] ?? e.phase}
                   </p>
                   <p className="t-caption text-text-muted">
-                    {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}&nbsp;· {t.activityLower}{" "}
-                    <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
+                    {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}&nbsp;· {t.activityLower}{" "}<a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
                       {e.activityId}
                     </a>
                    &nbsp;· {t.workoutLower} {e.hevyId}

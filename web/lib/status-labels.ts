@@ -10,9 +10,9 @@
 import { DEFAULT_LANGUAGE, type Language } from "./language";
 
 const DE_LABELS = {
-  Merged: "Zusammengeführt", Matched: "Zugeordnet", Uploaded: "Hochgeladen",
+  Merged: "Vereint", Matched: "Zugeordnet", Uploaded: "Hochgeladen",
   "Marked as synced": "Als synchronisiert markiert", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
-  Manual: "Manuell", Scheduled: "Geplant", Webhook: "Webhook", "Sync all": "Alle synchronisieren",
+  Manual: "Manuell", Scheduled: "Geplant", Webhook: "Webhook", "Batch sync": "Sammel-Sync",
   Synced: "Synchronisiert", Preview: "Vorschau", Deferred: "Zurückgestellt",
   "Waiting for the watch activity": "Wartet auf die Uhrenaktivität", "Needs review": "Prüfung erforderlich",
   "Outcome uncertain": "Ergebnis unklar", "Nothing to do": "Nichts zu tun", Error: "Fehler",
@@ -61,7 +61,7 @@ const LEDGER_STATUS_CLASS: Record<string, string> = {
 
 /** The outcome after the dot in a sync_log.trigger (lib/strict-routes.ts AutomaticOutcome, among others). */
 const DE_OUTCOME: Record<string, string> = {
-  merged: "zusammengeführt", locked: "gesperrt", skipped: "übersprungen", failed: "fehlgeschlagen", synced: "synchronisiert",
+  merged: "vereint", locked: "gesperrt", skipped: "übersprungen", failed: "fehlgeschlagen", synced: "synchronisiert",
   "nothing to do": "nichts zu tun", waiting: "wartet", "garmin unavailable": "Garmin nicht erreichbar", "needs review": "Prüfung erforderlich",
   refused: "abgelehnt", unknown: "unbekannt",
 };
@@ -85,7 +85,7 @@ const TRIGGER_LABEL: Record<string, Label> = {
   manual: "Manual",
   cron: "Scheduled",
   webhook: "Webhook",
-  batch: "Sync all",
+  batch: "Batch sync",
 };
 
 /** The pill text for a sync route's answer (lib/strict-routes.ts strictView, or the legacy engine's). */

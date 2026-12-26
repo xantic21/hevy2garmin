@@ -175,15 +175,41 @@ export default async function HistoryPage() {
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label={t.historyTitle}>
+        <div className="@container">
+        {/* A narrow box lists the workouts: six columns do not fit there. */}
+        <ul aria-label={t.historyTitle} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[52rem]:hidden">
+          {data.rows.map((r) => (
+            <li key={r.hevy_id} className="px-3 py-3">
+              <div className="font-medium text-text" data-user-title>
+                {r.title || t.untitledWorkout}
+              </div>
+              <div className="tabular-nums text-text-muted">
+                {formatDate(r.synced_at, data.timeZone, "dateTimeYear", "—", language)}
+                <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} language={language} />
+              </div>
+              <dl className="mt-1 flex flex-wrap gap-x-4">
+                {([[t.colCalories, r.calories], [t.colAvgHr, r.avg_hr], [t.colGarminId, r.garmin_activity_id]] as const).map(([name, value]) => (
+                  <div key={name} className="flex flex-wrap gap-x-[0.3em]">
+                    <dt className="text-text-muted">{name}</dt>
+                    <dd className="tabular-nums text-text-secondary">{value ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-1">
+                <StatusPill status={r.status} syncMethod={r.sync_method} language={language} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface-elevated @[52rem]:block" tabIndex={0} role="region" aria-label={t.historyTitle}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-                <th className="px-4 py-2 font-medium">{t.colSynced}</th>
+                <th className="whitespace-nowrap px-4 py-2 font-medium">{t.colSynced}</th>
                 <th className="px-4 py-2 font-medium">{t.colTitle}</th>
                 <th className="px-4 py-2 text-right font-medium">{t.colCalories}</th>
-                <th className="px-4 py-2 text-right font-medium">{t.colAvgHr}</th>
-                <th className="px-4 py-2 font-medium">{t.colGarminId}</th>
+                <th className="whitespace-nowrap px-4 py-2 text-right font-medium">{t.colAvgHr}</th>
+                <th className="whitespace-nowrap px-4 py-2 font-medium">{t.colGarminId}</th>
                 <th className="px-4 py-2 font-medium">{t.colStatus}</th>
               </tr>
             </thead>
@@ -213,6 +239,7 @@ export default async function HistoryPage() {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
     </main>

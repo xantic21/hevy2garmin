@@ -327,11 +327,9 @@ export default async function DashboardPage() {
       )}
 
       {/* Sync controls (preview is dry-run; live upload is gated) */}
-      <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
-      <div className="mt-3">
+      <div className="mb-8 flex flex-col gap-4">
+        <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
         <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} />
-      </div>
-      <div className="mt-3">
         <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} />
       </div>
 
@@ -400,9 +398,9 @@ export default async function DashboardPage() {
             {t.noRuns}
           </div>
         ) : (
-          <>
-          {/* A narrow screen lists the runs: five columns do not fit there at normal text size. */}
-          <ul aria-label={t.syncLog} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm sm:hidden">
+          <div className="@container">
+          {/* A narrow box lists the runs: five columns do not fit there. */}
+          <ul aria-label={t.syncLog} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[48rem]:hidden">
             {data.syncLog.map((entry) => (
               <li key={entry.id} className="px-3 py-3">
                 <div className="text-text-secondary">{date(entry.time)}</div>
@@ -420,7 +418,7 @@ export default async function DashboardPage() {
           </ul>
           {/* A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
               as in /history; it first showed when automatic runs started writing rows here. */}
-          <div className="hidden overflow-x-auto sm:block rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label={t.syncLog}>
+          <div className="hidden overflow-x-auto @[48rem]:block rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label={t.syncLog}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
@@ -450,7 +448,7 @@ export default async function DashboardPage() {
               </tbody>
             </table>
           </div>
-          </>
+          </div>
         )}
       </section>
 

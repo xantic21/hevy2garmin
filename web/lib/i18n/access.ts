@@ -1,5 +1,6 @@
 /** Sign-in, setup and sessions. `de` must have exactly the keys of `en`. */
 import { formatDisplayNumber } from "../language";
+import { common } from "./common";
 
 const en = {
   requestFailed: (status: number) => `Request failed (${status}).`,
@@ -76,7 +77,7 @@ const en = {
   // setup page
   setupTitle: "Setup",
   setupIntro: "Connect Hevy and Garmin so your workouts can sync.",
-  noDatabase: "No database is configured (DATABASE_URL is unset).",
+  noDatabase: common.en.noDatabase,
   connected: "Connected",
   notConnected: "Not connected",
   connectedOn: (date: string) => `Connected ${date}.`,
@@ -112,7 +113,7 @@ const de: typeof en = {
   cancel: "Abbrechen",
 
   enterHevyKey: "Gib deinen Hevy-API-Schlüssel ein.",
-  hevyReports: (count) => `Verbunden\u00a0— Hevy meldet ${formatDisplayNumber(count, "de")}\u00a0${count === 1 ? "Workout" : "Workouts"}.`,
+  hevyReports: (count) => `Verbunden\u00a0– Hevy meldet ${formatDisplayNumber(count, "de")}\u00a0${count === 1 ? "Workout" : "Workouts"}.`,
   hevyConnected: "Hevy ist verbunden. Gib einen neuen Schlüssel ein, um ihn zu ersetzen.",
   hevyPaste: "Füge deinen Hevy-API-Schlüssel ein. Du findest ihn in der Hevy-App unter Settings\u00a0→ API.",
   hevyKey: "Hevy-API-Schlüssel",
@@ -151,7 +152,7 @@ const de: typeof en = {
   trouble: "Konten mit Zwei-Faktor-Authentifizierung werden unterstützt. Gibt es Probleme, oder verlangt Garmin ein Captcha?",
   signInOnSite: "Stattdessen auf der Garmin-Website anmelden",
 
-  timezoneHelp: "Deine Workouts tragen diese Zeitzone als Ortszeit. Ohne sie kann eine Einheit um 6\u00a0Uhr als 3\u00a0Uhr erscheinen, sobald Garmin sie an Strava weitergibt. Ist das Feld leer, wird es aus deinem Browser vorausgefüllt. Zum Beispiel: Europe/Athens.",
+  timezoneHelp: "Die Uhrzeiten deiner Workouts gelten in dieser Zeitzone. Ohne sie kann eine Einheit um 6\u00a0Uhr als 3\u00a0Uhr erscheinen, sobald Garmin sie an Strava weitergibt. Ist das Feld leer, wird es aus deinem Browser vorausgefüllt. Zum Beispiel: Europe/Athens.",
   timezoneLabel: "Zeitzone (IANA)",
   saving: "Wird gespeichert…",
   save: "Speichern",
@@ -161,7 +162,7 @@ const de: typeof en = {
 
   setupTitle: "Einrichtung",
   setupIntro: "Verbinde Hevy und Garmin, damit deine Workouts synchronisiert werden können.",
-  noDatabase: "Es ist keine Datenbank konfiguriert (DATABASE_URL ist nicht gesetzt).",
+  noDatabase: common.de.noDatabase,
   connected: "Verbunden",
   notConnected: "Nicht verbunden",
   connectedOn: (date) => `Verbunden am ${date}.`,

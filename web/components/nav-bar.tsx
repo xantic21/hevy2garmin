@@ -156,6 +156,8 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             key={href}
             href={href}
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
+            // A short label that differs from the page's name ("Mehr") keeps the name for screen readers.
+            aria-label={label === "settings" && t.settingsPhone !== t.settings ? `${t.settingsPhone}: ${t.settings}` : undefined}
             className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 ${
               isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
             }`}

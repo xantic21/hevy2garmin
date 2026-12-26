@@ -1,7 +1,7 @@
 const en = {
   theme: "Appearance",
-  themeHint: "Automatic follows the setting of this device.",
-  auto: "Automatic",
+  themeHint: "System follows the setting of this device.",
+  auto: "System",
   light: "Light",
   dark: "Dark",
   language: "Language",
@@ -10,8 +10,8 @@ const en = {
 };
 const de: typeof en = {
   theme: "Darstellung",
-  themeHint: "„Automatisch“ folgt der Einstellung dieses Geräts.",
-  auto: "Automatisch",
+  themeHint: "„System“ folgt der Einstellung dieses Geräts.",
+  auto: "System",
   light: "Hell",
   dark: "Dunkel",
   language: "Sprache",

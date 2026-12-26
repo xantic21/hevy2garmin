@@ -170,7 +170,7 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
                   aria-label={t.weeksLabel}
                   className="w-16 rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
                 />
-                <span className="text-xs text-text-muted">{t.weeksUnit}</span>
+                <span className="text-xs text-text-muted">{t.weeksUnit(Number.parseInt(weeks, 10))}</span>
               </span>
             </div>
           )}

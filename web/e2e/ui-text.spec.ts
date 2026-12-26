@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DB_DOWN_PORT } from "../playwright.config";
-import { checkText, matrix, STATE_RUNS } from "../scripts/ui-text/check.mjs";
+import { checkText, matrix, setText, STATE_RUNS } from "../scripts/ui-text/check.mjs";
 
 /**
  * The text rules on the states the synthetic staging scan never shows: no
@@ -9,7 +9,7 @@ import { checkText, matrix, STATE_RUNS } from "../scripts/ui-text/check.mjs";
  */
 test("empty states keep whole, growing text across the matrix", async ({ browser, baseURL }, info) => {
   test.skip(info.project.name !== "desktop", "the matrix sets its own window sizes");
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const login = await browser.newContext({ baseURL });
   const signIn = await login.request.post("/api/login", { data: { password: "test-pw" } });
   expect(signIn.ok()).toBe(true);
@@ -25,15 +25,7 @@ test("empty states keep whole, growing text across the matrix", async ({ browser
       viewport: { width: run.width, height: run.height },
       colorScheme: run.dark ? "dark" : "light",
     });
-    await context.addInitScript(({ percent, wide }) => {
-      document.addEventListener("DOMContentLoaded", () => {
-        document.documentElement.style.fontSize = `${percent}%`;
-        if (!wide) return;
-        const style = document.createElement("style");
-        style.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
-        document.head.append(style);
-      });
-    }, { percent: run.text, wide: Boolean(run.wide) });
+    await context.addInitScript(setText, { percent: run.text, wide: Boolean(run.wide) });
     const page = await context.newPage();
     for (const path of ["/dashboard", "/workouts", "/history", "/mappings", "/routines", "/settings", "/setup", "/no-such-page"]) {
       await page.goto(path, { waitUntil: "networkidle" });
@@ -50,7 +42,7 @@ test("empty states keep whole, growing text across the matrix", async ({ browser
 /** A database that cannot be reached: the error every page shows then. */
 test("database-down pages keep whole text", async ({ browser, baseURL }, info) => {
   test.skip(info.project.name !== "desktop", "the runs set their own window sizes");
-  test.setTimeout(180_000);
+  test.setTimeout(600_000);
   const down = baseURL!.replace(/\d+$/, DB_DOWN_PORT);
   const found: string[] = [];
   for (const run of STATE_RUNS) {
@@ -60,15 +52,13 @@ test("database-down pages keep whole text", async ({ browser, baseURL }, info) =
       colorScheme: run.dark ? "dark" : "light",
     });
     expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
-    await context.addInitScript((percent) => {
-      document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${percent}%`));
-    }, run.text);
+    await context.addInitScript(setText, { percent: run.text, wide: Boolean(run.wide) });
     const page = await context.newPage();
     for (const path of ["/dashboard", "/workouts", "/history", "/mappings", "/routines", "/settings", "/setup"]) {
       // The bar lets go of the edge only once the page is running.
       await page.goto(path, { waitUntil: "networkidle" });
       const result = await checkText(page, 100);
-      found.push(...result.found.map((f) => `${path} ${run.width}@${run.text} ${f.rule} "${f.text}" (${f.detail})`));
+      found.push(...result.found.map((f) => `${path} ${run.width}@${run.text}${run.wide ? " wide" : ""} ${f.rule} "${f.text}" (${f.detail})`));
     }
     await context.close();
   }

@@ -27,12 +27,12 @@ describe("display language", () => {
     expect(v).toBe(1234.5);
   });
   it("preserves strict status semantics while translating known labels", () => {
-    expect(ledgerStatusLabel("success", "strict_inplace", "de")).toBe("Zusammengeführt");
+    expect(ledgerStatusLabel("success", "strict_inplace", "de")).toBe("Vereint");
     expect(ledgerStatusLabel("success", "upload", "de")).toBe("Hochgeladen");
     expect(ledgerStatusLabel("success", "strict_inplace")).toBe("Merged");
-    expect(syncResultLabel("synced", true, "de")).toBe("Zusammengeführt");
+    expect(syncResultLabel("synced", true, "de")).toBe("Vereint");
     expect(syncResultLabel("processing", true, "de")).toBe("Ergebnis unklar");
-    expect(syncTriggerLabel("cron · merged", "de")).toBe("Geplant\u00a0· zusammengeführt");
+    expect(syncTriggerLabel("cron · merged", "de")).toBe("Geplant\u00a0· vereint");
     expect(syncTriggerLabel("cron · merged")).toBe("Scheduled\u00a0· merged");
   });
   it("formats dates in the saved zone with separate locale caches", () => {

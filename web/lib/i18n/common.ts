@@ -1,5 +1,6 @@
 /** Words used in several areas. Every area file has this shape: `de` must have exactly the keys of `en`. */
 const en = {
+  noDatabase: "No database is configured (DATABASE_URL is unset).",
   navMain: "Main",
   dashboard: "Dashboard",
   workouts: "Workouts",
@@ -19,20 +20,21 @@ const en = {
   description: "Sync your Hevy workouts to Garmin Connect",
 };
 const de: typeof en = {
+  noDatabase: "Es ist keine Datenbank eingerichtet (DATABASE_URL ist nicht gesetzt).",
   navMain: "Hauptnavigation",
   dashboard: "Übersicht",
   workouts: "Training",
   routines: "Routinen",
   mappings: "Zuordnungen",
   history: "Verlauf",
-  settings: "Einstellungen",
+  settings: "Optionen",
   settingsPhone: "Mehr",
   setup: "Einrichtung",
   logOut: "Abmelden",
   loggingOut: "Abmeldung läuft…",
-  strictPill: "Strikt an Ort und Stelle",
+  strictPill: "Strikter Modus",
   strictShort: "Strikt",
-  strictRest: " an Ort und Stelle",
+  strictRest: "er Modus",
   strictTitle: "Sätze werden in die uhreneigene Aktivität eingefügt und durch Zurücklesen geprüft. Keine Uploads, keine Löschungen.",
   staging: "Synthetisches Staging: Jedes Workout und jede Aktivität hier ist simuliert. Es ist kein echtes Konto verbunden, und nichts verlässt dieses Deployment.",
   description: "Überträgt deine Hevy-Workouts zu Garmin Connect",
