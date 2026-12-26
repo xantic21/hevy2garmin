@@ -17,7 +17,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "D4A2FE7E": (14, 32),  # Around The World
     "5BFF35BA": (28, 47),  # Assisted Pistol Squats
     "4F5866F8": (13, 25),  # Back Extension (Hyperextension)
-    "A05C064D": (13, 25),  # Back Extension (Machine)
+    "A05C064D": (13, 26),  # Back Extension (Machine)
     "091737FA": (13, 26),  # Back Extension (Weighted Hyperextension)
     "F51D9080": (20, 25),  # Ball Slams
     "E8D86EE8": (9, 5),  # Band Pullaparts
@@ -55,8 +55,8 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "8C331CD8": (4, 0),  # Cable Pull Through
     "92D858EA": (4, 1),  # Cable Twist (Down to up)
     "A2D838BD": (4, 2),  # Cable Twist (Up to down)
-    "47B9DF13": (1, 18),  # Calf Extension (Machine)
-    "91237BDD": (1, 18),  # Calf Press (Machine)
+    "47B9DF13": (1, 19),  # Calf Extension (Machine)
+    "91237BDD": (1, 19),  # Calf Press (Machine)
     "6FCD7755": (30, 2),  # Chest Dip
     "E9E4089F": (30, 2),  # Chest Dip (Assisted)
     "29472BE1": (30, 40),  # Chest Dip (Weighted)
@@ -67,7 +67,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "EAC7D9C5": (22, 0),  # Chest Press (Band)
     "7EB3F7C3": (0, 22),  # Chest Press (Machine)
     "914F3A96": (23, 40),  # Chest Supported Incline Row (Dumbbell)
-    "B582299E": (9, 10),  # Chest Supported Reverse Fly (Dumbbell)
+    "B582299E": (9, 11),  # Chest Supported Reverse Fly (Dumbbell)
     "F21D5693": (25, 21),  # Chest Supported Y Raise (Dumbbell)
     "29083183": (21, 39),  # Chin Up
     "D23C609B": (21, 39),  # Chin Up (Assisted)
@@ -112,7 +112,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "F72FA239": (0, 6),  # Dumbbell Squeeze Press
     "BF6ECE89": (28, 32),  # Dumbbell Step Up
     "A01BE509": (6, 11),  # Elbow to Knee
-    "3303376C": (2, 22),  # Elliptical Trainer
+    "3303376C": (2, 65535),  # Elliptical Trainer
     "01A35BF9": (7, 38),  # EZ Bar Biceps Curl
     "BE640BA0": (23, 5),  # Face Pull
     "50C613D0": (3, 1),  # Farmers Walk
@@ -135,7 +135,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "1283BBA6": (28, 6),  # Full Squat
     "CDA23948": (10, 11),  # Glute Bridge
     "68B83EE0": (15, 0),  # Glute Ham Raise
-    "CBA02382": (11, 17),  # Glute Kickback (Machine)
+    "CBA02382": (11, 18),  # Glute Kickback (Machine)
     "987234AB": (11, 17),  # Glute Kickback on Floor
     "3D0C7C75": (28, 37),  # Goblet Squat
     "4180C405": (15, 2),  # Good Morning (Barbell)
@@ -214,7 +214,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "422B08F1": (14, 34),  # Lateral Raise (Dumbbell)
     "D5D0354D": (14, 24),  # Lateral Raise (Machine)
     "D731CCA8": (28, 61),  # Lateral Squat
-    "75A4F6C4": (6, 33),  # Leg Extension (Machine)
+    "75A4F6C4": (6, 34),  # Leg Extension (Machine)
     "C7973E0E": (28, 0),  # Leg Press (Machine)
     "0EB695C9": (28, 0),  # Leg Press Horizontal (Machine)
     "0482DA98": (16, 1),  # Leg Raise Parallel Bars
@@ -248,7 +248,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "FBEE8279": (10, 0),  # Partial Glute Bridge (Barbell)
     "CE1054CE": (28, 6),  # Pause Squat (Barbell)
     "018ADC12": (23, 45),  # Pendlay Row (Barbell)
-    "30E293E3": (28, 61),  # Pendulum Squat (Machine)
+    "30E293E3": (28, 62),  # Pendulum Squat (Machine)
     "0EFE8162": (22, 84),  # Pike Pushup
     "EC2510CD": (2, 65535),  # Pilates
     "942BAD12": (7, 12),  # Pinwheel Curl (Dumbbell)
@@ -319,7 +319,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "1006DF48": (7, 5),  # Seated Palms Up Wrist Curl
     "1DF4A847": (23, 18),  # Seated Row (Machine)
     "9237BAD1": (24, 20),  # Seated Shoulder Press (Machine)
-    "234BC743": (30, 42),  # Seated Triceps Press
+    "234BC743": (30, 20),  # Seated Triceps Press
     "9202CC23": (7, 4),  # Seated Wrist Extension (Barbell)
     "878CD1D0": (24, 24),  # Shoulder Press (Dumbbell)
     "059E835D": (24, 20),  # Shoulder Press (Machine Plates)
@@ -340,7 +340,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "DE68C825": (14, 14),  # Single Arm Lateral Raise (Cable)
     "8347DFD1": (30, 24),  # Single Arm Tricep Extension (Dumbbell)
     "552AB030": (30, 39),  # Single Arm Triceps Pushdown (Cable)
-    "629AE73D": (6, 33),  # Single Leg Extensions
+    "629AE73D": (6, 34),  # Single Leg Extensions
     "CBC0D834": (10, 30),  # Single Leg Glute Bridge
     "487B3755": (10, 30),  # Single Leg Hip Thrust
     "D1CD146F": (10, 31),  # Single Leg Hip Thrust (Dumbbell)
@@ -358,13 +358,13 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "84325755": (2, 65535),  # Skiing
     "875F585F": (30, 13),  # Skullcrusher (Barbell)
     "68F8A292": (30, 7),  # Skullcrusher (Dumbbell)
-    "7757171F": (29, 65535),  # Sled Push
+    "7757171F": (3, 65535),  # Sled Push
     "FB09C938": (18, 9),  # Snatch
     "911A58D3": (2, 65535),  # Snowboarding
     "2348AB72": (7, 3),  # Spider Curl (Barbell)
     "90427D4A": (7, 46),  # Spider Curl (Dumbbell)
     "C10A5AC9": (19, 90),  # Spiderman
-    "213AB238": (2, 23),  # Spinning
+    "213AB238": (2, 65535),  # Spinning
     "E764B907": (18, 10),  # Split Jerk
     "20C1A3CB": (28, 28),  # Split Squat (Dumbbell)
     "9283BABA": (32, 3),  # Sprints
@@ -384,7 +384,7 @@ TEMPLATE_TO_GARMIN: dict[str, tuple[int, int]] = {
     "6DA40660": (1, 20),  # Standing Calf Raise (Dumbbell)
     "E05C2C38": (1, 19),  # Standing Calf Raise (Machine)
     "AA52E8D2": (1, 17),  # Standing Calf Raise (Smith)
-    "6120CAAB": (15, 0),  # Standing Leg Curls
+    "6120CAAB": (15, 1),  # Standing Leg Curls
     "073032BB": (24, 25),  # Standing Military Press (Barbell)
     "128A2381": (28, 66),  # Step Up
     "EE2938D1": (21, 38),  # Sternum Pull up (Gironda)

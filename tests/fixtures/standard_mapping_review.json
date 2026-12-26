@@ -337,10 +337,10 @@
     ],
     "pair": [
       9,
-      10
+      11
     ],
     "category": "FLYE",
-    "name": "FACE_DOWN_INCLINE_REVERSE_FLYE",
+    "name": "INCLINE_REVERSE_FLYE",
     "template_ids": [
       "B582299E"
     ]
@@ -529,22 +529,6 @@
     "name": "TRICEPS_PRESS",
     "template_ids": [
       "5122E7D9"
-    ]
-  },
-  {
-    "title": "Seated Triceps Press",
-    "before": [
-      30,
-      20
-    ],
-    "pair": [
-      30,
-      42
-    ],
-    "category": "TRICEPS_EXTENSION",
-    "name": "TRICEPS_PRESS",
-    "template_ids": [
-      "234BC743"
     ]
   },
   {
@@ -832,20 +816,6 @@
     "template_ids": [
       "92B8C7E1"
     ]
-  },
-  {
-    "title": "Hip Thrust (Dumbbell)",
-    "before": [
-      10,
-      1
-    ],
-    "pair": [
-      10,
-      12
-    ],
-    "category": "HIP_RAISE",
-    "name": "WEIGHTED_HIP_RAISE",
-    "template_ids": []
   },
   {
     "title": "Single Leg Hip Thrust (Dumbbell)",
@@ -1188,10 +1158,10 @@
       29
     ],
     "pair": [
-      29,
+      3,
       65535
     ],
-    "category": "TOTAL_BODY",
+    "category": "CARRY",
     "name": null,
     "template_ids": [
       "7757171F"
@@ -1374,38 +1344,6 @@
     ]
   },
   {
-    "title": "Elliptical Trainer",
-    "before": [
-      2,
-      65535
-    ],
-    "pair": [
-      2,
-      22
-    ],
-    "category": "CARDIO",
-    "name": "ELLIPTICAL",
-    "template_ids": [
-      "3303376C"
-    ]
-  },
-  {
-    "title": "Spinning",
-    "before": [
-      2,
-      65535
-    ],
-    "pair": [
-      2,
-      23
-    ],
-    "category": "CARDIO",
-    "name": "SPINNING",
-    "template_ids": [
-      "213AB238"
-    ]
-  },
-  {
     "title": "Cable Pull Through",
     "before": [
       10,
@@ -1452,5 +1390,147 @@
     "template_ids": [
       "90427D4A"
     ]
+  },
+  {
+    "title": "Pendulum Squat (Machine)",
+    "before": [
+      28,
+      61
+    ],
+    "pair": [
+      28,
+      62
+    ],
+    "category": "SQUAT",
+    "name": "WEIGHTED_SQUAT",
+    "template_ids": [
+      "30E293E3"
+    ]
+  },
+  {
+    "title": "Calf Extension (Machine)",
+    "before": [
+      1,
+      18
+    ],
+    "pair": [
+      1,
+      19
+    ],
+    "category": "CALF_RAISE",
+    "name": "WEIGHTED_STANDING_CALF_RAISE",
+    "template_ids": [
+      "47B9DF13"
+    ]
+  },
+  {
+    "title": "Calf Press (Machine)",
+    "before": [
+      1,
+      18
+    ],
+    "pair": [
+      1,
+      19
+    ],
+    "category": "CALF_RAISE",
+    "name": "WEIGHTED_STANDING_CALF_RAISE",
+    "template_ids": [
+      "91237BDD"
+    ]
+  },
+  {
+    "title": "Back Extension (Machine)",
+    "before": [
+      13,
+      25
+    ],
+    "pair": [
+      13,
+      26
+    ],
+    "category": "HYPEREXTENSION",
+    "name": "WEIGHTED_SPINE_EXTENSION",
+    "template_ids": [
+      "A05C064D"
+    ]
+  },
+  {
+    "title": "Glute Kickback (Machine)",
+    "before": [
+      11,
+      17
+    ],
+    "pair": [
+      11,
+      18
+    ],
+    "category": "HIP_STABILITY",
+    "name": "WEIGHTED_QUADRUPED_HIP_EXTENSION",
+    "template_ids": [
+      "CBA02382"
+    ]
+  },
+  {
+    "title": "Standing Leg Curls",
+    "before": [
+      15,
+      0
+    ],
+    "pair": [
+      15,
+      1
+    ],
+    "category": "LEG_CURL",
+    "name": "WEIGHTED_LEG_CURL",
+    "template_ids": [
+      "6120CAAB"
+    ]
+  },
+  {
+    "title": "Leg Extension (Machine)",
+    "before": [
+      6,
+      33
+    ],
+    "pair": [
+      6,
+      34
+    ],
+    "category": "CRUNCH",
+    "name": "WEIGHTED_LEG_EXTENSIONS",
+    "template_ids": [
+      "75A4F6C4"
+    ]
+  },
+  {
+    "title": "Single Leg Extensions",
+    "before": [
+      6,
+      33
+    ],
+    "pair": [
+      6,
+      34
+    ],
+    "category": "CRUNCH",
+    "name": "WEIGHTED_LEG_EXTENSIONS",
+    "template_ids": [
+      "629AE73D"
+    ]
+  },
+  {
+    "title": "Glute Bridge (Barbell)",
+    "before": [
+      10,
+      12
+    ],
+    "pair": [
+      10,
+      0
+    ],
+    "category": "HIP_RAISE",
+    "name": "BARBELL_HIP_THRUST_ON_FLOOR",
+    "template_ids": []
   }
 ]

@@ -1,7 +1,7 @@
 # Standard exercise mapping audit — 2026-12-26
 
 Owner-requested audit of the full 458-name standard map, based on main 
-`58d00e6b2d1f980a89682e1bbc3c56f2cfacf8a2`. This is a review of public
+`0c2e12cc605e66e1d572b17ec4d7b1de67838ac4`. This is a review of public
 standard exercise names only: no user exercise, workout, credentials, production
 database or historical activity was accessed for development. The candidate is
 not a release, deployment or device/Garmin acceptance record.
@@ -12,19 +12,22 @@ not a release, deployment or device/Garmin acceptance record.
   representation, equipment, posture, explicit loading and spurious specificity
   against the repository's exported Garmin FIT SDK 21.208.0 profile, and every
   pair again against @garmin/fitsdk 21.223.0, the version the TS lock selects.
-- A second, independent review added two corrections (Lateral Raise (Band),
-  Spider Curl (Dumbbell)) and found no better supported code for the other 37
-  category-only pairs or the four neck exercises.
-- 92 standard names corrected; 366 retained. 428 existing global template
-  IDs checked; 83 pairs changed with their titles, 345 unchanged. No keys or IDs
+- **Freeze risk.** Garmin stores a name it does not know as an empty string; strict
+  mode then sees a mismatch and stops writing. Every named pair is therefore also
+  checked against the list of names Garmin returned unchanged
+  (`garminconnect/exercises.py`, 0.3.23). That list was made on the workout
+  endpoint, so it is strong evidence, not proof for the activity set endpoint.
+  `tests/test_mapper.py` fails on a name outside the list.
+- 97 standard names corrected; 361 retained. 428 existing global template
+  IDs checked; 87 pairs changed with their titles, 338 unchanged. No keys or IDs
   added or deleted, no normalized-key collisions. The 30 standard names lacking
   a committed global template ID are not new claims about current Hevy coverage.
 - No invalid catalog pair or duplicate name before/after. Two stale inline
-  comments before, zero after. Candidate: 417 named exercises, 37 intentional
+  comments before, zero after. Candidate: 415 named exercises, 39 intentional
   category-only sentinel pairs (65535), four explicit UNKNOWN neck exercises.
   Those four are deliberately blocked by the strict engine.
 - 125 existing Python lookup fixture cases refreshed (24 outputs changed).
-  92 targeted semantic regression cases cover both language paths, the candidate
+  97 targeted semantic regression cases cover both language paths, the candidate
   FIT enum strings, synthetic strict payload encoding and override precedence.
   The generic warning and strict rejection of unsupported categories remain.
 - The offline `scripts/gen_template_map.py --refresh-existing` command re-derives
@@ -49,12 +52,12 @@ controls and normal independent qualification. No such acceptance is claimed.
 Keep cardio machines in CARDIO as the existing regression contract requires.
 
 A leg-extension machine does not have a verified dedicated quadriceps-machine
-code in the supported catalogue. The old Crunch-category leg_extensions label
+code in the supported catalog. The old Crunch-category leg_extensions label
 is retained as a known limitation; the available banded leg extension is neither
 the same equipment nor in an allowed set category. Seated hip-adduction and
 machine-specific variants also remain approximations. The four neck exercises
 remain explicitly UNKNOWN and are not given a fabricated alternative.
-No current live Hevy global template catalogue or Garmin UI was read for this
+No current live Hevy global template catalog or Garmin UI was read for this
 public-code audit; coverage of newly added global templates and actual Garmin
 display are not asserted. The existing user-specific mapping precedence and
 all production safety controls remain as-is.
@@ -175,7 +178,7 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Vertical Traction (Machine) | 21/13 lat_pulldown | 21/13 lat_pulldown | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Wide Pull Up | 21/26 wide_grip_pull_up | 21/26 wide_grip_pull_up | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Back Extension (Hyperextension) | 13/25 spine_extension | 13/25 spine_extension | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
-| Back Extension (Machine) | 13/25 spine_extension | 13/25 spine_extension | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
+| Back Extension (Machine) | 13/25 spine_extension | 13/26 weighted_spine_extension | Corrected — Machine load: the weighted variant of the same exercise. |
 | Back Extension (Weighted Hyperextension) | 13/26 weighted_spine_extension | 13/26 weighted_spine_extension | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Reverse Hyperextension | 13/4 bent_knee_reverse_hyperextension | 13/4 bent_knee_reverse_hyperextension | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
 | Arnold Press (Dumbbell) | 24/1 arnold_press | 24/1 arnold_press | Retained — Compatible with the named movement; no stronger supported correction established. |
@@ -209,7 +212,7 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Single Arm Lateral Raise (Cable) | 14/14 one_arm_cable_lateral_raise | 14/14 one_arm_cable_lateral_raise | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Muscle Up | 14/13 muscle_up | 14/13 muscle_up | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Ring Dips | 14/17 ring_dip | 14/17 ring_dip | Retained — Compatible with the named movement; no stronger supported correction established. |
-| Chest Supported Reverse Fly (Dumbbell) | 9/5 kneeling_rear_flye | 9/10 face_down_incline_reverse_flye | Corrected — Face-down reverse fly is closer to chest-supported reverse fly; bench inclination is not guaranteed. |
+| Chest Supported Reverse Fly (Dumbbell) | 9/5 kneeling_rear_flye | 9/11 incline_reverse_flye | Corrected — Incline reverse fly. The face-down variant (9/10) is not in the list of names Garmin returns unchanged. |
 | Rear Delt Reverse Fly (Cable) | 9/6 single_arm_standing_cable_reverse_flye | 9/6 single_arm_standing_cable_reverse_flye | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Rear Delt Reverse Fly (Dumbbell) | 9/5 kneeling_rear_flye | 9/5 kneeling_rear_flye | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Rear Delt Reverse Fly (Machine) | 9/5 kneeling_rear_flye | 9/5 kneeling_rear_flye | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
@@ -272,7 +275,7 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | One-Arm Cable Cross Body Triceps Extension | 30/3 cable_kickback | 30/3 cable_kickback | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Overhead Triceps Extension (Cable) | 30/5 cable_overhead_triceps_extension | 30/5 cable_overhead_triceps_extension | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Seated Dip Machine | 30/2 body_weight_dip | 30/42 triceps_press | Corrected — Triceps press rather than a bodyweight dip; no seated dip machine code. |
-| Seated Triceps Press | 30/20 seated_barbell_overhead_triceps_extension | 30/42 triceps_press | Corrected — Triceps press without inventing overhead barbell equipment. |
+| Seated Triceps Press | 30/20 seated_barbell_overhead_triceps_extension | 30/20 seated_barbell_overhead_triceps_extension | Retained — Neither the generic triceps press (no seated or overhead posture) nor another code is clearly better. |
 | Single Arm Tricep Extension (Dumbbell) | 30/24 single_arm_dumbbell_overhead_triceps_extension | 30/24 single_arm_dumbbell_overhead_triceps_extension | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Single Arm Triceps Pushdown (Cable) | 30/39 triceps_pressdown | 30/39 triceps_pressdown | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Skullcrusher (Barbell) | 30/13 lying_ez_bar_triceps_extension | 30/13 lying_ez_bar_triceps_extension | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
@@ -307,7 +310,7 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Leg Press Horizontal (Machine) | 28/0 leg_press | 28/0 leg_press | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Overhead Squat | 28/44 overhead_squat | 28/44 overhead_squat | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Pause Squat (Barbell) | 28/6 barbell_back_squat | 28/6 barbell_back_squat | Retained — Compatible with the named movement; no stronger supported correction established. |
-| Pendulum Squat (Machine) | 28/61 squat | 28/61 squat | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
+| Pendulum Squat (Machine) | 28/61 squat | 28/62 weighted_squat | Corrected — Machine load: the weighted variant of the same exercise. |
 | Pistol Squat | 28/47 pistol_squat | 28/47 pistol_squat | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Single Leg Press (Machine) | 28/0 leg_press | 28/0 leg_press | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Sissy Squat (Weighted) | 28/62 weighted_squat | 28/62 weighted_squat | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
@@ -366,11 +369,11 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Lying Leg Curl (Machine) | 15/0 leg_curl | 15/1 weighted_leg_curl | Corrected — Weighted leg curl preserves machine resistance. |
 | Nordic Hamstrings Curls | 15/0 leg_curl | 15/0 leg_curl | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Seated Leg Curl (Machine) | 15/0 leg_curl | 15/1 weighted_leg_curl | Corrected — Weighted leg curl preserves machine resistance. |
-| Standing Leg Curls | 15/0 leg_curl | 15/0 leg_curl | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
-| Leg Extension (Machine) | 6/33 leg_extensions | 6/33 leg_extensions | Retained · limitation — Knee-extension label is in the FIT CRUNCH category; no verified quadriceps-machine enum in the supported categories. Preserve and document the limitation rather than map to an unrelated movement. |
-| Single Leg Extensions | 6/33 leg_extensions | 6/33 leg_extensions | Retained · limitation — Knee-extension label is in the FIT CRUNCH category; no verified quadriceps-machine enum in the supported categories. Preserve and document the limitation rather than map to an unrelated movement. |
-| Calf Extension (Machine) | 1/18 standing_calf_raise | 1/18 standing_calf_raise | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
-| Calf Press (Machine) | 1/18 standing_calf_raise | 1/18 standing_calf_raise | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
+| Standing Leg Curls | 15/0 leg_curl | 15/1 weighted_leg_curl | Corrected — Hevy records it with weight and reps: the weighted variant of the same exercise. |
+| Leg Extension (Machine) | 6/33 leg_extensions | 6/34 weighted_leg_extensions | Corrected — Machine load: the weighted variant of the same exercise. |
+| Single Leg Extensions | 6/33 leg_extensions | 6/34 weighted_leg_extensions | Corrected — Hevy records it with weight and reps: the weighted variant of the same exercise. |
+| Calf Extension (Machine) | 1/18 standing_calf_raise | 1/19 weighted_standing_calf_raise | Corrected — Machine load: the weighted variant of the same exercise. |
+| Calf Press (Machine) | 1/18 standing_calf_raise | 1/19 weighted_standing_calf_raise | Corrected — Machine load: the weighted variant of the same exercise. |
 | Seated Calf Raise | 1/6 seated_calf_raise | 1/6 seated_calf_raise | Retained · limitation — Standard name does not specify resistance; do not assume weighted variant. |
 | Single Leg Standing Calf Raise | 1/15 single_leg_standing_calf_raise | 1/15 single_leg_standing_calf_raise | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
 | Single Leg Standing Calf Raise (Barbell) | 1/15 single_leg_standing_calf_raise | 1/15 single_leg_standing_calf_raise | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
@@ -388,19 +391,19 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Hip Thrust (Barbell) | 10/1 barbell_hip_thrust_with_bench | 10/1 barbell_hip_thrust_with_bench | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Hip Thrust (Machine) | 10/1 barbell_hip_thrust_with_bench | 10/1 barbell_hip_thrust_with_bench | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Hip Thrust (Smith Machine) | 10/1 barbell_hip_thrust_with_bench | 10/1 barbell_hip_thrust_with_bench | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
-| Glute Bridge (Barbell) | 10/12 weighted_hip_raise | 10/12 weighted_hip_raise | Retained — Compatible with the named movement; no stronger supported correction established. |
-| Hip Thrust (Dumbbell) | 10/1 barbell_hip_thrust_with_bench | 10/12 weighted_hip_raise | Corrected — Weighted hip raise avoids inventing barbell equipment for dumbbell hip thrust. |
+| Glute Bridge (Barbell) | 10/12 weighted_hip_raise | 10/0 barbell_hip_thrust_on_floor | Corrected — Barbell bridge from the floor. |
+| Hip Thrust (Dumbbell) | 10/1 barbell_hip_thrust_with_bench | 10/1 barbell_hip_thrust_with_bench | Retained · limitation — Keeps the bench posture; the FIT name says barbell. A weighted hip raise would lose the bench, so neither is clearly better. |
 | Partial Glute Bridge (Barbell) | 10/0 barbell_hip_thrust_on_floor | 10/0 barbell_hip_thrust_on_floor | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Single Leg Glute Bridge | 10/30 single_leg_hip_raise | 10/30 single_leg_hip_raise | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Single Leg Hip Thrust | 10/30 single_leg_hip_raise | 10/30 single_leg_hip_raise | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
 | Single Leg Hip Thrust (Dumbbell) | 10/30 single_leg_hip_raise | 10/31 weighted_single_leg_hip_raise | Corrected — Weighted single-leg hip raise preserves specified load. |
 | Clamshell | 10/44 clams | 10/44 clams | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Fire Hydrants | 11/5 fire_hydrant_kicks | 11/5 fire_hydrant_kicks | Retained — Compatible with the named movement; no stronger supported correction established. |
-| Glute Kickback (Machine) | 11/17 quadruped_hip_extension | 11/17 quadruped_hip_extension | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
+| Glute Kickback (Machine) | 11/17 quadruped_hip_extension | 11/18 weighted_quadruped_hip_extension | Corrected — Machine load: the weighted variant of the same exercise. |
 | Glute Kickback on Floor | 11/17 quadruped_hip_extension | 11/17 quadruped_hip_extension | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
 | Hip Abduction (Machine) | 11/29 weighted_standing_hip_abduction | 11/29 weighted_standing_hip_abduction | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
 | Hip Abduction (Cable) | 11/27 standing_cable_hip_abduction | 11/27 standing_cable_hip_abduction | Retained — Compatible with the named movement; no stronger supported correction established. |
-| Hip Adduction (Machine) | 11/25 standing_adduction | 11/26 weighted_standing_adduction | Corrected — Weighted adduction preserves machine resistance; standing is a catalogue approximation. |
+| Hip Adduction (Machine) | 11/25 standing_adduction | 11/26 weighted_standing_adduction | Corrected — Weighted adduction preserves machine resistance; standing is a catalog approximation. |
 | Hip Adduction (Cable) | 11/25 standing_adduction | 11/26 weighted_standing_adduction | Corrected — Weighted standing adduction preserves cable resistance; cable not named. |
 | Lateral Band Walks | 11/11 lateral_walks_with_band_at_ankles | 11/11 lateral_walks_with_band_at_ankles | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Lateral Leg Raises | 11/21 side_lying_leg_raise | 11/21 side_lying_leg_raise | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
@@ -474,13 +477,13 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Jump Squat | 20/3 body_weight_jump_squat | 20/3 body_weight_jump_squat | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Lateral Box Jump | 20/19 lateral_plyo_squats | 20/33 box_jump | Corrected — Box jump preserves the box jump movement; lateral direction not represented. |
 | Ball Slams | 20/25 medicine_ball_slam | 20/25 medicine_ball_slam | Retained — Compatible with the named movement; no stronger supported correction established. |
-| Sled Push | 20/29 squat_jump_onto_box | 29/65535 GENERIC total_body | Corrected — Generic total-body exercise rather than squat jump onto box; exact sled category is not supported. |
+| Sled Push | 20/29 squat_jump_onto_box | 3/65535 GENERIC carry | Corrected — Category only. One rule for both sled exercises: loaded locomotion is CARRY; a squat jump onto a box is a different movement. |
 | Burpee | 29/0 burpee | 29/0 burpee | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Burpee Over the Bar | 29/0 burpee | 29/18 total_body_burpee_over_bar | Corrected — Exact burpee over bar. |
 | Burpee Broad Jumps | 29/0 burpee | 29/0 burpee | Retained · limitation — Preserves the broad movement; this named technique, grip, angle, stance or starting position has no exact supported code established. |
 | Farmers Walk | 3/1 farmers_walk | 3/1 farmers_walk | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Suitcase Carry (Dumbbell) | 3/1 farmers_walk | 3/1 farmers_walk | Retained · limitation — The named FIT exercise preserves the movement, but its equipment or support differs; no more faithful supported code was established. |
-| Sled Pull | 3/65535 GENERIC carry | 3/65535 GENERIC carry | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
+| Sled Pull | 3/65535 GENERIC carry | 3/65535 GENERIC carry | Retained · generic — One rule for both sled exercises: loaded locomotion is CARRY. The FIT sled category is outside the strict allowlist. |
 | Warm Up | 31/65535 GENERIC warm_up | 31/65535 GENERIC warm_up | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Bird Dog | 11/1 dead_bug | 5/48 arm_and_leg_extension_on_knees | Corrected — Exact arm-and-leg extension on knees, not supine dead bug. |
 | Dead Bug | 11/1 dead_bug | 11/1 dead_bug | Retained — Compatible with the named movement; no stronger supported correction established. |
@@ -506,19 +509,19 @@ specific movements. This dated evidence is not a second runtime source of truth.
 | Boxing | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Climbing | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Cycling | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
-| Elliptical Trainer | 2/65535 GENERIC cardio | 2/22 elliptical | Corrected — Exact elliptical exercise in supported cardio category. |
+| Elliptical Trainer | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — FIT has CARDIO/ELLIPTICAL (2/22), but it is not in the list of names Garmin returns unchanged. |
 | HIIT | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Hiking | 32/1 walk | 32/1 walk | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Jump Rope | 2/6 jump_rope | 2/6 jump_rope | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Jumping Jack | 2/12 jumping_jacks | 2/12 jumping_jacks | Retained — Compatible with the named movement; no stronger supported correction established. |
 | Pilates | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
-| Rowing Machine | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
+| Rowing Machine | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Deliberate: cardio machines stay under CARDIO. FIT has ROW/INDOOR_ROW (23/38), which Garmin would count as back strength. |
 | Ski Erg | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Recumbent Bike | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Skating | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Skiing | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Snowboarding | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
-| Spinning | 2/65535 GENERIC cardio | 2/23 spinning | Corrected — Exact spinning exercise in supported cardio category. |
+| Spinning | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — FIT has CARDIO/SPINNING (2/23), but it is not in the list of names Garmin returns unchanged. |
 | Stretching | 31/65535 GENERIC warm_up | 31/65535 GENERIC warm_up | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Swimming | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |
 | Treadmill | 2/65535 GENERIC cardio | 2/65535 GENERIC cardio | Retained · generic — Existing intentional category-only mapping; no safer supported specific code established. |

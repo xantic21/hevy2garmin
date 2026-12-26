@@ -180,7 +180,7 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     #  BACK – Hyperextension (category 13)
     # ======================================================================= #
     "Back Extension (Hyperextension)": (13, 25),  # hyperextension / spine_extension
-    "Back Extension (Machine)": (13, 25),  # hyperextension / spine_extension (machine)
+    "Back Extension (Machine)": (13, 26),  # hyperextension / weighted_spine_extension
     "Back Extension (Weighted Hyperextension)": (
         13,
         26,
@@ -235,7 +235,7 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     # ======================================================================= #
     #  SHOULDERS – Reverse Flyes / Rear Delt (category 9)
     # ======================================================================= #
-    "Chest Supported Reverse Fly (Dumbbell)": (9, 10),  # flye / face_down_incline_reverse_flye
+    "Chest Supported Reverse Fly (Dumbbell)": (9, 11),  # flye / incline_reverse_flye
     "Rear Delt Reverse Fly (Cable)": (9, 6),  # flye / single_arm_standing_cable_reverse_flye
     "Rear Delt Reverse Fly (Dumbbell)": (9, 5),  # flye / kneeling_rear_flye
     "Rear Delt Reverse Fly (Machine)": (9, 5),  # flye / kneeling_rear_flye (closest machine)
@@ -319,7 +319,10 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
         5,
     ),  # triceps_extension / cable_overhead_triceps_extension
     "Seated Dip Machine": (30, 42),  # triceps_extension / triceps_press
-    "Seated Triceps Press": (30, 42),  # triceps_extension / triceps_press
+    "Seated Triceps Press": (
+        30,
+        20,
+    ),  # triceps_extension / seated_barbell_overhead_triceps_extension
     "Single Arm Tricep Extension (Dumbbell)": (
         30,
         24,
@@ -375,7 +378,7 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     "Leg Press Horizontal (Machine)": (28, 0),  # squat / leg_press (horizontal)
     "Overhead Squat": (28, 44),  # squat / overhead_squat
     "Pause Squat (Barbell)": (28, 6),  # squat / barbell_back_squat (pause variant)
-    "Pendulum Squat (Machine)": (28, 61),  # squat / squat (pendulum machine)
+    "Pendulum Squat (Machine)": (28, 62),  # squat / weighted_squat
     "Pistol Squat": (28, 47),  # squat / pistol_squat
     "Single Leg Press (Machine)": (28, 0),  # squat / leg_press (single leg)
     "Sissy Squat (Weighted)": (28, 62),  # squat / weighted_squat (sissy variant)
@@ -449,17 +452,17 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     "Lying Leg Curl (Machine)": (15, 1),  # leg_curl / weighted_leg_curl
     "Nordic Hamstrings Curls": (15, 0),  # leg_curl / leg_curl (Nordic variant)
     "Seated Leg Curl (Machine)": (15, 1),  # leg_curl / weighted_leg_curl
-    "Standing Leg Curls": (15, 0),  # leg_curl / leg_curl (standing)
+    "Standing Leg Curls": (15, 1),  # leg_curl / weighted_leg_curl
     # ======================================================================= #
     #  LEGS – Leg Extension
     # ======================================================================= #
-    "Leg Extension (Machine)": (6, 33),  # crunch / leg_extensions (FIT SDK maps this here)
-    "Single Leg Extensions": (6, 33),  # crunch / leg_extensions (single leg)
+    "Leg Extension (Machine)": (6, 34),  # crunch / weighted_leg_extensions
+    "Single Leg Extensions": (6, 34),  # crunch / weighted_leg_extensions
     # ======================================================================= #
     #  LEGS – Calf Raise (category 1)
     # ======================================================================= #
-    "Calf Extension (Machine)": (1, 18),  # calf_raise / standing_calf_raise (closest)
-    "Calf Press (Machine)": (1, 18),  # calf_raise / standing_calf_raise (closest)
+    "Calf Extension (Machine)": (1, 19),  # calf_raise / weighted_standing_calf_raise
+    "Calf Press (Machine)": (1, 19),  # calf_raise / weighted_standing_calf_raise
     "Seated Calf Raise": (1, 6),  # calf_raise / seated_calf_raise
     "Single Leg Standing Calf Raise": (1, 15),  # calf_raise / single_leg_standing_calf_raise
     "Single Leg Standing Calf Raise (Barbell)": (
@@ -489,8 +492,8 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     "Hip Thrust (Barbell)": (10, 1),  # hip_raise / barbell_hip_thrust_with_bench
     "Hip Thrust (Machine)": (10, 1),  # hip_raise / barbell_hip_thrust_with_bench (closest machine)
     "Hip Thrust (Smith Machine)": (10, 1),  # hip_raise / barbell_hip_thrust_with_bench (smith)
-    "Glute Bridge (Barbell)": (10, 12),  # hip_raise / weighted_hip_raise (loaded glute bridge)
-    "Hip Thrust (Dumbbell)": (10, 12),  # hip_raise / weighted_hip_raise
+    "Glute Bridge (Barbell)": (10, 0),  # hip_raise / barbell_hip_thrust_on_floor
+    "Hip Thrust (Dumbbell)": (10, 1),  # hip_raise / barbell_hip_thrust_with_bench
     "Partial Glute Bridge (Barbell)": (10, 0),  # hip_raise / barbell_hip_thrust_on_floor (partial)
     "Single Leg Glute Bridge": (10, 30),  # hip_raise / single_leg_hip_raise
     "Single Leg Hip Thrust": (10, 30),  # hip_raise / single_leg_hip_raise
@@ -500,7 +503,7 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     # ======================================================================= #
     "Clamshell": (10, 44),  # hip_raise / clams
     "Fire Hydrants": (11, 5),  # hip_stability / fire_hydrant_kicks
-    "Glute Kickback (Machine)": (11, 17),  # hip_stability / quadruped_hip_extension (closest)
+    "Glute Kickback (Machine)": (11, 18),  # hip_stability / weighted_quadruped_hip_extension
     "Glute Kickback on Floor": (11, 17),  # hip_stability / quadruped_hip_extension
     "Hip Abduction (Machine)": (
         11,
@@ -608,7 +611,7 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     "Jump Squat": (20, 3),  # plyo / body_weight_jump_squat
     "Lateral Box Jump": (20, 33),  # plyo / box_jump
     "Ball Slams": (20, 25),  # plyo / medicine_ball_slam
-    "Sled Push": (29, 65535),  # total_body / generic (no specific supported FIT code)
+    "Sled Push": (3, 65535),  # carry / generic
     # ======================================================================= #
     #  TOTAL BODY (category 29)
     # ======================================================================= #
@@ -658,19 +661,19 @@ HEVY_TO_GARMIN: dict[str, tuple[int, int]] = {
     "Boxing": (2, 65535),  # CARDIO / generic
     "Climbing": (2, 65535),  # cardio / generic
     "Cycling": (2, 65535),  # CARDIO / generic
-    "Elliptical Trainer": (2, 22),  # cardio / elliptical
+    "Elliptical Trainer": (2, 65535),  # cardio / generic
     "HIIT": (2, 65535),  # cardio / generic
     "Hiking": (32, 1),  # run / walk (hiking = walking)
     "Jump Rope": (2, 6),  # cardio / jump_rope
     "Jumping Jack": (2, 12),  # cardio / jumping_jacks
     "Pilates": (2, 65535),  # cardio / generic
-    "Rowing Machine": (2, 65535),  # CARDIO / generic
+    "Rowing Machine": (2, 65535),  # cardio / generic (cardio machines stay under CARDIO)
     "Ski Erg": (2, 65535),  # CARDIO / generic (no ski-erg exercise in FIT)
     "Recumbent Bike": (2, 65535),  # CARDIO / generic
     "Skating": (2, 65535),  # cardio / generic
     "Skiing": (2, 65535),  # cardio / generic
     "Snowboarding": (2, 65535),  # cardio / generic
-    "Spinning": (2, 23),  # cardio / spinning
+    "Spinning": (2, 65535),  # cardio / generic
     "Stretching": (31, 65535),  # warm_up / generic (stretching)
     "Swimming": (2, 65535),  # cardio / generic
     "Treadmill": (2, 65535),  # CARDIO / generic

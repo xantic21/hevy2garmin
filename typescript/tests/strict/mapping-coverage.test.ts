@@ -48,6 +48,14 @@ const reviewed = JSON.parse(
 ) as ReviewedMapping[];
 
 describe("standard mapping semantic review", () => {
+  it("pins every standard pair", () => {
+    const pins = JSON.parse(
+      readFileSync(join(__dirname, "..", "..", "..", "tests", "fixtures", "standard_mapping_pins.json"), "utf8"),
+    );
+    expect(Object.keys(pins)).toHaveLength(458);
+    expect(HEVY_TO_GARMIN).toEqual(pins);
+  });
+
   it.each(reviewed)("$title resolves and encodes the reviewed exercise", ({ title, before, pair, category, name, template_ids }) => {
     expect(pair).not.toEqual(before);
     expect(HEVY_TO_GARMIN[title]).toEqual(pair);

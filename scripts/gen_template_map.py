@@ -102,7 +102,7 @@ def check() -> int:
         print(f"\nout of date ({len(drift)}):", file=sys.stderr)
         print("\n".join(drift), file=sys.stderr)
         print(
-            "\nRun --refresh-existing, or fetch the global catalogue with HEVY_API_KEY set.",
+            "\nRun --refresh-existing, or fetch the global catalog with HEVY_API_KEY set.",
             file=sys.stderr,
         )
         return 1

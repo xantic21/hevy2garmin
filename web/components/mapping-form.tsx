@@ -47,7 +47,7 @@ function MappingFormInner({ categories }: { categories: CategoryOption[] }) {
   );
 }
 
-function MappingFields({
+export function MappingFields({
   categories,
   editName,
   initialCategory,

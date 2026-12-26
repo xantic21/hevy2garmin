@@ -16,7 +16,7 @@ interface Unmapped {
 
 /**
  * The "Unmapped exercises" card — exercises in recent Hevy workouts that don't
- * map to a Garmin FIT category (they show as "Unknown" on Garmin). Fetches
+ * map to a Garmin FIT category (a strict sync stops on them). Fetches
  * /api/unmapped-exercises (read-only) on mount and offers a per-exercise
  * quick-map form (category + sub ID → POST /api/mapping). Hidden when there are
  * none. Mirrors the Python unmapped-exercises card.
@@ -65,7 +65,7 @@ export function UnmappedCard({ categories }: { categories: CategoryOption[] }) {
   );
 }
 
-function UnmappedRow({
+export function UnmappedRow({
   item,
   categories,
   onMapped,

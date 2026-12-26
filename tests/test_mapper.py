@@ -429,7 +429,7 @@ class TestReviewedStandardMappings:
 
         fixture = Path(__file__).parent / "fixtures" / "standard_mapping_review.json"
         cases = json.loads(fixture.read_text())
-        assert len(cases) == 92
+        assert len(cases) == 97
         for case in cases:
             expected = tuple(case["pair"])
             assert expected != tuple(case["before"]), case["title"]
@@ -440,6 +440,27 @@ class TestReviewedStandardMappings:
             ), case["title"]
             for template_id in case["template_ids"]:
                 assert TEMPLATE_TO_GARMIN[template_id] == expected, case["title"]
+
+    def test_every_standard_pair_is_pinned(self) -> None:
+        pins = json.loads(
+            (Path(__file__).parent / "fixtures" / "standard_mapping_pins.json").read_text()
+        )
+        assert len(pins) == 458
+        assert {title: list(pair) for title, pair in HEVY_TO_GARMIN.items()} == pins
+
+    def test_every_specific_name_is_one_garmin_returns(self) -> None:
+        # A plain import, so a missing module fails instead of skipping.
+        from garminconnect import exercises
+
+        from hevy2garmin.mapper import fit_exercise_strings
+
+        listed = {(row[1], row[2]) for row in exercises._RAW}
+        unknown = {
+            title: pair
+            for title, pair in HEVY_TO_GARMIN.items()
+            if (names := fit_exercise_strings(*pair))[1] and names not in listed
+        }
+        assert unknown == {}
 
     def test_refresh_existing_template_pairs_offline(self, tmp_path: Path) -> None:
         import importlib.util
