@@ -5,6 +5,7 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { useLanguage } from "@/components/language-provider";
 import { training } from "@/lib/i18n/training";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * Remove a synced routine (#733): POSTs to /api/routines/[id]/remove, which
@@ -13,7 +14,8 @@ import { training } from "@/lib/i18n/training";
  */
 export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string; title: string }) {
   const router = useRouter();
-  const t = training[useLanguage()];
+  const language = useLanguage();
+  const t = training[language];
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,12 +27,12 @@ export function RoutineRemove({ hevyRoutineId, title }: { hevyRoutineId: string;
       const res = await fetch(withBasePath(`/api/routines/${encodeURIComponent(hevyRoutineId)}/remove`), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
       setConfirming(false);

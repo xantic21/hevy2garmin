@@ -5,6 +5,7 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 const INTERVALS = [30, 60, 120, 240, 360, 720, 1440];
 /**
@@ -15,7 +16,8 @@ const INTERVALS = [30, 60, 120, 240, 360, 720, 1440];
  */
 export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; interval?: number }) {
   const router = useRouter();
-  const t = dashboard[useLanguage()];
+  const language = useLanguage();
+  const t = dashboard[language];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,12 +32,12 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -52,12 +54,12 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

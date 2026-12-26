@@ -33,6 +33,8 @@ This repository is an **independently held fork**, not an original xantform prod
 
 ## Getting started
 
+This fork's web dashboard is available in English and German.
+
 For requirements, setup, available deployments, maintenance and security guidance, start with the **current [upstream documentation](https://github.com/drkostas/hevy2garmin#readme)**. An older copy of upstream's detailed README is kept for historical reference under *Technical reference*. Do not rely on its legacy instructions for indefinitely valid broad-scope GitHub tokens; prefer current least-privilege, expiring credentials.
 
 ## Design

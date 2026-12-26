@@ -7,6 +7,7 @@ import { GENERIC_SUBCATEGORY } from "@/lib/garmin-categories";
 import { useLanguage } from "@/components/language-provider";
 import { mappings } from "@/lib/i18n/mappings";
 import { formatDisplayNumber } from "@/lib/language";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface CategoryOption {
   id: number;
@@ -98,13 +99,13 @@ export function UnmappedRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setDone(true);
       onMapped();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

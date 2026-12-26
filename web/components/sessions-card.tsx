@@ -5,6 +5,7 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { useLanguage } from "@/components/language-provider";
 import { access } from "@/lib/i18n/access";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * Sessions & Security card for the settings page. "Sign out everywhere" bumps
@@ -13,7 +14,8 @@ import { access } from "@/lib/i18n/access";
  * by an inline confirmation.
  */
 export function SessionsCard() {
-  const t = access[useLanguage()];
+  const language = useLanguage();
+  const t = access[language];
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,13 +28,13 @@ export function SessionsCard() {
       const res = await fetch(withBasePath("/api/logout-all"), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       router.push("/login");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

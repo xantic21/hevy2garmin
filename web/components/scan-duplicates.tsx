@@ -4,6 +4,7 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { useLanguage } from "@/components/language-provider";
 import { training } from "@/lib/i18n/training";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * "Scan for duplicates" maintenance action for the settings page. Posts to
@@ -11,7 +12,8 @@ import { training } from "@/lib/i18n/training";
  * count of tool+watch duplicate Garmin activity pairs from a past sync race.
  */
 export function ScanDuplicates() {
-  const t = training[useLanguage()];
+  const language = useLanguage();
+  const t = training[language];
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,13 +26,13 @@ export function ScanDuplicates() {
       const res = await fetch(withBasePath("/api/scan-duplicates"), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; count?: number; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       const n = d.count ?? 0;
       setResult(n === 0 ? t.noDuplicates : t.duplicatesFound(n));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

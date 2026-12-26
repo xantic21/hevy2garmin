@@ -8,6 +8,7 @@ import { withBasePath } from "@/lib/base-path";
 import { useLanguage } from "@/components/language-provider";
 import { settings } from "@/lib/i18n/settings";
 import { convertWeightEntry, weightFromKg, weightToKg, type WeightUnit } from "@/lib/weight-units";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Props {
   /** Strict in-place mode: the strategy is fixed and GitHub Actions sync is off. */
@@ -76,7 +77,8 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
  */
 export function SettingsForm(p: Props) {
   const router = useRouter();
-  const t = settings[useLanguage()];
+  const language = useLanguage();
+  const t = settings[language];
   const [autoSync, setAutoSync] = useState(p.autoSyncEnabled);
   const [githubPat, setGithubPat] = useState("");
   const [pulling, setPulling] = useState(false);
@@ -86,13 +88,13 @@ export function SettingsForm(p: Props) {
     try {
       const res = await fetch(withBasePath("/api/pull-garmin-profile"), { method: "POST" });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; profile?: { weight_kg?: number | null; birth_year?: number | null; sex?: string | null; vo2max?: number | null } };
-      if (!res.ok || !j.ok || !j.profile) { setPullMsg(j.error ?? t.requestFailed(res.status)); return; }
+      if (!res.ok || !j.ok || !j.profile) { setPullMsg(j.error ? serverMessage(j.error, language) : t.requestFailed(res.status)); return; }
       if (j.profile.weight_kg != null) setWeightEntry({ value: String(j.profile.weight_kg), unit: "kg" });
       if (j.profile.birth_year != null) setBirthYear(String(j.profile.birth_year));
       if (j.profile.sex) setSex(j.profile.sex);
       if (j.profile.vo2max != null) setVo2max(String(j.profile.vo2max));
       setPullMsg(t.pulled);
-    } catch (err) { setPullMsg(err instanceof Error ? err.message : String(err)); }
+    } catch (err) { setPullMsg(serverMessage(err instanceof Error ? err.message : String(err), language)); }
     finally { setPulling(false); }
   }
   const [interval, setIntervalMin] = useState(p.autoSyncInterval);
@@ -176,13 +178,13 @@ export function SettingsForm(p: Props) {
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        setError(data.error ?? t.requestFailed(res.status));
+        setError(data.error ? serverMessage(data.error, language) : t.requestFailed(res.status));
         return;
       }
       setSaved(true);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

@@ -7,6 +7,7 @@ import { withBasePath } from "@/lib/base-path";
 import { useLanguage } from "@/components/language-provider";
 import { access } from "@/lib/i18n/access";
 import { DEFAULT_LANGUAGE, type Language } from "@/lib/language";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * Connect-Garmin form for the setup page. Three modes:
@@ -108,10 +109,10 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
         setManual(true);
         setError(null);
       } else {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -133,9 +134,9 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
       });
       const d = (await res.json().catch(() => ({}))) as Reply;
       if (d.status === "connected") onSuccess();
-      else setError(d.error ?? t.requestFailed(res.status));
+      else setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -166,7 +167,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
         error?: string;
       };
       if (!ex.ok || !tokens.di_token || !tokens.di_refresh_token || !tokens.di_client_id) {
-        setError(tokens.error ?? t.ticketFailed);
+        setError(tokens.error ? serverMessage(tokens.error, language) : t.ticketFailed);
         return;
       }
       const res = await fetch(withBasePath("/api/garmin-ticket"), {
@@ -182,9 +183,9 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (res.ok && d.ok) onSuccess();
-      else setError(d.error ?? t.storeFailed(res.status));
+      else setError(d.error ? serverMessage(d.error, language) : t.storeFailed(res.status));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

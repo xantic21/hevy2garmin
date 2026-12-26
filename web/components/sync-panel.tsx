@@ -8,6 +8,7 @@ import { syncResultLabel } from "@/lib/status-labels";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
 import { formatDisplayNumber } from "@/lib/language";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /** Mirrors the SyncOneResult shape returned by /api/sync-one. */
 interface SyncResult {
@@ -69,6 +70,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
   // Strict mode: "Sync now" confirms the previewed workout and plan, nothing else.
   const previewed = strict && result?.status === "dry_run" && result.workout?.hevy_id && result.planSha256 ? { hevyId: result.workout.hevy_id, planSha256: result.planSha256 } : null;
 
+  const line = result ? (result.dryRun ? previewSummary(result) : strictOutcome(result)) : null;
+
   async function run(live: boolean) {
     setBusy(live ? "live" : "preview");
     setError(null);
@@ -81,14 +84,14 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       });
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setResult(d);
       setConfirmLive(false);
       if (live && d.status === "synced") router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
     }
@@ -172,7 +175,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language)}
             </span>
             <span className="text-sm text-text">
-              {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? t.decisions[result.dedupDecision] ?? result.dedupDecision}
+              {line !== null ? serverMessage(line, language) : (t.decisions[result.dedupDecision] ?? result.dedupDecision)}
             </span>
           </div>
 

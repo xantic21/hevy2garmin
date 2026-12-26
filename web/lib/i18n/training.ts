@@ -193,7 +193,8 @@ const de: typeof en = {
   noWorkoutsRecorded: "Noch keine Workouts erfasst.",
   workoutsWillAppear: "Synchronisierte und ausstehende Workouts erscheinen hier.",
 
-  pendingState: (state) => (state === "pending" ? "ausstehend" : state),
+  pendingState: (state) =>
+    (({ pending: "ausstehend", preparing: "wird vorbereitet", processing: "wird verarbeitet", finalizing: "wird abgeschlossen", needs_review: "Prüfung erforderlich", failed: "fehlgeschlagen" }) as Record<string, string>)[state] ?? state,
   hrMin: (n) => `min.\u00a0${num(n)}\u00a0bpm`,
   hrAvg: (n) => `Ø\u00a0${num(n)}\u00a0bpm`,
   hrMax: (n) => `max.\u00a0${num(n)}\u00a0bpm`,

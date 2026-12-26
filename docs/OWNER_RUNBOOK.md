@@ -148,6 +148,7 @@ Every change that is deployed gets all five steps; there is no shortened list.
 2. **Status:** the Strict panel says **Ready**, and the pages load without an error.
 3. **One sync,** if a workout is waiting: **Preview**, then **Sync now**, and look at the activity in Garmin Connect.
 4. **One refused action:** Recent merges → **Restore original…**, type a wrong text and confirm. Nothing is sent, and the dashboard says so.
+   After a change to texts or layout, look at the pages once in German and once in English (Settings → **Sprache / Language**).
 5. **Result:** your own comment on the merged pull request, for example "checked on the device: ok".
 
 ## Stop and roll back (any time)

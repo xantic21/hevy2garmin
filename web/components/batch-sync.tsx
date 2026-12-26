@@ -6,6 +6,7 @@ import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
 import { formatDisplayNumber } from "@/lib/language";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface BatchResult {
   dryRun: boolean;
@@ -67,7 +68,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
         });
         d = (await res.json().catch(() => ({}))) as BatchResult;
         if (!res.ok) {
-          setError(d.error ?? t.requestFailed(res.status));
+          setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
           return;
         }
         all.push(...(d.runs ?? []));
@@ -89,7 +90,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
       setConfirm(false);
       if (live) router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
     }
@@ -186,7 +187,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
                 result.totalDeferred ? num(result.totalDeferred) : null,
                 result.totalError ? num(result.totalError) : null,
               )}
-              {stoppedReason ? ` ${stoppedReason}` : ""}
+              {stoppedReason ? ` ${serverMessage(stoppedReason, language)}` : ""}
             </span>
           )}
         </div>

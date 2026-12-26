@@ -7,6 +7,7 @@ import { GENERIC_SUBCATEGORY } from "@/lib/garmin-categories";
 import { useDialog } from "@/components/use-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { mappings } from "@/lib/i18n/mappings";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface CategoryOption {
   id: number;
@@ -61,7 +62,8 @@ export function MappingFields({
   initialSubcategory: string;
 }) {
   const router = useRouter();
-  const t = mappings[useLanguage()];
+  const language = useLanguage();
+  const t = mappings[language];
   const [hevyName, setHevyName] = useState(editName ?? "");
   const [category, setCategory] = useState(initialCategory);
   const [subcategory, setSubcategory] = useState(initialSubcategory);
@@ -92,7 +94,7 @@ export function MappingFields({
         error?: string;
       };
       if (!res.ok || !data.ok) {
-        setError(data.error ?? t.requestFailed(res.status));
+        setError(data.error ? serverMessage(data.error, language) : t.requestFailed(res.status));
         return;
       }
       setHevyName("");
@@ -100,7 +102,7 @@ export function MappingFields({
       if (editName) router.replace("/mappings"); // clear the edit param
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }

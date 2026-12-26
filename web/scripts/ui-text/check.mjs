@@ -81,12 +81,12 @@ const STATES = {
  * the page (with any dialog it opens) is measured after each press. No request
  * reaches the server, so nothing is written.
  */
-export async function checkStates(browser, base, session, pages) {
+export async function checkStates(browser, base, session, pages, locale) {
   const found = new Set();
   let views = 0;
   for (const run of STATE_RUNS) {
     for (const [state, answer] of Object.entries(STATES)) {
-      const context = await browser.newContext({ viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light", storageState: session });
+      const context = await browser.newContext({ locale, viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light", storageState: session });
       await context.addInitScript((percent) => {
         document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${percent}%`));
       }, run.text);

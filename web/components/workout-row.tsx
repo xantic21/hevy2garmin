@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/format-date";
 import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
 import { useLanguage } from "@/components/language-provider";
 import { training } from "@/lib/i18n/training";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 export interface WorkoutItem {
   hevy_id: string;
@@ -156,7 +157,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? t.requestFailed(res.status));
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       // The server component re-queries; this row moves to terminal and the
@@ -164,7 +165,7 @@ export function WorkoutRow({
       setResolving(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -179,7 +180,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? t.requestFailed(res.status));
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       // The pending row is dropped; the workout becomes a candidate again and
@@ -187,7 +188,7 @@ export function WorkoutRow({
       setResolving(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -203,7 +204,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? t.requestFailed(res.status));
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       if (d.status === "reconciled_synced") {
@@ -213,7 +214,7 @@ export function WorkoutRow({
         setRecoveryMsg(t.notOnGarminYet);
       }
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -231,14 +232,14 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? t.requestFailed(res.status));
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setRetryConfirm(false);
       setResolving(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -253,7 +254,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? t.requestFailed(res.status));
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       // The terminal row is gone; the server re-query drops it from the list and
@@ -261,7 +262,7 @@ export function WorkoutRow({
       setUnsyncing(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -346,7 +347,7 @@ export function WorkoutRow({
             >
               Hevy
             </a>
-            {item.detail && <span className="text-text-secondary">&nbsp;· {item.detail}</span>}
+            {item.detail && <span className="text-text-secondary">&nbsp;· {serverMessage(item.detail, language)}</span>}
           </div>
           {/* On a narrow screen the note gets its own line rather than
               lengthening the date line beside the buttons. */}
@@ -420,7 +421,7 @@ export function WorkoutRow({
           className={`mt-2 text-xs ${resyncResultCls[resyncResult.kind]}`}
           role={resyncResult.kind === "success" ? "status" : "alert"}
         >
-          {resyncResult.text}
+          {serverMessage(resyncResult.text, language)}
         </p>
       )}
 

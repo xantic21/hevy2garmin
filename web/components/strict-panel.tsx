@@ -16,6 +16,7 @@ import { keepDates, useDialog } from "@/components/use-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { strict } from "@/lib/i18n/strict";
 import { DEFAULT_LANGUAGE, formatDisplayNumber, type Language } from "@/lib/language";
+import { expectedWord, findingKind, serverMessage, statusWord } from "@/lib/i18n/server-messages";
 
 export interface StrictStatusView {
   mode: "strict_inplace";
@@ -126,7 +127,7 @@ async function send(path: string, body: unknown, language: Language) {
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok || data.ok === false) throw new Error(String(data.error ?? strict[language].requestFailed(res.status)));
+  if (!res.ok || data.ok === false) throw new Error(data.error ? serverMessage(String(data.error), language) : strict[language].requestFailed(res.status));
   return data;
 }
 
@@ -165,7 +166,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       setMessage({ kind: "ok", text: await fn() });
       await refresh();
     } catch (e) {
-      setMessage({ kind: "error", text: (e as Error).message });
+      setMessage({ kind: "error", text: serverMessage((e as Error).message, language) });
     } finally {
       setBusy(null);
     }
@@ -188,7 +189,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     act(`reconcile-${id}`, async () => {
       const d = await post("/api/strict/reconcile", { journalId: id });
       const r = d.result as { status: string; reason: string | null };
-      return t.reconcileResult(id, r.status, r.reason);
+      return t.reconcileResult(id, statusWord(r.status, language), r.reason && serverMessage(r.reason, language));
     });
 
   const restore = async (id: string, source: RestoreSource | null) => {
@@ -208,14 +209,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       const d = await post("/api/strict/restore", body);
       const r = d.result as { status: string; reason: string | null };
       const evidenceHint = r.status === "restored" && body.source === "original" ? t.evidenceHint : "";
-      return t.restoreResult(id, r.status, r.reason, evidenceHint);
+      return t.restoreResult(id, statusWord(r.status, language), r.reason && serverMessage(r.reason, language), evidenceHint);
     });
   };
 
   const evidence = (id: string, activityId: number) =>
     act(`evidence-${id}`, async () => {
       const d = await post("/api/strict/evidence", { journalId: id });
-      if (d.refused) throw new Error(String(d.refused));
+      if (d.refused) throw new Error(serverMessage(String(d.refused), language));
       const bundle = d.bundle as { verdict: { ok: boolean; expected: string } };
       const blob = new Blob([JSON.stringify({ bundle: d.bundle, bundleSha256: d.bundleSha256 }, null, 2)], { type: "application/json" });
       const link = document.createElement("a");
@@ -223,7 +224,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       link.download = `strict-evidence-${activityId}.json`;
       link.click();
       URL.revokeObjectURL(link.href);
-      return t.evidenceResult(activityId, bundle.verdict.ok, bundle.verdict.expected);
+      return t.evidenceResult(activityId, bundle.verdict.ok, expectedWord(bundle.verdict.expected, language));
     });
 
   const resolve = async (id: string) => {
@@ -231,7 +232,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     if (!note?.trim()) return;
     void act(`resolve-${id}`, async () => {
       const d = await post("/api/strict/resolve", { journalId: id, note });
-      return d.resolved ? t.journalClosed(id) : t.journalNotClosed(id, d.reason == null ? null : String(d.reason));
+      return d.resolved ? t.journalClosed(id) : t.journalNotClosed(id, d.reason == null ? null : serverMessage(String(d.reason), language));
     });
   };
 
@@ -246,7 +247,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     if (typed !== "UNFREEZE") return refused(typed);
     void act("lift", async () => {
       const d = await post("/api/strict/freeze", { frozen: false, confirm: typed });
-      return d.frozen === false ? t.stopLifted : t.stillStopped(String(d.reason ?? ""));
+      return d.frozen === false ? t.stopLifted : t.stillStopped(serverMessage(String(d.reason ?? ""), language));
     });
   };
 
@@ -267,7 +268,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     act("audit", async () => {
       const res = await fetch(withBasePath("/api/strict/duplicate-audit?days=90"), { cache: "no-store" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; report?: AuditReport; error?: string };
-      if (!res.ok || !d.report) throw new Error(d.error ?? t.auditFailed(res.status));
+      if (!res.ok || !d.report) throw new Error(d.error ? serverMessage(d.error, language) : t.auditFailed(res.status));
       setAudit(d.report);
       return t.auditFinished(d.report.findings.length, d.report.cleanupCandidates.length);
     });
@@ -319,7 +320,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
           {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong>{t.envStopRest}</p>}
-          {status.writeBlock.reason && <p>{withIdentifiers(status.writeBlock.reason)}</p>}
+          {status.writeBlock.reason && <p>{withIdentifiers(serverMessage(status.writeBlock.reason, language))}</p>}
           {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
           {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
         </div>
@@ -428,7 +429,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                 <p className="text-sm font-semibold text-text">
                   {t.workoutLabel} {b.hevyId}&nbsp;→ {t.activityLower} {b.activityId}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
                 </p>
-                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{keepDates(b.lastError)}</p>}
+                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{keepDates(serverMessage(b.lastError, language))}</p>}
               </li>
             ))}
           </ul>
@@ -477,10 +478,10 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               {audit.findings.map((f, i) => (
                 <li key={i} className="px-4 py-3">
                   <p className="text-sm font-semibold text-text">
-                    {f.severity === "duplicate" ? t.duplicate : f.severity === "conflict" ? t.conflict : t.note}&nbsp;· {f.kind.replace(/_/g, " ")}
+                    {f.severity === "duplicate" ? t.duplicate : f.severity === "conflict" ? t.conflict : t.note}&nbsp;· {findingKind(f.kind, language)}
                   </p>
-                  <p className="t-caption mt-0.5 text-text-secondary">{keepDates(f.evidence.replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2\u00a0UTC"))}</p>
-                  <p className="t-caption mt-0.5 text-text-muted">{keepDates(f.recommendation)}</p>
+                  <p className="t-caption mt-0.5 text-text-secondary">{keepDates(serverMessage(f.evidence, language).replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2\u00a0UTC"))}</p>
+                  <p className="t-caption mt-0.5 text-text-muted">{keepDates(serverMessage(f.recommendation, language))}</p>
                 </li>
               ))}
             </ul>

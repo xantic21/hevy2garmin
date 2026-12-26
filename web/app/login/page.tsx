@@ -6,9 +6,11 @@ import { withBasePath } from "@/lib/base-path";
 import { safeNext } from "@/lib/safe-next";
 import { useLanguage } from "@/components/language-provider";
 import { access } from "@/lib/i18n/access";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 function LoginForm() {
-  const t = access[useLanguage()];
+  const language = useLanguage();
+  const t = access[language];
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -35,7 +37,7 @@ function LoginForm() {
       } else {
         // Server message covers both "Incorrect password" and the rate-limit
         // "Too many attempts. Try again in …" cooldown (HTTP 429).
-        setError(data.error ?? t.incorrectPassword);
+        setError(data.error ? serverMessage(data.error, language) : t.incorrectPassword);
         setLoading(false);
       }
     } catch {

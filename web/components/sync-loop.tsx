@@ -14,6 +14,7 @@ import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
 import { formatDisplayNumber } from "@/lib/language";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * Live "Sync all" for the dashboard — ports the Python syncNow() loop. Clicking
@@ -177,7 +178,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           </div>
           {state.done && state.message && (
             <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
-              {state.errorKind ? errorText(state.errorKind, state.message) : state.message}
+              {serverMessage(state.errorKind ? errorText(state.errorKind, state.message) : state.message, language)}
             </p>
           )}
         </div>

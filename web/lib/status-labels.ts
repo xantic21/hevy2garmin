@@ -9,7 +9,7 @@
 
 import { DEFAULT_LANGUAGE, type Language } from "./language";
 
-const DE_LABELS: Record<string, string> = {
+const DE_LABELS = {
   Merged: "Zusammengeführt", Matched: "Zugeordnet", Uploaded: "Hochgeladen",
   "Marked as synced": "Als synchronisiert markiert", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
   Manual: "Manuell", Scheduled: "Geplant", Webhook: "Webhook", "Sync all": "Alle synchronisieren",
@@ -17,8 +17,16 @@ const DE_LABELS: Record<string, string> = {
   "Waiting for the watch activity": "Wartet auf die Uhrenaktivität", "Needs review": "Prüfung erforderlich",
   "Outcome uncertain": "Ergebnis unklar", "Nothing to do": "Nichts zu tun", Error: "Fehler",
 };
-function localized(label: string, language: Language): string {
-  return language === "de" ? DE_LABELS[label] ?? label : label;
+/** Every label of this file: the type check fails when one has no German text. */
+type Label = keyof typeof DE_LABELS;
+
+function localized(label: Label, language: Language): string {
+  return language === "de" ? DE_LABELS[label] : label;
+}
+
+/** A label we know, translated; an unknown code is shown as it reads. */
+function named(labels: Record<string, Label>, code: string, language: Language): string {
+  return Object.hasOwn(labels, code) ? localized(labels[code], language) : humanize(code);
 }
 
 /** synced_workouts.status, and how its sync_method says the workout reached Garmin. */
@@ -51,6 +59,13 @@ const LEDGER_STATUS_CLASS: Record<string, string> = {
   failed: "bg-danger/15 text-danger",
 };
 
+/** The outcome after the dot in a sync_log.trigger (lib/strict-routes.ts AutomaticOutcome, among others). */
+const DE_OUTCOME: Record<string, string> = {
+  merged: "zusammengeführt", locked: "gesperrt", skipped: "übersprungen", failed: "fehlgeschlagen", synced: "synchronisiert",
+  "nothing to do": "nichts zu tun", waiting: "wartet", "garmin unavailable": "Garmin nicht erreichbar", "needs review": "Prüfung erforderlich",
+  refused: "abgelehnt", unknown: "unbekannt",
+};
+
 /**
  * A sync_log.trigger ("manual", "manual (one)", "cron · merged", "webhook · locked")
  * for people: the first word names who started the run, the rest is kept.
@@ -59,13 +74,14 @@ export function syncTriggerLabel(trigger: string, language: Language = DEFAULT_L
   const t = trigger.trim();
   const m = /^([a-z_]+)(.*)$/i.exec(t);
   if (!m) return t || "—";
-  const who = localized(TRIGGER_LABEL[m[1].toLowerCase()] ?? humanize(m[1]), language);
+  const word = m[1].toLowerCase();
+  const who = Object.hasOwn(TRIGGER_LABEL, word) ? localized(TRIGGER_LABEL[word], language) : humanize(m[1]);
   // A no-break space, so the dot before an outcome never opens a line.
-  const tail = language === "de" ? m[2].replace(/^ \(one\)$/, " (einzeln)").replace(/ · (merged|locked|skipped|failed|synced)(?= ·|$)/g, (_, state: string) => " · " + ({ merged: "zusammengeführt", locked: "gesperrt", skipped: "übersprungen", failed: "fehlgeschlagen", synced: "synchronisiert" } as Record<string, string>)[state]) : m[2];
+  const tail = language === "de" ? m[2].replace(/^ \(one\)$/, " (einzeln)").replace(/ · (merged|locked|skipped|failed|synced|nothing to do|waiting|garmin unavailable|needs review|refused|unknown)(?= ·|$)/g, (_, state: string) => " · " + DE_OUTCOME[state]) : m[2];
   return `${who}${tail.replace(/ ·/g, "\u00a0·")}`;
 }
 
-const TRIGGER_LABEL: Record<string, string> = {
+const TRIGGER_LABEL: Record<string, Label> = {
   manual: "Manual",
   cron: "Scheduled",
   webhook: "Webhook",
@@ -75,10 +91,10 @@ const TRIGGER_LABEL: Record<string, string> = {
 /** The pill text for a sync route's answer (lib/strict-routes.ts strictView, or the legacy engine's). */
 export function syncResultLabel(status: string, strict: boolean, language: Language = DEFAULT_LANGUAGE): string {
   if (status === "synced") return localized(strict ? "Merged" : "Synced", language);
-  return localized(SYNC_RESULT_LABEL[status] ?? humanize(status), language);
+  return named(SYNC_RESULT_LABEL, status, language);
 }
 
-const SYNC_RESULT_LABEL: Record<string, string> = {
+const SYNC_RESULT_LABEL: Record<string, Label> = {
   dry_run: "Preview",
   skipped: "Skipped",
   deferred: "Deferred",

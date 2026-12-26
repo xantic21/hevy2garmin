@@ -7,6 +7,7 @@ import { confirmablePlan, previewSummary, strictOutcome, type PreviewLike } from
 import { formatDate } from "@/lib/format-date";
 import { useLanguage } from "@/components/language-provider";
 import { strict } from "@/lib/i18n/strict";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Candidate {
   hevy_id: string;
@@ -51,7 +52,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       });
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
-        setError(d.error ?? t.requestFailedSentence(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailedSentence(res.status));
         return null;
       }
       setResult(d);
@@ -62,12 +63,14 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       }
       return d;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
       return null;
     } finally {
       setBusy(null);
     }
   }
+
+  const line = result ? (result.dryRun ? previewSummary(result) : strictOutcome(result)) : null;
 
   return (
     <li className="px-4 py-3">
@@ -114,7 +117,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       {result && !error && (
         <div className="mt-1.5 text-xs text-text-secondary">
           {result.dryRun ? t.previewPrefix : ""}
-          {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? t.decision[result.dedupDecision] ?? result.dedupDecision}
+          {line !== null ? serverMessage(line, language) : (t.decision[result.dedupDecision] ?? result.dedupDecision)}
           {result.status === "synced" && result.garminActivityId
             ? `\u00a0· Garmin\u00a0${result.garminActivityId}`
             : ""}
@@ -136,7 +139,8 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
  * unreachable or nothing is pending.
  */
 export function CandidatesList({ timeZone = null }: { timeZone?: string | null }) {
-  const t = strict[useLanguage()];
+  const language = useLanguage();
+  const t = strict[language];
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -178,7 +182,7 @@ export function CandidatesList({ timeZone = null }: { timeZone?: string | null }
           {demo
             ? t.demoList
             : note
-              ? t.loadFailed(note)
+              ? t.loadFailed(serverMessage(note, language))
               : t.allSynced}
         </div>
       ) : (

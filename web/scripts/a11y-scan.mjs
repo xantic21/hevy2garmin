@@ -185,20 +185,23 @@ async function scan(page) {
   }, WCAG);
 }
 
-/** The UI rules' text matrix (ui-text/check.mjs): every page, one browser. */
-async function textMatrix(browser) {
+/**
+ * The UI rules' text matrix (ui-text/check.mjs): every page, one browser, once per
+ * language. The browser's language (Accept-Language) picks the dashboard's.
+ */
+async function textMatrix(browser, locale) {
   const fixtures = await checkFixtures(browser);
-  console.log(fixtures.failed.length ? `FAIL  text probe negative tests: ${fixtures.failed.join("; ")}` : `PASS  text probe turns red on each of its deliberate errors (${fixtures.count} pages)`);
+  console.log(fixtures.failed.length ? `FAIL  ${locale} text probe negative tests: ${fixtures.failed.join("; ")}` : `PASS  ${locale} text probe turns red on each of its deliberate errors (${fixtures.count} pages)`);
   const found = new Map();
   const reference = {};
   // Signed in once; every view reuses the session (sign-ins are rate limited).
-  const first = await browser.newContext();
+  const first = await browser.newContext({ locale });
   const firstPage = await first.newPage();
   await signIn(firstPage, base, password);
   const session = await first.storageState();
   await first.close();
   for (const run of matrix) {
-    const context = await browser.newContext({ viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light" });
+    const context = await browser.newContext({ locale, viewport: { width: run.width, height: run.height }, colorScheme: run.dark ? "dark" : "light" });
     await context.addInitScript(({ percent, wide }) => {
       document.addEventListener("DOMContentLoaded", () => {
         document.documentElement.style.fontSize = `${percent}%`;
@@ -232,11 +235,11 @@ async function textMatrix(browser) {
     }
     await context.close();
   }
-  const states = await checkStates(browser, base, session, pages);
-  console.log(states.found.length ? `FAIL  text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  text in loading, error and offline states (${states.views} views)`);
+  const states = await checkStates(browser, base, session, pages, locale);
+  console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
-  report.results.text = [...found].map(([id, at]) => ({ id, at }));
-  console.log(found.size ? `FAIL  text matrix: ${found.size} finding(s)` : `PASS  text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
+  report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
+  console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
   for (const [id, at] of found) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
   return found.size + fixtures.failed.length + states.found.length;
 }
@@ -321,7 +324,7 @@ try {
   failures += broken.length;
   console.log(broken.length ? `FAIL  dialogs  ${broken.join("; ")}` : "PASS  dialogs");
   await context.close();
-  failures += await textMatrix(browser);
+  for (const locale of ["en-US", "de-DE"]) failures += await textMatrix(browser, locale);
 } finally {
   await browser.close();
 }

@@ -8,6 +8,7 @@ import { RoutinePlan } from "@/components/routine-plan";
 import { useLanguage } from "@/components/language-provider";
 import { training } from "@/lib/i18n/training";
 import { formatDate } from "@/lib/format-date";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Routine {
   id: string;
@@ -57,14 +58,14 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
       const res = await fetch(withBasePath(`/api/routines/${encodeURIComponent(r.id)}/sync`), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; status?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setSynced(true);
       setMsg(d.status === "skipped" ? t.alreadyOnGarmin : t.syncedAsPlanned);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
     }
@@ -89,14 +90,14 @@ export function RoutineRow({ r, onGarmin, readOnly }: { r: Routine; onGarmin: bo
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; scheduled?: number; total?: number };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setShowSchedule(false);
       setMsg(recurring ? t.scheduledWeekly(d.scheduled ?? d.total) : t.scheduledFor(language === "de" ? formatDate(date, "UTC", "date", date, language) : date));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
     }
@@ -215,7 +216,8 @@ interface BulkState {
  * Sync, Schedule or Sync all, and says why in one line.
  */
 export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedIds?: string[]; readOnly?: boolean }) {
-  const t = training[useLanguage()];
+  const language = useLanguage();
+  const t = training[language];
   const onGarmin = new Set(syncedIds);
   const router = useRouter();
   const [phase, setPhase] = useState<"loading" | "ready">("loading");
@@ -354,7 +356,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
           {demo
             ? t.demoNoRoutines
             : note
-              ? t.loadFailed(note)
+              ? t.loadFailed(serverMessage(note, language))
               : t.noRoutinesInHevy}
         </div>
       ) : filtered.length === 0 ? (

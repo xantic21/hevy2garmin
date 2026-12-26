@@ -6,6 +6,7 @@ import { withBasePath } from "@/lib/base-path";
 import { useLanguage } from "@/components/language-provider";
 import { training } from "@/lib/i18n/training";
 import { formatDate } from "@/lib/format-date";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Entry {
   scheduleId: string;
@@ -47,13 +48,13 @@ export function RoutineSchedules({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? t.requestFailed(res.status));
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setItems((x) => x.filter((e) => e.scheduleId !== scheduleId));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
     }

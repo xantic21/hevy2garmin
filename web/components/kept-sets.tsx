@@ -6,6 +6,7 @@ import { withBasePath } from "@/lib/base-path";
 import type { KeptSets as Kept } from "@/lib/workout-sets";
 import { useLanguage } from "@/components/language-provider";
 import { training } from "@/lib/i18n/training";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /** Fifty workouts a step, so this is a history of ten thousand. It only stops a server that never says complete. */
 const MAX_STEPS = 200;
@@ -21,7 +22,8 @@ const danger = "oui-button oui-button-tonal text-danger";
  */
 export function KeptSets({ initial }: { initial: Kept }) {
   const router = useRouter();
-  const t = training[useLanguage()];
+  const language = useLanguage();
+  const t = training[language];
   const [kept, setKept] = useState(initial);
   const [busy, setBusy] = useState<Busy>(null);
   const [confirming, setConfirming] = useState(false);
@@ -41,7 +43,7 @@ export function KeptSets({ initial }: { initial: Kept }) {
       ...(action ? { body: JSON.stringify({ action }) } : {}),
     });
     const d = (await res.json().catch(() => ({}))) as Partial<Kept> & { ok?: boolean; error?: string };
-    if (!res.ok || !d.ok) throw new Error(d.error ?? t.requestFailed(res.status));
+    if (!res.ok || !d.ok) throw new Error(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
     return { enabled: d.enabled !== false, complete: d.complete === true, count: Number(d.count ?? 0) };
   }
 

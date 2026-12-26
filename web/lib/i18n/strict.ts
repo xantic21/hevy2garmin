@@ -191,7 +191,7 @@ const de: typeof en = {
   restoreTitle: "Zu Garmin wiederherstellen",
   confirmationField: "Bestätigung",
   restore: "Wiederherstellen",
-  evidenceHint: " Lade den Nachweis erneut herunter: Erwartet wird das Ergebnis OK (original).",
+  evidenceHint: " Lade den Nachweis erneut herunter: Erwartet wird das Ergebnis OK (Original).",
   restoreResult: (id, status, reason, hint) => `Wiederherstellung zu Journal ${id}: ${status}${reason ? ` (${reason})` : ""}.${hint}`,
 
   nothingSent: "Es wurde nichts gesendet: Der Bestätigungstext stimmte nicht überein.",
