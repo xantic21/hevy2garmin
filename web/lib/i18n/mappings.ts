@@ -8,7 +8,7 @@ const en = {
   noDatabase: `${common.en.noDatabase} Custom mappings are unavailable; the built-in map below still works.`,
   addHeading: "Add a custom mapping",
   addHint:
-    "A custom mapping overrides the built-in map for that exact Hevy exercise name. Sub ID 65535 uses the category's generic label. Sub ID 0 is a specific exercise code, not a generic placeholder.",
+    "A custom mapping overrides the built-in map for that exact Hevy exercise name. Sub\u00a0ID\u00a065535 uses the category's generic label. Sub\u00a0ID\u00a00 is a specific exercise code, not a generic placeholder.",
   yours: (shown: string) => `Your custom mappings (${shown})`,
   none: "No custom mappings yet. Add one above to override a built-in mapping.",
   codes: (category: number, sub: number) => `cat\u00a0${category}\u00a0· sub\u00a0${sub}`,
@@ -64,7 +64,7 @@ const de: typeof en = {
   noDatabase: `${common.de.noDatabase} Eigene Zuordnungen sind nicht verfügbar; die eingebaute Zuordnung unten funktioniert weiterhin.`,
   addHeading: "Eigene Zuordnung hinzufügen",
   addHint:
-    "Eine eigene Zuordnung ersetzt die eingebaute Zuordnung für genau diesen Hevy-Übungsnamen. Sub-ID 65535 verwendet die allgemeine Bezeichnung der Kategorie. Sub-ID 0 ist ein bestimmter Übungscode, kein allgemeiner Platzhalter.",
+    "Eine eigene Zuordnung ersetzt die eingebaute Zuordnung für genau diesen Hevy-Übungsnamen. Sub-ID\u00a065535 verwendet die allgemeine Bezeichnung der Kategorie. Sub-ID\u00a00 ist ein bestimmter Übungscode, kein allgemeiner Platzhalter.",
   yours: (shown) => `Deine eigenen Zuordnungen (${shown})`,
   none: "Noch keine eigenen Zuordnungen. Füge oben eine hinzu, um eine eingebaute Zuordnung zu ersetzen.",
   codes: (category, sub) => `Kat.\u00a0${category}\u00a0· Sub\u00a0${sub}`,

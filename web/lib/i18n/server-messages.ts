@@ -428,7 +428,7 @@ const RULES: Rule[] = [
 
   // engine: strict sync
   [/^strict writes are frozen: ([\s\S]*)$/, (m, tr) => `striktes Schreiben ist gesperrt: ${m[1] === "no reason recorded" ? "kein Grund vermerkt" : tr(m[1])}`],
-  [/^journal (\S+) \((\S+)\) on activity (\S+) must be reconciled first$/, (m) => `Journal ${m[1]} (${m[2]}) zu Aktivität ${m[3]} muss zuerst durch Zurücklesen abgeglichen werden`],
+  [/^journal (\S+) \((\S+)\) on activity (\S+) must be reconciled first$/, (m) => `Journal ${m[1]} (${statusWord(m[2], "de")}) zu Aktivität ${m[3]} muss zuerst durch Zurücklesen abgeglichen werden`],
   [/^Garmin listing unavailable: ([\s\S]*)$/, (m, tr) => `Garmin-Liste nicht verfügbar: ${tr(m[1])}`],
   [/^Garmin activity unreadable under the lock: ([\s\S]*); nothing was written$/, (m, tr) => `Garmin-Aktivität unter der Sperre nicht lesbar: ${tr(m[1])}; es wurde nichts geschrieben`],
   [/^Garmin activity unreadable: ([\s\S]*)$/, (m, tr) => `Garmin-Aktivität nicht lesbar: ${tr(m[1])}`],
