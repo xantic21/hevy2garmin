@@ -50,6 +50,9 @@ export const CATEGORY_NAMES: Record<string, string> = {
   "65534": "Unknown",
 };
 
+/** FIT unset exercise-name sentinel. 0 is a real exercise ID, never a generic label. */
+export const GENERIC_SUBCATEGORY = 65535;
+
 /** [{ id, name }] sorted by id — convenient for dropdowns. */
 export const CATEGORY_OPTIONS: { id: number; name: string }[] = Object.entries(
   CATEGORY_NAMES,

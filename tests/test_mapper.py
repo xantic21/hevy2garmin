@@ -250,7 +250,7 @@ class TestValidCategories:
         from hevy2garmin.merge import _exercise_to_string
 
         cat, sub, _ = lookup_exercise("Chest Supported Incline Row (Dumbbell)")
-        assert _exercise_to_string(cat, sub) == "DUMBBELL_ROW"
+        assert _exercise_to_string(cat, sub) == "CHEST_SUPPORTED_DUMBBELL_ROW"
 
 
 class TestTemplateIdDoesNotOverrideTheTable:
@@ -320,7 +320,7 @@ class TestGeneratedTemplateMapIsCurrent:
     hands exactly those users the pre-fix pair — which is how the #273 fix
     reached English names only.
 
-    Regenerating needs the Hevy API; this check does not, because every
+    Discovering new template IDs needs the Hevy API; this check does not, because every
     generated line carries its source title in a comment.
     """
 
@@ -335,7 +335,7 @@ class TestGeneratedTemplateMapIsCurrent:
 
         assert module.check() == 0, (
             "template_map.py is out of step with HEVY_TO_GARMIN — see the report "
-            "above. Re-run scripts/gen_template_map.py, or update both files in "
+            "above. Run scripts/gen_template_map.py --refresh-existing, or update both files in "
             "the same commit."
         )
 
@@ -418,3 +418,70 @@ class TestNormalizedTitleFallback:
         for title in ("", "   ", "!!!"):
             cat, _, _ = lookup_exercise(title)
             assert cat == _UNKNOWN_CATEGORY, title
+
+
+class TestReviewedStandardMappings:
+    """Pin the reviewed pairs in both the English and localized paths."""
+
+    def test_reviewed_pairs_and_names(self) -> None:
+        from hevy2garmin.mapper import fit_exercise_strings
+        from hevy2garmin.template_map import TEMPLATE_TO_GARMIN
+
+        fixture = Path(__file__).parent / "fixtures" / "standard_mapping_review.json"
+        cases = json.loads(fixture.read_text())
+        assert len(cases) == 97
+        for case in cases:
+            expected = tuple(case["pair"])
+            assert expected != tuple(case["before"]), case["title"]
+            assert HEVY_TO_GARMIN[case["title"]] == expected, case["title"]
+            assert fit_exercise_strings(*expected) == (
+                case["category"],
+                case["name"],
+            ), case["title"]
+            for template_id in case["template_ids"]:
+                assert TEMPLATE_TO_GARMIN[template_id] == expected, case["title"]
+
+    def test_every_standard_pair_is_pinned(self) -> None:
+        pins = json.loads(
+            (Path(__file__).parent / "fixtures" / "standard_mapping_pins.json").read_text()
+        )
+        assert len(pins) == 458
+        assert {title: list(pair) for title, pair in HEVY_TO_GARMIN.items()} == pins
+
+    def test_every_specific_name_is_one_garmin_returns(self) -> None:
+        # A pinned copy: older garminconnect releases, as installed on Python 3.10, lack the list.
+        from hevy2garmin.mapper import fit_exercise_strings
+
+        listed = set(
+            json.loads(
+                (Path(__file__).parent / "fixtures" / "garmin_listed_exercises.json").read_text()
+            )["names"]
+        )
+        unknown = {
+            title: pair
+            for title, pair in HEVY_TO_GARMIN.items()
+            if (names := fit_exercise_strings(*pair))[1] and ".".join(names) not in listed
+        }
+        assert unknown == {}
+
+    def test_refresh_existing_template_pairs_offline(self, tmp_path: Path) -> None:
+        import importlib.util
+        import re
+
+        script = Path(__file__).parent.parent / "scripts" / "gen_template_map.py"
+        spec = importlib.util.spec_from_file_location("gen_template_map", script)
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        original = module.OUT.read_text()
+        module.OUT = tmp_path / "template_map.py"
+        stale = re.sub(r"(, )\d+(\),  # Bird Dog)$", r"\g<1>1\2", original, flags=re.MULTILINE)
+        assert stale != original
+        module.OUT.write_text(stale)
+        assert module.refresh_existing() == 0
+        assert module.OUT.read_text() == original
+
+        orphan = original.replace("# Bird Dog\n", "# Nonexistent exercise title\n")
+        module.OUT.write_text(orphan)
+        assert module.refresh_existing() == 1
+        assert module.OUT.read_text() == orphan

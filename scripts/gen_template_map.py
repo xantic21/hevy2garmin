@@ -11,6 +11,10 @@ Run after Hevy adds new exercises:
 
     HEVY_API_KEY=<key> python scripts/gen_template_map.py
 
+Refresh existing, already-known IDs after a mapping correction (offline, no key):
+
+    python scripts/gen_template_map.py --refresh-existing
+
 Verify the committed file still matches ``HEVY_TO_GARMIN`` (no network, no API
 key — this is what CI runs):
 
@@ -27,16 +31,17 @@ import re
 import sys
 from pathlib import Path
 
-import requests
-
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / "src"
 OUT = SRC / "hevy2garmin" / "template_map.py"
 BASE = os.environ.get("HEVY_API_KEY_URL", "https://api.hevyapp.com/v1")
+ENTRY = re.compile(r'^    "(\w+)": \((\d+), (\d+)\),  # (.+)$', re.MULTILINE)
 
 
 def fetch_templates(key: str) -> dict[str, str]:
     """Return {template_id: english_title} for all global Hevy templates."""
+    import requests
+
     headers = {"api-key": key}
     out: dict[str, str] = {}
     page = 1
@@ -64,7 +69,7 @@ def check() -> int:
     ``lookup_exercise`` resolves the English name first, so a stale generated
     entry is invisible to an English-speaking user — but the template id is
     what a non-English workout resolves through, so drift silently gives those
-    users the pre-fix pair. Regeneration needs the Hevy API; this check does
+    users the pre-fix pair. Discovering new IDs needs the Hevy API; this check does
     not, because each generated line carries its source title in a comment.
 
     Only entries whose title is still in the table can be compared. A title
@@ -74,11 +79,10 @@ def check() -> int:
     sys.path.insert(0, str(SRC))
     from hevy2garmin.mapper import HEVY_TO_GARMIN
 
-    entry = re.compile(r'^    "(\w+)": \((\d+), (\d+)\),  # (.+)$', re.MULTILINE)
     drift: list[str] = []
     orphans: list[str] = []
     total = 0
-    for tid, cat, sub, title in entry.findall(OUT.read_text()):
+    for tid, cat, sub, title in ENTRY.findall(OUT.read_text()):
         total += 1
         expected = HEVY_TO_GARMIN.get(title)
         if expected is None:
@@ -97,15 +101,53 @@ def check() -> int:
     if drift:
         print(f"\nout of date ({len(drift)}):", file=sys.stderr)
         print("\n".join(drift), file=sys.stderr)
-        print("\nRe-run with HEVY_API_KEY set, or update both files together.", file=sys.stderr)
+        print(
+            "\nRun --refresh-existing, or fetch the global catalog with HEVY_API_KEY set.",
+            file=sys.stderr,
+        )
         return 1
     print("up to date")
     return 0
 
 
+def refresh_existing() -> int:
+    """Re-derive pairs from committed global IDs/titles, without fetching templates.
+
+    No IDs are added or removed. Reject missing titles or malformed
+    entries rather than silently losing a language-independent mapping.
+    """
+    sys.path.insert(0, str(SRC))
+    from hevy2garmin.mapper import HEVY_TO_GARMIN
+    from hevy2garmin.template_map import TEMPLATE_TO_GARMIN
+
+    source = OUT.read_text()
+    entries = ENTRY.findall(source)
+    ids = {tid for tid, _, _, _ in entries}
+    if len(entries) != len(ids) or ids != set(TEMPLATE_TO_GARMIN):
+        print("Malformed or duplicate template entries; refusing offline refresh.", file=sys.stderr)
+        return 1
+    missing = [title for _, _, _, title in entries if title not in HEVY_TO_GARMIN]
+    if missing:
+        print(f"Titles missing from the source table: {missing}", file=sys.stderr)
+        return 1
+
+    def replace(match: re.Match[str]) -> str:
+        tid, _, _, title = match.groups()
+        cat, sub = HEVY_TO_GARMIN[title]
+        return f'    "{tid}": ({cat}, {sub}),  # {title}'
+
+    result = ENTRY.sub(replace, source)
+    if result != source:
+        OUT.write_text(result)
+    print(f"Refreshed {len(entries)} existing global template pairs offline.")
+    return check()
+
+
 def main() -> int:
     if "--check" in sys.argv[1:]:
         return check()
+    if "--refresh-existing" in sys.argv[1:]:
+        return refresh_existing()
 
     key = os.environ.get("HEVY_API_KEY")
     if not key:

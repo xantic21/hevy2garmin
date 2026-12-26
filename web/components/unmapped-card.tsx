@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { GENERIC_SUBCATEGORY } from "@/lib/garmin-categories";
 
 interface CategoryOption {
   id: number;
@@ -15,7 +16,7 @@ interface Unmapped {
 
 /**
  * The "Unmapped exercises" card — exercises in recent Hevy workouts that don't
- * map to a Garmin FIT category (they show as "Unknown" on Garmin). Fetches
+ * map to a Garmin FIT category (a strict sync stops on them). Fetches
  * /api/unmapped-exercises (read-only) on mount and offers a per-exercise
  * quick-map form (category + sub ID → POST /api/mapping). Hidden when there are
  * none. Mirrors the Python unmapped-exercises card.
@@ -53,7 +54,7 @@ export function UnmappedCard({ categories }: { categories: CategoryOption[] }) {
         <h2 className="text-sm font-semibold text-warm">{items.length} unmapped exercise{items.length === 1 ? "" : "s"}</h2>
       </div>
       <p className="mb-3 text-xs text-text-muted">
-        These show as &ldquo;Unknown&rdquo; on Garmin. Pick a category to map them.
+        Unmapped exercises stop a strict sync. Pick a category. Use 65535 for its generic label.
       </p>
       <ul className="space-y-2">
         {items.map((it) => (
@@ -64,7 +65,7 @@ export function UnmappedCard({ categories }: { categories: CategoryOption[] }) {
   );
 }
 
-function UnmappedRow({
+export function UnmappedRow({
   item,
   categories,
   onMapped,
@@ -74,7 +75,7 @@ function UnmappedRow({
   onMapped: () => void;
 }) {
   const [category, setCategory] = useState(categories[0]?.id ?? 0);
-  const [sub, setSub] = useState("0");
+  const [sub, setSub] = useState(String(GENERIC_SUBCATEGORY));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -86,7 +87,7 @@ function UnmappedRow({
       const res = await fetch(withBasePath("/api/mapping"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ hevy_name: item.name, category, subcategory: Number.parseInt(sub || "0", 10) }),
+        body: JSON.stringify({ hevy_name: item.name, category, subcategory: Number.parseInt(sub || String(GENERIC_SUBCATEGORY), 10) }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
@@ -129,7 +130,7 @@ function UnmappedRow({
           value={sub}
           onChange={(e) => setSub(e.target.value)}
           aria-label={`Sub ID for ${item.name}`}
-          className="w-[calc(5ch+2rem)] max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
+          className="w-[calc(6ch+4rem)] max-w-full rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none"
         />
         <button
           type="button"

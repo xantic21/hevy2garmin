@@ -13,7 +13,7 @@
 ],
 "  Calf   Extension   (Machine) ": [
 1,
-18
+19
 ],
 "  Chest   Fly   (Machine) ": [
 9,
@@ -29,7 +29,7 @@
 ],
 "  Concentration   Curl ": [
 7,
-37
+44
 ],
 "  Deadlift   (Trap   bar) ": [
 8,
@@ -48,8 +48,8 @@
 18
 ],
 "  Jack   Knife   (Suspension) ": [
-6,
-83
+5,
+33
 ],
 "  Jump   Rope ": [
 2,
@@ -97,15 +97,15 @@
 ],
 "  Romanian   Deadlift   (Barbell) ": [
 8,
-1
+23
 ],
 "  Seal   Row   (Dumbbell) ": [
 23,
-2
+40
 ],
 "  Seated   Leg   Curl   (Machine) ": [
 15,
-0
+1
 ],
 "  Seated   Overhead   Press   (Barbell) ": [
 24,
@@ -125,7 +125,7 @@
 ],
 "  Single   Leg   Extensions ": [
 6,
-33
+34
 ],
 "  Single   Leg   Glute   Bridge ": [
 10,
@@ -140,7 +140,7 @@
 14
 ],
 "  Split   Squat   (Dumbbell) ": [
-17,
+28,
 28
 ],
 "  Stair   Machine   (Floors) ": [
@@ -149,7 +149,7 @@
 ],
 "  Standing   Y   Raise   (Cable) ": [
 14,
-10
+4
 ],
 "  Triceps   Extension   (Suspension) ": [
 30,
@@ -189,7 +189,7 @@
 ],
 "CALF EXTENSION (MACHINE)": [
 1,
-18
+19
 ],
 "CHEST FLY (MACHINE)": [
 9,
@@ -205,11 +205,11 @@
 ],
 "CONCENTRATION CURL": [
 7,
-37
+44
 ],
 "Calf Extension (Machine)": [
 1,
-18
+19
 ],
 "Chest Fly (Machine)": [
 9,
@@ -225,7 +225,7 @@
 ],
 "Concentration Curl": [
 7,
-37
+44
 ],
 "Curl à la Scott": [
 65534,
@@ -264,16 +264,16 @@
 18
 ],
 "JACK KNIFE (SUSPENSION)": [
-6,
-83
+5,
+33
 ],
 "JUMP ROPE": [
 2,
 6
 ],
 "Jack Knife (Suspension)": [
-6,
-83
+5,
+33
 ],
 "Jump Rope": [
 2,
@@ -365,7 +365,7 @@
 ],
 "ROMANIAN DEADLIFT (BARBELL)": [
 8,
-1
+23
 ],
 "Reverse Grip Concentration Curl": [
 7,
@@ -373,15 +373,15 @@
 ],
 "Romanian Deadlift (Barbell)": [
 8,
-1
+23
 ],
 "SEAL ROW (DUMBBELL)": [
 23,
-2
+40
 ],
 "SEATED LEG CURL (MACHINE)": [
 15,
-0
+1
 ],
 "SEATED OVERHEAD PRESS (BARBELL)": [
 24,
@@ -401,7 +401,7 @@
 ],
 "SINGLE LEG EXTENSIONS": [
 6,
-33
+34
 ],
 "SINGLE LEG GLUTE BRIDGE": [
 10,
@@ -416,7 +416,7 @@
 14
 ],
 "SPLIT SQUAT (DUMBBELL)": [
-17,
+28,
 28
 ],
 "STAIR MACHINE (FLOORS)": [
@@ -425,15 +425,15 @@
 ],
 "STANDING Y RAISE (CABLE)": [
 14,
-10
+4
 ],
 "Seal Row (Dumbbell)": [
 23,
-2
+40
 ],
 "Seated Leg Curl (Machine)": [
 15,
-0
+1
 ],
 "Seated Overhead Press (Barbell)": [
 24,
@@ -453,7 +453,7 @@
 ],
 "Single Leg Extensions": [
 6,
-33
+34
 ],
 "Single Leg Glute Bridge": [
 10,
@@ -468,7 +468,7 @@
 14
 ],
 "Split Squat (Dumbbell)": [
-17,
+28,
 28
 ],
 "Stair Machine (Floors)": [
@@ -477,7 +477,7 @@
 ],
 "Standing Y Raise (Cable)": [
 14,
-10
+4
 ],
 "TRICEPS EXTENSION (SUSPENSION)": [
 30,

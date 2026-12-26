@@ -45,6 +45,7 @@ phone app, its logo, its footer link to soma and its npm release workflow.
 
 ### Fixed
 
+- Standard exercise mappings: 97 built-in Hevy exercises now reach Garmin as a closer exercise, or as the plain category where the old name showed a different movement; template IDs follow their titles, and your own mappings stay as they are. Four neck exercises stay blocked. The mapping form offers Garmin's unset value instead of 0 for a category-only mapping. Every row is listed in [`docs/MAPPING_AUDIT_2026-12-26.md`](docs/MAPPING_AUDIT_2026-12-26.md).
 - Large text: the number fields in Settings reflow instead of cutting values and dividing words, and one dialog title no longer divides a word. The text checks now also cover dialogs and the loading, error, offline and database-down states.
 - The sign-in limiter removes its rows, whose keys hold the visitor's address, once they no longer mean anything, and a successful sign-in removes that visitor's row (#884).
 - Removed the unused route `/api/validate-hevy`, which took the Hevy API key in the address (#888).
