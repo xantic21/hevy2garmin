@@ -3,6 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { useLanguage } from "@/components/language-provider";
+import { formatDisplayNumber } from "@/lib/language";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface BatchResult {
   dryRun: boolean;
@@ -39,6 +43,9 @@ export function stopReason(runs: BatchResult["runs"]): string | null {
  */
 export function BatchSync({ ready, onServer = false, strict = false }: { ready: boolean; onServer?: boolean; strict?: boolean }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = dashboard[language];
+  const num = (n: number) => formatDisplayNumber(n, language);
   const [result, setResult] = useState<BatchResult | null>(null);
   const [busy, setBusy] = useState<null | "preview" | "live">(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +68,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
         });
         d = (await res.json().catch(() => ({}))) as BatchResult;
         if (!res.ok) {
-          setError(d.error ?? `Request failed (${res.status}).`);
+          setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
           return;
         }
         all.push(...(d.runs ?? []));
@@ -83,7 +90,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
       setConfirm(false);
       if (live) router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
     }
@@ -92,14 +99,14 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
   const stoppedReason = stopReason(result?.runs);
 
   return (
-    <section className="mb-8 rounded-xl border border-border bg-surface-elevated p-5">
+    <section className="rounded-xl border border-border bg-surface-elevated p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-text">Sync everything</h2>
+          <h2 className="text-lg font-semibold text-text">{t.syncEverything}</h2>
           <p className="mt-0.5 text-sm text-text-secondary">
             {strict
-              ? "Preview all counts what would merge. Sync all merges every unsynced workout now, on this server, and stops at the first write that needs review."
-              : `Preview all counts what would sync. Sync all uploads every pending workout${onServer ? " now, on this server" : " (via the scheduled job when deployed)"}.`}
+              ? t.batchStrict
+              : t.batchUpload(onServer)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -109,17 +116,17 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
             disabled={busy !== null}
             className="oui-button oui-button-tonal"
           >
-            {busy === "preview" ? "Checking…" : "Preview all"}
+            {busy === "preview" ? t.checking : t.previewAll}
           </button>
           {!confirm ? (
             <button
               type="button"
               onClick={() => setConfirm(true)}
               disabled={busy !== null || !ready}
-              title={ready ? undefined : "Connect Hevy and Garmin first"}
+              title={ready ? undefined : t.connectFirst}
               className="oui-button oui-button-primary"
             >
-              Sync all
+              {t.syncAll}
             </button>
           ) : (
             <span className="flex flex-wrap items-center gap-2">
@@ -129,7 +136,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
                 disabled={busy !== null}
                 className="oui-button oui-button-primary"
               >
-                {busy === "live" ? "Starting…" : "Confirm sync all"}
+                {busy === "live" ? t.starting : t.confirmSyncAll}
               </button>
               <button
                 type="button"
@@ -137,7 +144,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
                 disabled={busy !== null}
                 className="oui-button oui-button-tonal"
               >
-                Cancel
+                {t.cancel}
               </button>
             </span>
           )}
@@ -147,8 +154,8 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
       {confirm && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
           {strict
-            ? "This merges every unsynced workout into its watch activity on Garmin Connect, one at a time. Each merge is backed up first and checked by read-back, and the run stops at the first write that needs review. Nothing is uploaded or deleted."
-            : "This syncs every pending workout to Garmin Connect. Each upload runs the same duplicate-safety checks as the automatic sync."}
+            ? t.warnMergeAll
+            : t.warnUploadAll}
         </p>
       )}
 
@@ -163,21 +170,24 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
           {result.mode === "preview" && (
             <span className="text-text">
               {result.candidates === 0
-                ? "Nothing to sync\u00a0— every workout is already handled."
-                : `${result.candidates} workout${result.candidates === 1 ? "" : "s"} would sync.`}
+                ? t.nothingToSync
+                : t.wouldSync(result.candidates ?? 0, num(result.candidates ?? 0))}
             </span>
           )}
           {result.mode === "dispatch" && (
             <span className="text-success">
-              Sync triggered. Workouts will appear in a few minutes.
+              {t.dispatched}
             </span>
           )}
           {result.mode === "inline" && (
             <span className="text-text tabular-nums">
-              Synced {result.totalSynced ?? 0}, skipped {result.totalSkipped ?? 0}
-              {result.totalDeferred ? `, deferred ${result.totalDeferred}` : ""}
-              {result.totalError ? `, ${result.totalError} error(s)` : ""}.
-              {stoppedReason ? ` ${stoppedReason}` : ""}
+              {t.batchSummary(
+                num(result.totalSynced ?? 0),
+                num(result.totalSkipped ?? 0),
+                result.totalDeferred ? num(result.totalDeferred) : null,
+                result.totalError ? num(result.totalError) : null,
+              )}
+              {stoppedReason ? ` ${serverMessage(stoppedReason, language)}` : ""}
             </span>
           )}
         </div>

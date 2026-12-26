@@ -1,17 +1,23 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { requestLanguage } from "@/lib/i18n/server";
+import { system } from "@/lib/i18n/system";
 
-export const metadata = { title: "Page not found" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: system[await requestLanguage()].notFoundTitle };
+}
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = system[await requestLanguage()];
   return (
     <main className="oui-page max-w-3xl">
       <header className="mb-6">
-        <h1 className="oui-title">Page not found</h1>
+        <h1 className="oui-title">{t.notFoundTitle}</h1>
       </header>
       <section className="oui-card flex flex-col items-start gap-3">
-        <p className="text-base text-text-secondary">There is no page at this address. Nothing was changed.</p>
+        <p className="text-base text-text-secondary">{t.notFoundText}</p>
         <Link href="/dashboard" className="oui-button oui-button-primary">
-          Go to the dashboard
+          {t.toDashboard}
         </Link>
       </section>
     </main>

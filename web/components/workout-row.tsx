@@ -5,9 +5,12 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { canResync, resyncOutcome, type ResyncOutcome } from "@/lib/resync-row";
 import { confirmablePlan, type PreviewLike } from "@/lib/strict-preview";
-import { resyncedLabel } from "@/lib/resynced";
+import { resyncedDate } from "@/lib/resynced";
 import { formatDate } from "@/lib/format-date";
 import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
+import { useLanguage } from "@/components/language-provider";
+import { training } from "@/lib/i18n/training";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 export interface WorkoutItem {
   hevy_id: string;
@@ -24,17 +27,20 @@ export interface WorkoutItem {
 }
 
 function StatusPill({ item }: { item: WorkoutItem }) {
+  const language = useLanguage();
+  const t = training[language];
   if (item.kind === "terminal") {
     return (
       <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(item.state)}`}>
-        {ledgerStatusLabel(item.state, item.sync_method)}
+        {ledgerStatusLabel(item.state, item.sync_method, language)}
       </span>
     );
   }
-  return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-teal">{item.state}</span>;
+  return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-teal">{t.pendingState(item.state)}</span>;
 }
 
 function HrChart({ samples }: { samples: number[] }) {
+  const t = training[useLanguage()];
   const min = Math.min(...samples);
   const max = Math.max(...samples);
   const range = max - min || 1;
@@ -55,10 +61,10 @@ function HrChart({ samples }: { samples: number[] }) {
         <polygon points={area} fill="rgba(239, 68, 68, 0.12)" />
         <polyline points={line} fill="none" stroke="#ef4444" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="mt-1 flex justify-between text-xs text-text-muted tabular-nums">
-        <span>min {min} bpm</span>
-        <span>avg {avg} bpm</span>
-        <span>max {max} bpm</span>
+      <div className="mt-1 flex flex-wrap justify-between gap-2 text-xs text-text-muted tabular-nums">
+        <span className="whitespace-nowrap">{t.hrMin(min)}</span>
+        <span className="whitespace-nowrap">{t.hrAvg(avg)}</span>
+        <span className="whitespace-nowrap">{t.hrMax(max)}</span>
       </div>
     </div>
   );
@@ -102,6 +108,8 @@ export function WorkoutRow({
   timeZone?: string | null;
 }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = training[language];
   const [open, setOpen] = useState(false);
   const [samples, setSamples] = useState<number[] | null | undefined>(undefined); // undefined = not fetched
   const [loading, setLoading] = useState(false);
@@ -117,8 +125,9 @@ export function WorkoutRow({
   const canResolve = item.kind === "pending";
   // Strict mode keeps every binding: unsync would let a workout be written twice.
   const canUnsync = !strict && (item.kind === "terminal");
-  const fmtDate = (value: string | null) => formatDate(value, timeZone);
-  const resynced = resyncedLabel(item.resynced_at, fmtDate);
+  const fmtDate = (value: string | null) => formatDate(value, timeZone, "dateTime", "—", language);
+  const resyncedAt = resyncedDate(item.resynced_at);
+  const resynced = resyncedAt ? t.resynced(fmtDate(resyncedAt)) : null;
 
   async function toggle() {
     const next = !open;
@@ -148,7 +157,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? `Request failed (${res.status}).`);
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       // The server component re-queries; this row moves to terminal and the
@@ -156,7 +165,7 @@ export function WorkoutRow({
       setResolving(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -171,7 +180,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? `Request failed (${res.status}).`);
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       // The pending row is dropped; the workout becomes a candidate again and
@@ -179,7 +188,7 @@ export function WorkoutRow({
       setResolving(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -195,17 +204,17 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? `Request failed (${res.status}).`);
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       if (d.status === "reconciled_synced") {
         setResolving(false);
         router.refresh(); // Garmin already had it — this row is now terminal.
       } else {
-        setRecoveryMsg("Not on Garmin yet\u00a0— still pending.");
+        setRecoveryMsg(t.notOnGarminYet);
       }
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -223,14 +232,14 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; status?: string; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? `Request failed (${res.status}).`);
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setRetryConfirm(false);
       setResolving(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -245,7 +254,7 @@ export function WorkoutRow({
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setActionErr(d.error ?? `Request failed (${res.status}).`);
+        setActionErr(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       // The terminal row is gone; the server re-query drops it from the list and
@@ -253,7 +262,7 @@ export function WorkoutRow({
       setUnsyncing(false);
       router.refresh();
     } catch (err) {
-      setActionErr(err instanceof Error ? err.message : String(err));
+      setActionErr(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setActing(false);
     }
@@ -305,7 +314,7 @@ export function WorkoutRow({
     <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-canvas/60" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
-          <div className="break-words text-sm font-medium text-text" data-user-title>{item.title || "Untitled workout"}</div>
+          <div className="break-words text-sm font-medium text-text" data-user-title>{item.title || t.untitledWorkout}</div>
           <div className="mt-0.5 text-xs text-text-muted">
             {fmtDate(item.when)}
             {resynced && (
@@ -324,7 +333,7 @@ export function WorkoutRow({
                   className="text-teal underline underline-offset-2 hover:text-teal-light"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  Garmin {item.garmin_activity_id}
+                  Garmin&nbsp;{item.garmin_activity_id}
                 </a>
               </>
             )}
@@ -338,7 +347,7 @@ export function WorkoutRow({
             >
               Hevy
             </a>
-            {item.detail && <span className="text-text-secondary">&nbsp;· {item.detail}</span>}
+            {item.detail && <span className="text-text-secondary">&nbsp;· {serverMessage(item.detail, language)}</span>}
           </div>
           {/* On a narrow screen the note gets its own line rather than
               lengthening the date line beside the buttons. */}
@@ -351,20 +360,20 @@ export function WorkoutRow({
         <div className="flex flex-wrap items-center justify-end gap-2">
           {canResolve && (
             <button type="button" onClick={() => setResolving((v) => !v)} className={actionBtn}>
-              {resolving ? "Cancel" : "Resolve"}
+              {resolving ? t.cancel : t.resolve}
             </button>
           )}
           {canHr && (
             <button type="button" onClick={toggle} className={actionBtn}>
-              {open ? "Hide HR" : "HR"}
+              {open ? t.hideHr : t.showHr}
             </button>
           )}
           {edited && (
             <span
               className="inline-block whitespace-nowrap rounded-full bg-warm/15 px-2.5 py-0.5 text-xs font-medium text-warm"
-              title="Changed in Hevy after it synced. Resync to update Garmin."
+              title={t.editedTitle}
             >
-              Edited in Hevy
+              {t.edited}
             </span>
           )}
           {canResync(item) && (
@@ -376,12 +385,12 @@ export function WorkoutRow({
               }}
               className={actionBtn}
             >
-              {resyncConfirm ? "Cancel" : "Resync"}
+              {resyncConfirm ? t.cancel : t.resync}
             </button>
           )}
           {canUnsync && (
             <button type="button" onClick={() => setUnsyncing((v) => !v)} className={actionBtn}>
-              {unsyncing ? "Cancel" : "Unsync"}
+              {unsyncing ? t.cancel : t.unsync}
             </button>
           )}
           <StatusPill item={item} />
@@ -390,22 +399,18 @@ export function WorkoutRow({
 
       {resyncConfirm && (
         <div className="mt-2 rounded-lg border border-border bg-surface p-3">
-          <p className="text-xs font-medium text-text">Resync from Hevy?</p>
+          <p className="text-xs font-medium text-text">{t.resyncQuestion}</p>
           <p className="mt-1 text-xs text-text-muted">
-            This replaces the exercises, sets, name and description of this
-            Garmin activity with the current Hevy version. Any changes made to
-            them in Garmin Connect will be lost. Heart rate and other watch data
-            are kept. For activities hevy2garmin uploaded, duration and calories
-            keep their original values.
+            {t.resyncWarning}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={resync}
               disabled={acting}
               className="oui-button oui-button-primary"
             >
-              {acting ? "Resyncing…" : "Resync"}
+              {acting ? t.resyncing : t.resync}
             </button>
           </div>
         </div>
@@ -416,24 +421,23 @@ export function WorkoutRow({
           className={`mt-2 text-xs ${resyncResultCls[resyncResult.kind]}`}
           role={resyncResult.kind === "success" ? "status" : "alert"}
         >
-          {resyncResult.text}
+          {serverMessage(resyncResult.text, language)}
         </p>
       )}
 
       {unsyncing && (
         <div className="mt-2 rounded-lg border border-border bg-surface p-3">
           <p className="text-xs text-text-muted">
-            Remove this from the synced ledger so it can be synced again? The
-            Garmin activity itself is not deleted.
+            {t.unsyncWarning}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={unsync}
               disabled={acting}
               className="oui-button oui-button-danger"
             >
-              {acting ? "Working…" : "Unsync"}
+              {acting ? t.working : t.unsync}
             </button>
             {actionErr && (
               <span className="text-xs text-danger" role="alert">
@@ -447,9 +451,7 @@ export function WorkoutRow({
       {resolving && strict && (
         <div className="mt-2 rounded-2xl border border-warm-dim/60 bg-warm-bg p-3">
           <p className="text-xs text-text">
-            A legacy upload from before strict mode is still in flight for this workout. Strict mode quarantines it: it is
-            never retried, finalized or deleted automatically. Check the activity on Garmin Connect; the record stays as
-            evidence until a person resolves it.
+            {t.strictInFlight}
           </p>
         </div>
       )}
@@ -457,17 +459,16 @@ export function WorkoutRow({
       {resolving && !strict && (
         <div className="mt-2 rounded-lg border border-border bg-surface p-3">
           <p className="text-xs text-text-muted">
-            This workout is still in-flight. Mark it synced, skip it, or abandon
-            the stuck attempt so it can retry&nbsp;— none of these upload to Garmin.
+            {t.inFlight}
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <button
               type="button"
               onClick={() => resolve("mark-synced")}
               disabled={acting}
               className="oui-button oui-button-tonal"
             >
-              {acting ? "Working…" : "Mark as synced"}
+              {acting ? t.working : t.markSynced}
             </button>
             <button
               type="button"
@@ -475,16 +476,16 @@ export function WorkoutRow({
               disabled={acting}
               className="oui-button oui-button-tonal"
             >
-              Skip
+              {t.skip}
             </button>
             <button
               type="button"
               onClick={abandon}
               disabled={acting}
-              title="Drop the stuck attempt so it can be retried later"
+              title={t.abandonTitle}
               className="oui-button oui-button-text"
             >
-              Abandon
+              {t.abandon}
             </button>
             {actionErr && (
               <span className="text-xs text-danger" role="alert">
@@ -493,36 +494,36 @@ export function WorkoutRow({
             )}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
-            <span className="text-xs text-text-muted">Recovery:</span>
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3">
+            <span className="text-xs text-text-muted">{t.recovery}</span>
             <button
               type="button"
               onClick={reconcile}
               disabled={acting}
-              title="Check whether Garmin already has this activity"
+              title={t.checkGarminTitle}
               className={actionBtn}
             >
-              {acting ? "Working…" : "Check Garmin"}
+              {acting ? t.working : t.checkGarmin}
             </button>
             {!retryConfirm ? (
               <button
                 type="button"
                 onClick={() => setRetryConfirm(true)}
                 disabled={acting}
-                title="Re-upload this workout to Garmin"
+                title={t.retryTitle}
                 className={actionBtn}
               >
-                Retry upload
+                {t.retryUpload}
               </button>
             ) : (
-              <span className="flex items-center gap-2">
+              <span className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={retry}
                   disabled={acting}
                   className="oui-button oui-button-primary"
                 >
-                  {acting ? "Retrying…" : "Confirm re-upload"}
+                  {acting ? t.retrying : t.confirmReupload}
                 </button>
                 <button
                   type="button"
@@ -530,7 +531,7 @@ export function WorkoutRow({
                   disabled={acting}
                   className={actionBtn}
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
               </span>
             )}
@@ -544,11 +545,11 @@ export function WorkoutRow({
       {open && (
         <div>
           {loading ? (
-            <p className="mt-2 text-xs text-text-muted">Loading heart-rate…</p>
+            <p className="mt-2 text-xs text-text-muted">{t.loadingHr}</p>
           ) : samples ? (
             <HrChart samples={samples} />
           ) : (
-            <p className="mt-2 text-xs text-text-muted">No cached heart-rate for this workout yet.</p>
+            <p className="mt-2 text-xs text-text-muted">{t.noHr}</p>
           )}
         </div>
       )}

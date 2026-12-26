@@ -50,7 +50,7 @@ describe("what the sign-in form says about the credentials", () => {
     for (const service of ["direct", "worker", "none"] as const) {
       const html = render(service, true);
       // Setting names stand in their own fields; the sentence itself is unchanged.
-      expect(html.replace(/<\/?code[^>]*>/g, "")).toContain(loginServiceText(service));
+      expect(html.replace(/<\/?(?:code|span)[^>]*>/g, "")).toContain(loginServiceText(service));
       expect(html).not.toMatch(/Cloudflare|drkostas|github\.com/);
     }
   });
@@ -60,6 +60,6 @@ describe("the settings page", () => {
   it("points to Setup for connecting instead of promising a later phase", () => {
     const settings = readFileSync(join(__dirname, "../app/settings/page.tsx"), "utf8");
     expect(settings).not.toMatch(/later phase/);
-    expect(settings).toMatch(/<Link href="\/setup"[^>]*>\s*Setup\s*<\/Link>/);
+    expect(settings).toMatch(/<Link href="\/setup"[^>]*>\s*\{common\[language\]\.setup\}\s*<\/Link>/);
   });
 });

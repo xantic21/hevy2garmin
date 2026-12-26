@@ -11,6 +11,11 @@ import { DangerZone } from "@/components/danger-zone";
 import { WeightConverter } from "@/components/weight-converter";
 import { SessionsCard } from "@/components/sessions-card";
 import { ThemeChoiceField } from "@/components/theme-choice";
+import { LanguageChoiceField } from "@/components/language-choice";
+import { requestLanguage, requestLanguageChoice } from "@/lib/i18n/server";
+import { settings } from "@/lib/i18n/settings";
+import { common } from "@/lib/i18n/common";
+import { formatDisplayNumber, type Language } from "@/lib/language";
 import { ScanDuplicates } from "@/components/scan-duplicates";
 import { KeptSets } from "@/components/kept-sets";
 import { loadKeptSets, type KeptSets as Kept } from "@/lib/workout-sets";
@@ -20,7 +25,9 @@ import { weightUnit } from "@/lib/weight-units";
 
 import { connection } from "next/server";
 
-export const metadata: Metadata = { title: "Settings" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: settings[await requestLanguage()].title };
+}
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -113,19 +120,25 @@ async function loadSettings(): Promise<SettingsData> {
 function titleCase(key: string): string {
   return key
     .split("_")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w, i) => (i ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(" ");
 }
 
-function fmtValue(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "boolean") return value ? "On" : "Off";
+function configName(key: string, language: Language): string {
+  return settings[language].configNames[key] ?? titleCase(key);
+}
+
+function fmtValue(value: unknown, language: Language): string {
+  if (value === null || value === undefined || value === "") return settings[language].notSet;
+  if (typeof value === "boolean") return value ? settings[language].on : settings[language].off;
+  // No grouping: a birth year is a number too.
+  if (typeof value === "number" && language !== "en") return formatDisplayNumber(value, language, { useGrouping: false, maximumFractionDigits: 10 });
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
 
-function StatusPill({ status }: { status: string }) {
+function StatusPill({ status, language }: { status: string; language: Language }) {
   const connected = status === "connected" || status === "active";
   return (
     <span
@@ -133,7 +146,7 @@ function StatusPill({ status }: { status: string }) {
         connected ? "bg-success/15 text-success" : "bg-surface-active text-text-muted"
       }`}
     >
-      {status}
+      {settings[language].statusNames[status] ?? status}
     </span>
   );
 }
@@ -141,7 +154,9 @@ function StatusPill({ status }: { status: string }) {
 export default async function SettingsPage() {
   if (!demoMode()) await connection();
   const data = await loadSettings();
-  if (data.dbDown) return <DatabaseDownPage title="Settings" />;
+  const language = await requestLanguage();
+  const t = settings[language];
+  if (data.dbDown) return <DatabaseDownPage title={t.title} />;
   const cfg = (key: string): Record<string, unknown> =>
     data.config.find((c) => c.key === key)?.value ?? {};
   const autoSync = cfg("auto_sync");
@@ -153,54 +168,72 @@ export default async function SettingsPage() {
   const numOrNull = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
   // Every date in the zone the user saved (the same profile row the form edits).
   const timeZone = typeof profile.timezone === "string" ? profile.timezone : null;
-  const fmtDate = (value: string | null) => formatDate(value, timeZone, "dateTimeYear");
+  const fmtDate = (value: string | null) => formatDate(value, timeZone, "dateTimeYear", "—", language);
 
   return (
     <main className="oui-page max-w-5xl">
       <header className="mb-4">
-        <h1 className="oui-title">Settings</h1>
+        <h1 className="oui-title">{t.title}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Configuration and connection status.
+          {t.subtitle}
         </p>
       </header>
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        To connect Hevy or Garmin, or to sign in to Garmin again, use Setup. Everything below is editable here.
+        {t.intro}
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href="/setup" className="oui-button oui-button-tonal">
-            Setup
+            {common[language].setup}
           </Link>
           <Link href="/mappings" className="oui-button oui-button-tonal">
-            Mappings
+            {common[language].mappings}
           </Link>
         </div>
       </div>
 
       <ThemeChoiceField />
+      {/* The public demo is English only. */}
+      {!demoMode() && <LanguageChoiceField initial={await requestLanguageChoice()} />}
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
-          No database is configured (DATABASE_URL is unset). Showing empty state.
+          {t.noDatabase}
         </div>
       )}
 
       {/* Connections */}
       <section className="mb-8">
-        <h2 className="mb-3 text-lg font-semibold text-text">Connections</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.connections}</h2>
         {data.platforms.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-            No platform connections recorded.
+            {t.noConnections}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Platform connections">
+          <>
+            <ul className="space-y-3 sm:hidden" aria-label={t.platformConnections}>
+              {data.platforms.map((p) => (
+                <li key={p.platform} className="oui-card">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold text-text">{p.platform}</h3>
+                    <StatusPill status={p.status} language={language} />
+                  </div>
+                  <dl className="mt-3 space-y-3 text-sm text-text-secondary">
+                    <div><dt className="font-semibold">{t.auth}</dt><dd>{p.auth_type || "—"}</dd></div>
+                    <div><dt className="font-semibold">{t.connected}</dt><dd className="tabular-nums">{fmtDate(p.connected_at)}</dd></div>
+                    <div><dt className="font-semibold">{t.expires}</dt><dd className="tabular-nums">{fmtDate(p.expires_at)}</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface-elevated sm:block" tabIndex={0} role="region" aria-label={t.platformConnections}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-medium">Platform</th>
-                  <th className="px-4 py-2 font-medium">Auth</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
-                  <th className="px-4 py-2 font-medium">Connected</th>
-                  <th className="px-4 py-2 font-medium">Expires</th>
+                  <th className="px-4 py-2 font-medium">{t.platform}</th>
+                  <th className="px-4 py-2 font-medium">{t.auth}</th>
+                  <th className="px-4 py-2 font-medium">{t.status}</th>
+                  <th className="px-4 py-2 font-medium">{t.connected}</th>
+                  <th className="px-4 py-2 font-medium">{t.expires}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -211,7 +244,7 @@ export default async function SettingsPage() {
                       {p.auth_type || "—"}
                     </td>
                     <td className="px-4 py-2">
-                      <StatusPill status={p.status} />
+                      <StatusPill status={p.status} language={language} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-muted">
                       {fmtDate(p.connected_at)}
@@ -223,13 +256,14 @@ export default async function SettingsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </section>
 
       {/* Editable config */}
       <section className="mb-8">
-        <h2 className="mb-3 text-lg font-semibold text-text">Configuration</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.configuration}</h2>
         <SettingsForm
           strict={strictModeActive()}
           githubTokenSet={data.platforms.some((r) => r.platform === "github" && r.status === "active")}
@@ -261,10 +295,10 @@ export default async function SettingsPage() {
 
       {/* All stored config (read-only reference) */}
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-text">Stored config</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.storedConfig}</h2>
         {data.config.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-            No configuration stored yet (defaults are in use).
+            {t.noConfig}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -273,9 +307,9 @@ export default async function SettingsPage() {
                 key={c.key}
                 className="rounded-xl border border-border bg-surface-elevated p-4"
               >
-                <div className="mb-2 flex items-baseline justify-between gap-2">
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="text-sm font-semibold text-text">
-                    {titleCase(c.key)}
+                    {configName(c.key, language)}
                   </h3>
                   <span className="text-xs text-text-muted">
                     {fmtDate(c.updated_at)}
@@ -285,16 +319,16 @@ export default async function SettingsPage() {
                   {Object.entries(c.value).map(([k, v]) => (
                     <div
                       key={k}
-                      className="flex items-baseline justify-between gap-3 text-sm"
+                      className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"
                     >
-                      <dt className="text-text-muted">{titleCase(k)}</dt>
-                      <dd className="text-right font-medium text-text-secondary">
-                        {fmtValue(v)}
+                      <dt className="text-text-muted">{configName(k, language)}</dt>
+                      <dd className="ml-auto min-w-0 text-right font-medium text-text-secondary">
+                        {fmtValue(v, language)}
                       </dd>
                     </div>
                   ))}
                   {Object.keys(c.value).length === 0 && (
-                    <p className="text-xs text-text-muted">Empty.</p>
+                    <p className="text-xs text-text-muted">{t.empty}</p>
                   )}
                 </dl>
               </div>
@@ -305,13 +339,13 @@ export default async function SettingsPage() {
 
       {/* Sessions & security */}
       <section className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold text-text">Sessions &amp; security</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.sessions}</h2>
         <SessionsCard />
       </section>
 
       {/* Maintenance */}
       <section className="mt-8">
-        <h2 className="mb-3 text-lg font-semibold text-text">Maintenance</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.maintenance}</h2>
         {data.dbConfigured && <KeptSets initial={data.keptSets} />}
         <ScanDuplicates />
       </section>
@@ -319,7 +353,7 @@ export default async function SettingsPage() {
       {/* Danger zone: unsync-all is locked in strict mode (it would let workouts be written twice). */}
       {!strictModeActive() && (
         <section className="mt-8">
-          <h2 className="mb-3 text-lg font-semibold text-danger">Danger zone</h2>
+          <h2 className="mb-3 text-lg font-semibold text-danger">{t.dangerZone}</h2>
           <DangerZone syncedCount={data.syncedCount} />
         </section>
       )}

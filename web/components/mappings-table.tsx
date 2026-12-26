@@ -3,6 +3,9 @@
 import { Fragment, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { categoryName } from "@/lib/garmin-categories";
+import { useLanguage } from "@/components/language-provider";
+import { mappings } from "@/lib/i18n/mappings";
+import { formatDisplayNumber } from "@/lib/language";
 
 interface Entry {
   name: string;
@@ -27,6 +30,8 @@ export function MappingsTable({
   custom: Array<{ name: string; category: number; subcategory: number }>;
 }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = mappings[language];
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const detailIdBase = useId();
@@ -55,38 +60,111 @@ export function MappingsTable({
     );
   }, [entries, query]);
 
+  /** The exercise name as the button that opens its details; the custom badge stands beside it. */
+  function nameButton(e: Entry, detailId: string) {
+    const isOpen = open === e.name;
+    return (
+      <>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? detailId : undefined}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            setOpen(isOpen ? null : e.name);
+          }}
+          className="max-w-full cursor-pointer rounded text-left font-medium text-text [overflow-wrap:anywhere]"
+          data-user-title data-outside-text
+        >
+          {e.name}
+        </button>
+        {e.source === "custom" && (
+          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-xs font-medium text-teal">
+            {t.customBadge}
+          </span>
+        )}
+      </>
+    );
+  }
+
+  function details(e: Entry) {
+    return (
+      <>
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-x-6 gap-y-1 text-xs">
+          <div>
+            <dt className="text-text-muted">{t.hevyName}</dt>
+            <dd className="text-text" data-user-title>{e.name}</dd>
+          </div>
+          <div>
+            <dt className="text-text-muted">{t.fitCategory}</dt>
+            <dd className="text-text">{categoryName(e.category)}&nbsp;({e.category})</dd>
+          </div>
+          <div>
+            <dt className="text-text-muted">{t.fitSubCategory}</dt>
+            <dd className="text-text">{e.subcategory}</dd>
+          </div>
+          <div>
+            <dt className="text-text-muted">{t.source}</dt>
+            <dd className="text-text">{e.source === "custom" ? t.custom : t.builtIn}</dd>
+          </div>
+        </dl>
+        <p className="mt-2 text-xs text-text-muted">{e.source === "custom" ? t.customNote : t.builtInNote}</p>
+        <button type="button" onClick={() => override(e)} className="mt-2 oui-button oui-button-tonal">
+          {e.source === "custom" ? t.edit : t.override}
+        </button>
+      </>
+    );
+  }
+
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <label className="block text-sm font-semibold text-text">
-        Search exercises
+        {t.search}
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search"
+          placeholder={t.searchPlaceholder}
           className="mt-1 w-full max-w-xs font-normal rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
         />
         </label>
         <span className="text-xs text-text-muted tabular-nums">
-          {filtered.length} of {entries.length}
+          {t.count(formatDisplayNumber(filtered.length, language), formatDisplayNumber(entries.length, language))}
         </span>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Exercise mappings">
+      <div className="@container">
+      {/* A narrow box lists the exercises: four columns do not fit there. */}
+      <ul aria-label={t.tableLabel} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[36rem]:hidden">
+        {filtered.length === 0 && <li className="px-3 py-6 text-center text-text-muted">{t.noMatch(query)}</li>}
+        {filtered.map((e, i) => {
+          const isOpen = open === e.name;
+          const detailId = `${detailIdBase}-list-${i}`;
+          return (
+            <li key={e.name} className="px-3 py-2">
+              {nameButton(e, detailId)}
+              <div className="text-text-secondary">{categoryName(e.category)}</div>
+              <div className="text-text-muted tabular-nums">{t.codes(e.category, e.subcategory)}</div>
+              {isOpen && <div id={detailId} className="mt-3">{details(e)}</div>}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface-elevated @[36rem]:block" tabIndex={0} role="region" aria-label={t.tableLabel}>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-              <th className="px-4 py-2 font-medium">Hevy exercise</th>
-              <th className="px-4 py-2 font-medium">Garmin category</th>
-              <th className="px-4 py-2 text-right font-medium">Cat</th>
-              <th className="px-4 py-2 text-right font-medium">Sub</th>
+              <th className="px-4 py-2 font-medium">{t.hevyExercise}</th>
+              <th className="px-4 py-2 font-medium">{t.garminCategory}</th>
+              <th className="px-4 py-2 text-right font-medium">{t.cat}</th>
+              <th className="px-4 py-2 text-right font-medium">{t.sub}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-sm text-text-muted">
-                  No exercises match “{query}”.
+                  {t.noMatch(query)}
                 </td>
               </tr>
             ) : (
@@ -97,26 +175,7 @@ export function MappingsTable({
                 return (
                   <Fragment key={e.name}>
                     <tr onClick={toggle} className="cursor-pointer hover:bg-surface-active/40">
-                      <td className="px-4 py-2 font-medium text-text">
-                        <button
-                          type="button"
-                          aria-expanded={isOpen}
-                          aria-controls={isOpen ? detailId : undefined}
-                          onClick={(ev) => {
-                            ev.stopPropagation();
-                            toggle();
-                          }}
-                          className="cursor-pointer rounded text-left font-medium text-text"
-                          data-user-title data-outside-text
-                        >
-                          {e.name}
-                        </button>
-                        {e.source === "custom" && (
-                          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-xs font-medium text-teal">
-                            custom
-                          </span>
-                        )}
-                      </td>
+                      <td className="px-4 py-2 font-medium text-text">{nameButton(e, detailId)}</td>
                       <td className="px-4 py-2 text-text-secondary">{categoryName(e.category)}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-text-muted">{e.category}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-text-muted">{e.subcategory}</td>
@@ -124,36 +183,7 @@ export function MappingsTable({
                     {isOpen && (
                       <tr id={detailId} className="bg-surface/60">
                         <td colSpan={4} className="px-4 py-3">
-                          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
-                            <div>
-                              <dt className="text-text-muted">Hevy name</dt>
-                              <dd className="text-text" data-user-title>{e.name}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-text-muted">FIT category</dt>
-                              <dd className="text-text">{categoryName(e.category)} ({e.category})</dd>
-                            </div>
-                            <div>
-                              <dt className="text-text-muted">FIT sub-category</dt>
-                              <dd className="text-text">{e.subcategory}</dd>
-                            </div>
-                            <div>
-                              <dt className="text-text-muted">Source</dt>
-                              <dd className="text-text">{e.source === "custom" ? "Custom" : "Built-in"}</dd>
-                            </div>
-                          </dl>
-                          <p className="mt-2 text-xs text-text-muted">
-                            {e.source === "custom"
-                              ? "This custom mapping overrides the built-in map for this exact Hevy exercise name."
-                              : "Built-in mapping. Add a custom mapping above to override it."}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => override(e)}
-                            className="mt-2 oui-button oui-button-tonal"
-                          >
-                            {e.source === "custom" ? "Edit" : "Override"}
-                          </button>
+                          {details(e)}
                         </td>
                       </tr>
                     )}
@@ -163,6 +193,7 @@ export function MappingsTable({
             )}
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   );

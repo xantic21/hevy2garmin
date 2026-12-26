@@ -9,9 +9,14 @@ import { loadUserTimeZone } from "@/lib/sync-settings";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
 
+import { requestLanguage } from "@/lib/i18n/server";
+import { training } from "@/lib/i18n/training";
+
 import { connection } from "next/server";
 
-export const metadata: Metadata = { title: "Workouts" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: training[await requestLanguage()].workoutsTitle };
+}
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -138,38 +143,37 @@ async function loadWorkouts(): Promise<WorkoutsData> {
 export default async function WorkoutsPage() {
   if (!demoMode()) await connection();
   const data = await loadWorkouts();
-  if (data.dbDown) return <DatabaseDownPage title="Workouts" />;
+  const t = training[await requestLanguage()];
+  if (data.dbDown) return <DatabaseDownPage title={t.workoutsTitle} />;
 
   return (
     <main className="oui-page max-w-5xl">
       <header className="mb-4">
-        <h1 className="oui-title">Workouts</h1>
+        <h1 className="oui-title">{t.workoutsTitle}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Terminal and in-flight workouts recorded in the database.
+          {t.workoutsIntro}
         </p>
       </header>
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        Sync an unsynced workout from the To sync list, resolve an in-flight one
-        with Mark as synced&nbsp;/ Skip&nbsp;/ Abandon, and expand a Garmin-matched workout
-        to see its cached heart-rate.
+        {t.workoutsHelp}
       </div>
 
       {data.dbConfigured && <CandidatesList timeZone={data.timeZone ?? null} />}
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
-          No database is configured (DATABASE_URL is unset). Showing empty state.
+          {t.noDatabase}
         </div>
       )}
 
       {data.items.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-8 text-center">
           <p className="text-sm font-medium text-text-secondary">
-            No workouts recorded yet.
+            {t.noWorkoutsRecorded}
           </p>
           <p className="mt-1 text-xs text-text-muted">
-            Synced and pending workouts will appear here.
+            {t.workoutsWillAppear}
           </p>
         </div>
       ) : (

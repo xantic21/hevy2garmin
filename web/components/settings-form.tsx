@@ -5,7 +5,10 @@ import { withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { settings } from "@/lib/i18n/settings";
 import { convertWeightEntry, weightFromKg, weightToKg, type WeightUnit } from "@/lib/weight-units";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Props {
   /** Strict in-place mode: the strategy is fixed and GitHub Actions sync is off. */
@@ -42,17 +45,11 @@ interface Props {
 }
 
 const INTERVALS = [30, 60, 120, 240, 360, 720, 1440];
-const STRATEGIES: { value: string; label: string }[] = [
-  { value: "replace", label: "Replace\u00a0— upload a fresh strength activity" },
-  { value: "merge", label: "Merge\u00a0— fold sets/reps into the watch activity" },
-  { value: "describe", label: "Describe\u00a0— only set the watch activity's notes" },
-];
-
-function fmtInterval(m: number): string {
-  if (m < 60) return `${m} min`;
-  const h = m / 60;
-  return h === 1 ? "1 hour" : h < 24 ? `${h} hours` : "1 day";
-}
+const STRATEGIES = [
+  { value: "replace", label: "strategyReplace" },
+  { value: "merge", label: "strategyMerge" },
+  { value: "describe", label: "strategyDescribe" },
+] as const;
 
 const cardCls = "rounded-xl border border-border bg-surface-elevated p-4";
 const labelCls = "mb-1 block text-xs text-text-muted";
@@ -62,7 +59,7 @@ const controlCls =
 function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
     <div className={cardCls}>
-      <label className="flex items-center justify-between gap-2">
+      <label className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold text-text">{label}</span>
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-teal" />
       </label>
@@ -80,6 +77,8 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
  */
 export function SettingsForm(p: Props) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = settings[language];
   const [autoSync, setAutoSync] = useState(p.autoSyncEnabled);
   const [githubPat, setGithubPat] = useState("");
   const [pulling, setPulling] = useState(false);
@@ -89,13 +88,13 @@ export function SettingsForm(p: Props) {
     try {
       const res = await fetch(withBasePath("/api/pull-garmin-profile"), { method: "POST" });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; profile?: { weight_kg?: number | null; birth_year?: number | null; sex?: string | null; vo2max?: number | null } };
-      if (!res.ok || !j.ok || !j.profile) { setPullMsg(j.error ?? `Request failed (${res.status}).`); return; }
+      if (!res.ok || !j.ok || !j.profile) { setPullMsg(j.error ? serverMessage(j.error, language) : t.requestFailed(res.status)); return; }
       if (j.profile.weight_kg != null) setWeightEntry({ value: String(j.profile.weight_kg), unit: "kg" });
       if (j.profile.birth_year != null) setBirthYear(String(j.profile.birth_year));
       if (j.profile.sex) setSex(j.profile.sex);
       if (j.profile.vo2max != null) setVo2max(String(j.profile.vo2max));
-      setPullMsg("Pulled from Garmin. Values updated below; save to keep them.");
-    } catch (err) { setPullMsg(err instanceof Error ? err.message : String(err)); }
+      setPullMsg(t.pulled);
+    } catch (err) { setPullMsg(serverMessage(err instanceof Error ? err.message : String(err), language)); }
     finally { setPulling(false); }
   }
   const [interval, setIntervalMin] = useState(p.autoSyncInterval);
@@ -114,7 +113,7 @@ export function SettingsForm(p: Props) {
   const [overlap, setOverlap] = useState(p.mergeOverlapPct != null ? String(p.mergeOverlapPct) : "70");
   const [drift, setDrift] = useState(p.mergeMaxDriftMin != null ? String(p.mergeMaxDriftMin) : "20");
   const [extraTypes, setExtraTypes] = useState(
-    p.mergeActivityTypes.filter((t) => t && t !== "strength_training").join(", "),
+    p.mergeActivityTypes.filter((type) => type && type !== "strength_training").join(", "),
   );
   const [workingSet, setWorkingSet] = useState(p.workingSetSeconds != null ? String(p.workingSetSeconds) : "40");
   const [warmupSet, setWarmupSet] = useState(p.warmupSetSeconds != null ? String(p.warmupSetSeconds) : "25");
@@ -147,7 +146,7 @@ export function SettingsForm(p: Props) {
       const vo = numOrUndef(vo2max); if (vo !== undefined) profile.vo2max = vo;
       if (timezone.trim()) profile.timezone = timezone.trim();
 
-      const extras = extraTypes.split(",").map((t) => t.trim()).filter(Boolean);
+      const extras = extraTypes.split(",").map((type) => type.trim()).filter(Boolean);
       const body = {
         display_units: { weight: unit },
         auto_sync: { enabled: autoSync, interval_minutes: interval },
@@ -179,13 +178,13 @@ export function SettingsForm(p: Props) {
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
-        setError(data.error ?? `Request failed (${res.status}).`);
+        setError(data.error ? serverMessage(data.error, language) : t.requestFailed(res.status));
         return;
       }
       setSaved(true);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -194,71 +193,71 @@ export function SettingsForm(p: Props) {
   return (
     <form onSubmit={submit} className="space-y-6">
       <div className={cardCls}>
-        <h3 className="text-sm font-semibold text-text">Weight units</h3>
-        <label className={`${labelCls} mt-3`} htmlFor="sf-weight-unit">Preferred weight unit</label>
+        <h3 className="text-sm font-semibold text-text">{t.weightUnits}</h3>
+        <label className={`${labelCls} mt-3`} htmlFor="sf-weight-unit">{t.preferredUnit}</label>
         <select id="sf-weight-unit" value={unit} onChange={(e) => setUnit(e.target.value as WeightUnit)} className={controlCls}>
-          <option value="kg">Kilograms (kg)</option>
-          <option value="lb">Pounds (lbs)</option>
+          <option value="kg">{t.kilograms}</option>
+          <option value="lb">{t.pounds}</option>
         </select>
-        <p className="mt-2 text-xs text-text-muted">Used for your body weight and Garmin workout notes. Save to apply to future syncs and resyncs.</p>
+        <p className="mt-2 text-xs text-text-muted">{t.unitHint}</p>
       </div>
       {!p.serverSchedule && !p.strict && <div className={cardCls}>
-        <label className={labelCls} htmlFor="github_pat">GitHub token (auto-sync on your fork)</label>
+        <label className={labelCls} htmlFor="github_pat">{t.githubToken}</label>
         <input id="github_pat" aria-describedby="github_pat-hint" type="password" autoComplete="off" value={githubPat} onChange={(e) => setGithubPat(e.target.value)}
           className={controlCls} />
-        <p id="github_pat-hint" className="mt-0.5 text-xs text-text-muted">{p.githubTokenSet ? "A token is saved; enter a new one to replace it. " : "A classic token starts with ghp_ and needs the repo and workflow scopes. "}Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.</p>
+        <p id="github_pat-hint" className="mt-0.5 text-xs text-text-muted">{p.githubTokenSet ? t.tokenSaved : t.tokenNeeded}{t.tokenStored}</p>
       </div>}
       {/* Sync */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {p.strict ? (
           <div className={cardCls}>
-            <span className="text-sm font-semibold text-text">Auto-sync</span>
+            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
-              Off in strict in-place mode until the owner has accepted a real activity and sets
-              {withIdentifiers("H2G_STRICT_AUTOMATIC")} on the server. GitHub Actions sync is never used.
+              {t.strictAutoBefore}
+              {withIdentifiers("H2G_STRICT_AUTOMATIC")}
+              {t.strictAutoAfter}
             </p>
           </div>
         ) : p.serverSchedule ? (
           <div className={cardCls}>
-            <span className="text-sm font-semibold text-text">Auto-sync</span>
+            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
-              This server syncs {p.serverSchedule}, and the Hevy webhook syncs each finished workout.
-              The schedule is part of the server&apos;s deployment.
+              {t.serverSchedule(p.serverSchedule)}
             </p>
           </div>
         ) : (
         <div className={cardCls}>
-          <label className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-text">Auto-sync</span>
+          <label className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
             <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="h-4 w-4 accent-teal" />
           </label>
-          <p className="mb-2 mt-0.5 text-xs text-text-muted">Poll Hevy and push new workouts on a schedule.</p>
-          <label className={labelCls} htmlFor="sf-interval">Interval</label>
+          <p className="mb-2 mt-0.5 text-xs text-text-muted">{t.autoSyncHint}</p>
+          <label className={labelCls} htmlFor="sf-interval">{t.interval}</label>
           <select id="sf-interval" value={interval} onChange={(e) => setIntervalMin(Number.parseInt(e.target.value, 10))} disabled={!autoSync} className={`${controlCls} disabled:opacity-50`}>
-            {INTERVALS.map((m) => (<option key={m} value={m}>{fmtInterval(m)}</option>))}
+            {INTERVALS.map((m) => (<option key={m} value={m}>{t.intervalValue(m)}</option>))}
           </select>
         </div>
         )}
-        <Toggle label="HR fusion" checked={hrFusion} onChange={setHrFusion} hint="Pull heart-rate from a matched Garmin activity into the synced workout." />
+        <Toggle label={t.hrFusion} checked={hrFusion} onChange={setHrFusion} hint={t.hrFusionHint} />
       </div>
 
       {/* Profile */}
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-text">Your profile</h3>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <h3 className="mb-2 text-sm font-semibold text-text">{t.profile}</h3>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-4">
           <div className={cardCls}>
-            <label className={labelCls} htmlFor="sf-weight">Body weight ({unit === "lb" ? "lbs" : "kg"})</label>
+            <label className={labelCls} htmlFor="sf-weight">{t.bodyWeight(unit === "lb" ? "lbs" : "kg")}</label>
             <input id="sf-weight" type="number" min={weightFromKg(1, unit)} max={weightFromKg(499, unit)} step="any" value={weight} onChange={(e) => setWeightEntry({ value: e.target.value, unit })} placeholder={unit === "lb" ? "180" : "80"} className={controlCls} />
           </div>
           <div className={cardCls}>
-            <label className={labelCls} htmlFor="sf-birthyear">Birth year</label>
+            <label className={labelCls} htmlFor="sf-birthyear">{t.birthYear}</label>
             <input id="sf-birthyear" type="number" min={1900} max={2025} step={1} value={birthYear} onChange={(e) => setBirthYear(e.target.value)} placeholder="1990" className={controlCls} />
           </div>
           <div className={cardCls}>
-            <label className={labelCls} htmlFor="sf-sex">Sex</label>
+            <label className={labelCls} htmlFor="sf-sex">{t.sex}</label>
             <select id="sf-sex" value={sex} onChange={(e) => setSex(e.target.value)} className={controlCls}>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
+              <option value="male">{t.male}</option>
+              <option value="female">{t.female}</option>
             </select>
           </div>
           <div className={cardCls}>
@@ -266,113 +265,111 @@ export function SettingsForm(p: Props) {
             <input id="sf-vo2max" type="number" min={1} max={99} step={0.1} value={vo2max} onChange={(e) => setVo2max(e.target.value)} placeholder="45" className={controlCls} />
           </div>
           <div className="col-span-full flex flex-wrap items-center gap-3">
-            <button type="button" onClick={pullFromGarmin} disabled={pulling} className="oui-button oui-button-tonal">{pulling ? "Pulling…" : "Pull from Garmin"}</button>
+            <button type="button" onClick={pullFromGarmin} disabled={pulling} className="oui-button oui-button-tonal">{pulling ? t.pulling : t.pull}</button>
             {pullMsg && <span className="text-xs text-text-muted">{pullMsg}</span>}
           </div>
         </div>
         <div className={`${cardCls} mt-4`}>
-          <label className={labelCls} htmlFor="sf-timezone">Timezone (IANA)</label>
+          <label className={labelCls} htmlFor="sf-timezone">{t.timezone}</label>
           <input id="sf-timezone" aria-describedby="sf-timezone-hint" type="text" value={timezone} onChange={(e) => setTimezone(e.target.value)} className={controlCls} list="sf-tz-list" />
           <datalist id="sf-tz-list">
-            {["UTC", "Europe/Athens", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"].map((t) => (
-              <option key={t} value={t} />
+            {["UTC", "Europe/Athens", "Europe/London", "America/New_York", "America/Los_Angeles", "Asia/Tokyo", "Australia/Sydney"].map((zone) => (
+              <option key={zone} value={zone} />
             ))}
           </datalist>
-          <p id="sf-timezone-hint" className="mt-1.5 text-xs text-text-muted">For example: Europe/Athens. Stamps local time into the FIT so Strava shows the correct workout time.</p>
+          <p id="sf-timezone-hint" className="mt-1.5 text-xs text-text-muted">{t.timezoneHint}</p>
         </div>
         <div className={`${cardCls} mt-4`}>
-          <label className={labelCls} htmlFor="sf-start-date">Sync workouts from</label>
+          <label className={labelCls} htmlFor="sf-start-date">{t.syncFrom}</label>
           <input id="sf-start-date" type="date" value={syncStartDate} onChange={(e) => setSyncStartDate(e.target.value)} className={controlCls} />
           <p className="mt-1.5 text-xs text-text-muted">
-            Workouts that started before this day (UTC) are never offered for sync. Useful if you
-            logged older sessions in Garmin by hand. Leave it empty to consider your whole Hevy history.
+            {t.syncFromHint}
           </p>
         </div>
-        <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-2">
-          {showCalc ? "Hide" : "How are calories calculated?"}
+        <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-3">
+          {showCalc ? t.hide : t.howCalories}
         </button>
         {showCalc && (
           <div className="mt-2 rounded-lg border border-border bg-surface p-3 text-xs text-text-secondary">
-            <p>Calories use the Keytel (2005) heart-rate equation, per minute:</p>
+            <p>{t.caloriesIntro}</p>
             <p className="my-1 font-mono text-xs break-words text-text">
-              male: (−55.0969 + 0.6309·HR + 0.1988·wt + 0.2017·age) / 4.184
+              {t.caloriesMale}
             </p>
             <p className="font-mono text-xs break-words text-text">
-              female: (−20.4022 + 0.4472·HR − 0.1263·wt + 0.074·age) / 4.184
+              {t.caloriesFemale}
             </p>
-            <p className="mt-1">Weight, birth year, sex and VO₂max above feed this estimate.</p>
+            <p className="mt-1">{t.caloriesInputs}</p>
           </div>
         )}
       </div>
 
       {/* Enhance watch / description */}
       <div>
-        <h3 className="mb-2 text-sm font-semibold text-text">Watch activities</h3>
+        <h3 className="mb-2 text-sm font-semibold text-text">{t.watchActivities}</h3>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {p.strict ? (
             <div className={cardCls}>
-              <span className="text-sm font-semibold text-text">Strict in-place merge</span>
+              <span className="text-sm font-semibold text-text">{t.strictMerge}</span>
               <p className="mt-0.5 text-xs text-text-muted">
-                Always on: sets go into the one native strength activity your watch recorded, verified by read-back.
-                Replace and upload strategies do not exist in this mode.
+                {t.strictMergeHint}
               </p>
             </div>
           ) : (
-            <Toggle label="Enhance watch activities" checked={mergeMode} onChange={setMergeMode} hint="Merge Hevy sets/reps into a same-time Garmin watch activity instead of uploading a separate strength activity." />
+            <Toggle label={t.enhance} checked={mergeMode} onChange={setMergeMode} hint={t.enhanceHint} />
           )}
-          <Toggle label="Activity description" checked={descEnabled} onChange={setDescEnabled} hint={p.strict ? "Add a marked Hevy summary below your own notes, which are kept as written. No estimated heart rate or calories." : "Write the exercise/sets summary into the Garmin activity's description."} />
+          <Toggle label={t.description} checked={descEnabled} onChange={setDescEnabled} hint={p.strict ? t.descriptionStrictHint : t.descriptionHint} />
         </div>
         {!p.strict && <div className={`${cardCls} mt-4`}>
-          <label className={labelCls} htmlFor="sf-strategy">Merge watch strategy</label>
+          <label className={labelCls} htmlFor="sf-strategy">{t.strategy}</label>
           <select id="sf-strategy" value={strategy} onChange={(e) => setStrategy(e.target.value)} className={controlCls}>
-            {STRATEGIES.map((s) => (<option key={s.value} value={s.value}>{s.label}</option>))}
+            {STRATEGIES.map((s) => (<option key={s.value} value={s.value}>{t[s.label]}</option>))}
           </select>
-          <p className="mt-1.5 text-xs text-text-muted">How a Hevy workout is combined with a same-time watch activity.</p>
+          <p className="mt-1.5 text-xs text-text-muted">{t.strategyHint}</p>
         </div>}
       </div>
 
       {/* Advanced */}
       <div>
         <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="oui-button oui-button-text">
-          {showAdvanced ? "▾ Advanced" : "▸ Advanced"}
+          {`${showAdvanced ? "▾" : "▸"}\u00a0${t.advanced}`}
         </button>
         {showAdvanced && (
           <div className="mt-3 space-y-4">
             <div>
-              <p className="mb-2 text-xs font-medium text-text-muted">Watch activity matching</p>
+              <p className="mb-2 text-xs font-medium text-text-muted">{t.matching}</p>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-overlap">Min overlap %</label>
+                  <label className={labelCls} htmlFor="sf-overlap">{t.minOverlap}</label>
                   <input id="sf-overlap" type="number" min={50} max={95} step={1} value={overlap} onChange={(e) => setOverlap(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-drift">Max drift (min)</label>
+                  <label className={labelCls} htmlFor="sf-drift">{t.maxDrift}</label>
                   <input id="sf-drift" type="number" min={5} max={60} step={1} value={drift} onChange={(e) => setDrift(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-extratypes">Extra activity types</label>
+                  <label className={labelCls} htmlFor="sf-extratypes">{t.extraTypes}</label>
                   <input id="sf-extratypes" aria-describedby="sf-extratypes-hint" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} className={controlCls} />
-                  <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted">For example <Identifier value="indoor_cardio" /> or yoga.</p>
+                  <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted">{t.extraTypesBefore}<Identifier value="indoor_cardio" />{t.extraTypesAfter}</p>
                 </div>
               </div>
             </div>
             <div>
-              <p className="mb-2 text-xs font-medium text-text-muted">FIT file timing (seconds)</p>
+              <p className="mb-2 text-xs font-medium text-text-muted">{t.fitTiming}</p>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-working">Working set</label>
+                  <label className={labelCls} htmlFor="sf-working">{t.workingSet}</label>
                   <input id="sf-working" type="number" min={1} max={3600} step={1} value={workingSet} onChange={(e) => setWorkingSet(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-warmup">Warmup set</label>
+                  <label className={labelCls} htmlFor="sf-warmup">{t.warmupSet}</label>
                   <input id="sf-warmup" type="number" min={1} max={3600} step={1} value={warmupSet} onChange={(e) => setWarmupSet(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-restsets">Rest&nbsp;/ sets</label>
+                  <label className={labelCls} htmlFor="sf-restsets">{t.restSets}</label>
                   <input id="sf-restsets" type="number" min={0} max={3600} step={1} value={restSets} onChange={(e) => setRestSets(e.target.value)} className={controlCls} />
                 </div>
                 <div className={cardCls}>
-                  <label className={labelCls} htmlFor="sf-restex">Rest&nbsp;/ exercises</label>
+                  <label className={labelCls} htmlFor="sf-restex">{t.restExercises}</label>
                   <input id="sf-restex" type="number" min={0} max={3600} step={1} value={restEx} onChange={(e) => setRestEx(e.target.value)} className={controlCls} />
                 </div>
               </div>
@@ -383,9 +380,9 @@ export function SettingsForm(p: Props) {
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy} className="oui-button oui-button-primary">
-          {busy ? "Saving…" : "Save settings"}
+          {busy ? t.saving : t.save}
         </button>
-        {saved && <span className="text-xs text-success">Saved.</span>}
+        {saved && <span className="text-xs text-success">{t.saved}</span>}
         {error && <span className="text-xs text-danger" role="alert">{error}</span>}
       </div>
     </form>

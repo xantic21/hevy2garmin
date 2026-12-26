@@ -161,20 +161,20 @@ export async function checkDialogs(page, base, inDialog) {
   await page.waitForTimeout(500);
   expect((await colors()).split(",").every((c) => c === "#141b1b"), `theme-color: forced mode lost on the next page (${await colors()})`);
   await open(page, base, "/settings", { waitUntil: "networkidle" });
-  await page.getByText("Automatic", { exact: true }).click();
+  await page.getByRole("group", { name: "Appearance" }).getByText("System", { exact: true }).click();
 
-  // The two-step "Sync all" stays within a narrow screen at large text.
+  // The two-step batch sync stays within a narrow screen at large text.
   await page.setViewportSize({ width: 320, height: 640 });
   await open(page, base, "/dashboard", { waitUntil: "networkidle" });
   await page.addStyleTag({ content: "html { font-size: 200% !important }" });
-  const syncAll = page.getByRole("button", { name: "Sync all", exact: true });
+  const syncAll = page.getByRole("button", { name: "Start batch sync", exact: true });
   if (await syncAll.isEnabled().catch(() => false)) {
     await syncAll.click();
-    const confirm = page.getByRole("button", { name: "Confirm sync all" });
+    const confirm = page.getByRole("button", { name: "Confirm batch sync" });
     await confirm.waitFor();
     const box = await confirm.boundingBox();
-    expect(box && box.x >= 0 && box.x + box.width <= 320, "sync all: the confirmation is wider than the screen");
+    expect(box && box.x >= 0 && box.x + box.width <= 320, "batch sync: the confirmation is wider than the screen");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  } else expect(false, "sync all: not offered, nothing to test");
+  } else expect(false, "batch sync: not offered, nothing to test");
   return broken;
 }

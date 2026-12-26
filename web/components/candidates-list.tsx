@@ -5,6 +5,9 @@ import { useEffect, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { confirmablePlan, previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
 import { formatDate } from "@/lib/format-date";
+import { useLanguage } from "@/components/language-provider";
+import { strict } from "@/lib/i18n/strict";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Candidate {
   hevy_id: string;
@@ -25,17 +28,11 @@ interface SyncResult {
   strict?: PreviewLike["strict"];
 }
 
-const DECISION_LABEL: Record<string, string> = {
-  would_upload: "Would upload a new Garmin activity",
-  existing_garmin_activity: "Garmin already has this\u00a0— would match, not upload",
-  already_synced: "Already synced",
-  no_start_time: "No start time\u00a0— can't sync safely",
-  no_candidates: "No longer a candidate",
-};
-
 const btn = "oui-button oui-button-tonal";
 
 function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
+  const language = useLanguage();
+  const t = strict[language];
   const router = useRouter();
   const [busy, setBusy] = useState<null | "preview" | "live">(null);
   const [result, setResult] = useState<SyncResult | null>(null);
@@ -55,7 +52,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       });
       const d = (await res.json().catch(() => ({}))) as SyncResult & { error?: string };
       if (!res.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailedSentence(res.status));
         return null;
       }
       setResult(d);
@@ -66,23 +63,25 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       }
       return d;
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
       return null;
     } finally {
       setBusy(null);
     }
   }
 
+  const line = result ? (result.dryRun ? previewSummary(result) : strictOutcome(result)) : null;
+
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
-          <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || "Untitled workout"}</div>
-          <div className="mt-0.5 text-xs text-text-muted">{formatDate(c.start_time, timeZone)}</div>
+          <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
+          <div className="mt-0.5 whitespace-nowrap text-xs text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => run(false)} disabled={busy !== null} className={btn}>
-            {busy === "preview" ? "Previewing…" : "Preview"}
+            {busy === "preview" ? t.previewing : t.preview}
           </button>
           {!confirm ? (
             <button
@@ -96,20 +95,20 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
               disabled={busy !== null}
               className="oui-button oui-button-primary"
             >
-              Sync
+              {t.sync}
             </button>
           ) : (
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => run(true)}
                 disabled={busy !== null}
                 className="oui-button oui-button-primary"
               >
-                {busy === "live" ? "Syncing…" : "Confirm"}
+                {busy === "live" ? t.syncing : t.confirm}
               </button>
               <button type="button" onClick={() => setConfirm(false)} disabled={busy !== null} className={btn}>
-                Cancel
+                {t.cancel}
               </button>
             </span>
           )}
@@ -117,10 +116,10 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       </div>
       {result && !error && (
         <div className="mt-1.5 text-xs text-text-secondary">
-          {result.dryRun ? "Preview: " : ""}
-          {(result.dryRun ? previewSummary(result) : strictOutcome(result)) ?? DECISION_LABEL[result.dedupDecision] ?? result.dedupDecision}
+          {result.dryRun ? t.previewPrefix : ""}
+          {line !== null ? serverMessage(line, language) : (t.decision[result.dedupDecision] ?? result.dedupDecision)}
           {result.status === "synced" && result.garminActivityId
-            ? `\u00a0· Garmin ${result.garminActivityId}`
+            ? `\u00a0· Garmin\u00a0${result.garminActivityId}`
             : ""}
         </div>
       )}
@@ -140,6 +139,8 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
  * unreachable or nothing is pending.
  */
 export function CandidatesList({ timeZone = null }: { timeZone?: string | null }) {
+  const language = useLanguage();
+  const t = strict[language];
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [note, setNote] = useState<string | null>(null);
@@ -171,18 +172,18 @@ export function CandidatesList({ timeZone = null }: { timeZone?: string | null }
 
   return (
     <section className="mb-8">
-      <h2 className="mb-3 text-lg font-semibold text-text">To sync</h2>
+      <h2 className="mb-3 text-lg font-semibold text-text">{t.toSync}</h2>
       {phase === "loading" ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-          Checking Hevy for unsynced workouts…
+          {t.checking}
         </div>
       ) : candidates.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
           {demo
-            ? "The demo is not connected to a Hevy account, so there is nothing live to list here. The synced history below is sample data."
+            ? t.demoList
             : note
-              ? `Couldn't load candidates: ${note}`
-              : "Everything from Hevy is already synced."}
+              ? t.loadFailed(serverMessage(note, language))
+              : t.allSynced}
         </div>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">

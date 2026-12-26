@@ -1,24 +1,26 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
 import { IntentLink } from "@/components/intent-link";
 import { useEffect, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { keepThemeColor } from "@/lib/theme";
 import { useFitsAsBar } from "@/components/use-fits-as-bar";
+import { useMessages } from "@/components/language-provider";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
-  { href: "/workouts", label: "Workouts", icon: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12" },
-  { href: "/routines", label: "Routines", icon: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" },
-  { href: "/mappings", label: "Mappings", icon: "M4 8h13l-3-3M20 16H7l3 3" },
-  { href: "/history", label: "History", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4l3 2" },
-  { href: "/settings", label: "Settings", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6" },
-  { href: "/setup", label: "Setup", icon: "M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5" },
-];
+  { href: "/dashboard", label: "dashboard", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+  { href: "/workouts", label: "workouts", icon: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12" },
+  { href: "/routines", label: "routines", icon: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1" },
+  { href: "/mappings", label: "mappings", icon: "M4 8h13l-3-3M20 16H7l3 3" },
+  { href: "/history", label: "history", icon: "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4l3 2" },
+  { href: "/settings", label: "settings", icon: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6" },
+  { href: "/setup", label: "setup", icon: "M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5" },
+] as const;
 
 /** A phone holds five destinations; Mappings and Setup are reached through Settings. */
-const IN_SETTINGS = ["/mappings", "/setup"];
+const IN_SETTINGS: readonly string[] = ["/mappings", "/setup"];
 const PHONE_ITEMS = NAV_ITEMS.filter((item) => !IN_SETTINGS.includes(item.href));
 
 function NavIcon({ d }: { d: string }) {
@@ -31,6 +33,7 @@ function NavIcon({ d }: { d: string }) {
 
 export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled?: boolean; strictMode?: boolean }) {
   const pathname = usePathname();
+  const t = useMessages().common;
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const top = useRef<HTMLElement>(null);
@@ -62,20 +65,21 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       {/* Desktop: top bar (One UI: quiet white bar, pill for the current page) */}
       <nav
         ref={top}
-        aria-label="Main"
+        aria-label={t.navMain}
         className={`hidden md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
-        <div className="flex items-center gap-3">
-          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center text-lg font-bold tracking-tight text-text">
-            hevy2garmin
+        <div className="flex flex-wrap items-center gap-3">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-bold tracking-tight text-text">
+            <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
+            <span>hevy2garmin</span>
           </IntentLink>
           {strictMode && (
             <span
               className="oui-pill whitespace-nowrap bg-teal-bg text-teal"
-              title="Sets are merged into the watch's own activity, verified by read-back. No uploads, no deletions."
+              title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-teal" />
-              Strict in-place
+              {t.strictPill}
             </span>
           )}
         </div>
@@ -91,7 +95,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
                   : "text-text-secondary hover:text-text hover:bg-surface-hover"
               }`}
             >
-              {label}
+              {t[label]}
             </IntentLink>
           ))}
           {authEnabled && (
@@ -101,7 +105,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               disabled={loggingOut}
               className="oui-button oui-button-text ml-2"
             >
-              {loggingOut ? "Logging out…" : "Log out"}
+              {loggingOut ? t.loggingOut : t.logOut}
             </button>
           )}
         </div>
@@ -111,17 +115,18 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           lives here, not in the bottom bar: an eighth 44 px item does not fit a
           320 px phone, and the bar clipped it off the right edge. */}
       <header className="md:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center text-base font-bold tracking-tight text-text">
-            hevy2garmin
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-bold tracking-tight text-text">
+            <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
+            <span>hevy2garmin</span>
           </IntentLink>
           {strictMode && (
             <span
               className="oui-pill bg-teal-bg text-teal"
-              title="Sets are merged into the watch's own activity, verified by read-back. No uploads, no deletions."
+              title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal" />
-              Strict<span className="sr-only"> in-place</span>
+              {t.strictShort}<span className="sr-only">{t.strictRest}</span>
             </span>
           )}
         </div>
@@ -132,7 +137,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             disabled={loggingOut}
             className="oui-button oui-button-text"
           >
-            {loggingOut ? "Logging out…" : "Log out"}
+            {loggingOut ? t.loggingOut : t.logOut}
           </button>
         )}
       </header>
@@ -143,7 +148,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           when that makes it too tall to leave the page readable. */}
       <nav
         ref={bottom}
-        aria-label="Main"
+        aria-label={t.navMain}
         className={`md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
@@ -151,6 +156,8 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             key={href}
             href={href}
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
+            // A short label that differs from the page's name ("Mehr") keeps the name for screen readers.
+            aria-label={label === "settings" && t.settingsPhone !== t.settings ? `${t.settingsPhone}: ${t.settings}` : undefined}
             className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 ${
               isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
             }`}
@@ -158,7 +165,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             <span className={`flex h-8 w-14 items-center justify-center rounded-full ${isActiveOnPhone(href) ? "bg-teal-bg" : ""}`}>
               <NavIcon d={icon} />
             </span>
-            <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{label}</span>
+            <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{t[label === "settings" ? "settingsPhone" : label]}</span>
           </IntentLink>
         ))}
       </nav>

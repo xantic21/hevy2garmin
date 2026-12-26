@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { access } from "@/lib/i18n/access";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * The timezone, asked for during setup (#639).
@@ -20,6 +23,8 @@ import { withBasePath } from "@/lib/base-path";
  * rule is written to allow.
  */
 export function SetupTimezone({ current }: { current: string | null }) {
+  const language = useLanguage();
+  const t = access[language];
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
@@ -51,12 +56,12 @@ export function SetupTimezone({ current }: { current: string | null }) {
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
-      setSaved(value || "blank, so times stay in UTC");
+      setSaved(value);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -65,12 +70,11 @@ export function SetupTimezone({ current }: { current: string | null }) {
   return (
     <div>
       <p className="mb-3 text-sm text-text-secondary">
-        Your workouts carry this as their local time. Without it a 6am session can appear at
-        3am once Garmin passes it to Strava. Prefilled from your browser when empty. For example: Europe/Athens.
+        {t.timezoneHelp}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="setup-timezone" className="w-full text-sm font-semibold text-text">
-          Timezone (IANA)
+          {t.timezoneLabel}
         </label>
         <input
           ref={ref}
@@ -85,13 +89,13 @@ export function SetupTimezone({ current }: { current: string | null }) {
           disabled={busy}
           className="oui-button oui-button-tonal"
         >
-          {busy ? "Saving…" : "Save"}
+          {busy ? t.saving : t.save}
         </button>
       </div>
-      {current && !saved && (
-        <p className="mt-2 text-xs text-text-muted">Currently saved as {current}.</p>
+      {current && saved === null && (
+        <p className="mt-2 text-xs text-text-muted">{t.currentlySaved(current)}</p>
       )}
-      {saved && <p className="mt-2 text-xs text-success">Saved as {saved}.</p>}
+      {saved !== null && <p className="mt-2 text-xs text-success">{t.savedAs(saved || t.blankZone)}</p>}
       {error && <p className="mt-2 text-xs text-danger" data-outside-text>{error}</p>}
     </div>
   );

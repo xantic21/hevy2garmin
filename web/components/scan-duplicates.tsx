@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { training } from "@/lib/i18n/training";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * "Scan for duplicates" maintenance action for the settings page. Posts to
@@ -9,6 +12,8 @@ import { withBasePath } from "@/lib/base-path";
  * count of tool+watch duplicate Garmin activity pairs from a past sync race.
  */
 export function ScanDuplicates() {
+  const language = useLanguage();
+  const t = training[language];
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,13 +26,13 @@ export function ScanDuplicates() {
       const res = await fetch(withBasePath("/api/scan-duplicates"), { method: "POST" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; count?: number; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       const n = d.count ?? 0;
-      setResult(n === 0 ? "No duplicate activities found." : `Found ${n} possible duplicate${n === 1 ? "" : "s"}\u00a0— see the details in Garmin Connect.`);
+      setResult(n === 0 ? t.noDuplicates : t.duplicatesFound(n));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -37,10 +42,9 @@ export function ScanDuplicates() {
     <div className="rounded-xl border border-border bg-surface-elevated p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-text">Scan for duplicates</h3>
+          <h3 className="text-sm font-semibold text-text">{t.scanHeading}</h3>
           <p className="mt-0.5 text-xs text-text-muted">
-            Checks recent workouts for a tool + watch activity pair on Garmin (a
-            past sync race). Report only&nbsp;— nothing is deleted.
+            {t.scanHelp}
           </p>
         </div>
         <button
@@ -49,7 +53,7 @@ export function ScanDuplicates() {
           disabled={busy}
           className="oui-button oui-button-tonal"
         >
-          {busy ? "Scanning…" : "Scan"}
+          {busy ? t.scanning : t.scan}
         </button>
       </div>
       {result && <p className="mt-2 text-xs text-text-secondary">{result}</p>}

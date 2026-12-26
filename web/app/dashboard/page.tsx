@@ -21,12 +21,17 @@ import { strictStatus } from "@/lib/strict-sync";
 import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { ledgerStatusClass, ledgerStatusLabel, syncTriggerLabel } from "@/lib/status-labels";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { requestLanguage } from "@/lib/i18n/server";
+import { formatDisplayNumber, type Language } from "@/lib/language";
 import { VersionFooterView } from "@/components/version-footer";
 import { getVersionInfo } from "@/lib/version";
 
 import { connection } from "next/server";
 
-export const metadata: Metadata = { title: "Sync status" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: dashboard[await requestLanguage()].title };
+}
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -196,7 +201,8 @@ async function loadDashboard(): Promise<DashboardData> {
   }
 }
 
-function ConnectionBadge({ label, connected }: { label: string; connected: boolean }) {
+function ConnectionBadge({ label, connected, language }: { label: string; connected: boolean; language: Language }) {
+  const t = dashboard[language];
   return (
     <div className="flex items-center gap-2 rounded-lg bg-surface px-4 py-3 border border-border">
       <span
@@ -208,7 +214,7 @@ function ConnectionBadge({ label, connected }: { label: string; connected: boole
       <div className="flex flex-col leading-tight">
         <span className="text-sm font-medium text-text">{label}</span>
         <span className={`text-xs ${connected ? "text-success" : "text-text-muted"}`}>
-          {connected ? "Connected" : "Not connected"}
+          {connected ? t.connected : t.notConnected}
         </span>
       </div>
     </div>
@@ -225,17 +231,17 @@ function StatCard({
   accent: string;
 }) {
   return (
-    <div className="rounded-xl bg-surface-elevated border border-border p-5">
-      <div className="text-xs uppercase tracking-wide text-text-muted">{label}</div>
+    <div className="rounded-xl bg-surface-elevated border border-border p-4">
+      <div className="break-words text-xs text-text-muted">{label}</div>
       <div className={`mt-1 text-3xl font-bold ${accent}`}>{value}</div>
     </div>
   );
 }
 
-function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
+function StatusPill({ status, syncMethod, language }: { status: string; syncMethod?: string | null; language: Language }) {
   return (
     <span className={`inline-block rounded-xl px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
-      {ledgerStatusLabel(status, syncMethod)}
+      {ledgerStatusLabel(status, syncMethod, language)}
     </span>
   );
 }
@@ -243,15 +249,19 @@ function StatusPill({ status, syncMethod }: { status: string; syncMethod?: strin
 export default async function DashboardPage() {
   if (!demoMode()) await connection();
   const data = await loadDashboard();
-  if (data.dbDown) return <DatabaseDownPage title="Sync status" />;
+  const language = await requestLanguage();
+  const t = dashboard[language];
+  const num = (n: number) => formatDisplayNumber(n, language);
+  const date = (value: string | null) => formatDate(value, data.timeZone, "dateTime", "—", language);
+  if (data.dbDown) return <DatabaseDownPage title={t.title} />;
   const strict = strictModeActive();
 
   return (
     <main className="oui-page max-w-5xl">
       <header className="mb-6">
-        <h1 className="oui-title">Sync status</h1>
+        <h1 className="oui-title">{t.title}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Your Hevy workouts flowing into Garmin Connect.
+          {t.intro}
         </p>
       </header>
 
@@ -260,14 +270,14 @@ export default async function DashboardPage() {
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
-          No database is configured (DATABASE_URL is unset). Showing empty state.
+          {t.noDatabase}
         </div>
       )}
 
       {/* Connection badges */}
       <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <ConnectionBadge label="Hevy" connected={data.hevyConnected} />
-        <ConnectionBadge label="Garmin Connect" connected={data.garminConnected} />
+        <ConnectionBadge label="Hevy" connected={data.hevyConnected} language={language} />
+        <ConnectionBadge label="Garmin Connect" connected={data.garminConnected} language={language} />
       </section>
 
       {strict && <StrictPanel initial={data.strict ?? null} />}
@@ -276,87 +286,85 @@ export default async function DashboardPage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm/10 p-4">
           <p className="text-sm text-warm">
             {!data.hevyConnected && !data.garminConnected
-              ? "Connect Hevy and Garmin to start syncing."
+              ? t.connectBoth
               : !data.garminConnected
-                ? `Garmin isn't connected\u00a0— connect it to ${strict ? "merge workouts into your watch activities" : "upload workouts"}.`
-                : "Hevy isn't connected\u00a0— connect it to pull workouts."}
+                ? t.garminMissing(strict)
+                : t.hevyMissing}
           </p>
           <a
             href={withBasePath("/setup")}
             className="oui-button oui-button-tonal"
           >
-            {!data.garminConnected ? "Connect Garmin" : "Connect Hevy"} →
+            {!data.garminConnected ? t.connectGarmin : t.connectHevy}
           </a>
         </div>
       )}
 
       {/* Stat cards */}
-      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3">
-        <StatCard label="On Garmin" value={data.totalSynced} accent="text-teal" />
-        <StatCard label="Marked synced" value={data.markedSynced} accent="text-warm" />
-        <StatCard label="Skipped" value={data.skipped} accent="text-text-muted" />
-        <StatCard label="Pending" value={data.pending} accent="text-warm" />
-        <StatCard label="Routines synced" value={data.routinesSynced} accent="text-teal" />
-        <StatCard label="Synced this week" value={data.syncedThisWeek} accent="text-text-secondary" />
+      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
+        <StatCard label={t.onGarmin} value={num(data.totalSynced)} accent="text-teal" />
+        <StatCard label={t.markedSynced} value={num(data.markedSynced)} accent="text-warm" />
+        <StatCard label={t.skipped} value={num(data.skipped)} accent="text-text-muted" />
+        <StatCard label={t.pending} value={num(data.pending)} accent="text-warm" />
+        <StatCard label={t.routinesSynced} value={num(data.routinesSynced)} accent="text-teal" />
+        <StatCard label={t.syncedThisWeek} value={num(data.syncedThisWeek)} accent="text-text-secondary" />
       </section>
 
       {data.routinesSynced > 0 && (
         <section className="mb-8">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated p-4">
             <div>
-              <h3 className="text-sm font-semibold text-text">Routines</h3>
+              <h3 className="text-sm font-semibold text-text">{t.routines}</h3>
               <p className="mt-0.5 text-xs text-text-muted tabular-nums">
-                {data.routinesSynced} synced&nbsp;· {data.routinesScheduled} scheduled
+                {t.routinesSummary(num(data.routinesSynced), num(data.routinesScheduled))}
               </p>
             </div>
             <a href={withBasePath("/routines")} className="inline-flex min-h-12 items-center text-xs font-medium text-teal underline">
-              Manage →
+              {t.manage}
             </a>
           </div>
         </section>
       )}
 
       {/* Sync controls (preview is dry-run; live upload is gated) */}
-      <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
-      <div className="mt-3">
+      <div className="mb-8 flex flex-col gap-4">
+        <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
         <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} />
-      </div>
-      <div className="mt-3">
         <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} />
       </div>
 
       <div className="mb-8">
         {strict ? (
           <div className="oui-card flex flex-col gap-1">
-            <span className="t-eyebrow">Automatic sync</span>
+            <span className="t-eyebrow">{t.automaticSync}</span>
             <p className="text-sm text-text">
               {data.strict?.automaticEnabled
-                ? "Enabled by the owner: scheduled and webhook runs use the strict merge only."
-                : "Off. Scheduled and webhook runs stay locked until a first manual sync is verified, a sync start date is set and the owner enables them deliberately."}
+                ? t.automaticOn
+                : t.automaticOff}
             </p>
           </div>
         ) : serverSyncSchedule() ? (
-          <ServerSchedule schedule={serverSyncSchedule() ?? ""} />
+          <ServerSchedule schedule={serverSyncSchedule() ?? ""} language={language} />
         ) : (
           <AutoSyncToggle enabled={data.autoSyncEnabled} interval={data.autoSyncInterval} />
         )}
       </div>
 
-      {!strict && <PipelineDiagram mappingCount={Object.keys(HEVY_TO_GARMIN).length} />}
+      {!strict && <PipelineDiagram mappingCount={Object.keys(HEVY_TO_GARMIN).length} language={language} />}
 
       {/* Recent synced workouts */}
       <section className="mb-8">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-text">Recent workouts</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-text">{t.recentWorkouts}</h2>
           {data.recent.length > 0 && (
             <a href={withBasePath("/history")} className="oui-button oui-button-text">
-              All →
+              {t.all}
             </a>
           )}
         </div>
         {data.recent.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-            No synced workouts yet.
+            {t.noWorkouts}
           </div>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">
@@ -367,15 +375,15 @@ export default async function DashboardPage() {
               >
                 <div className="min-w-40 flex-1">
                   <div className="break-words text-sm font-medium text-text" data-user-title>
-                    {w.title || "Untitled workout"}
+                    {w.title || t.untitled}
                   </div>
                   <div className="mt-0.5 text-xs text-text-muted">
-                    {formatDate(w.synced_at, data.timeZone)}
-                    {w.calories > 0 && <span>&nbsp;· {w.calories} kcal</span>}
-                    {w.avg_hr != null && <span>&nbsp;· {w.avg_hr} bpm avg</span>}
+                    {date(w.synced_at)}
+                    {w.calories > 0 && <span>&nbsp;· {t.kcal(num(w.calories))}</span>}
+                    {w.avg_hr != null && <span>&nbsp;· {t.bpmAvg(num(w.avg_hr))}</span>}
                   </div>
                 </div>
-                <StatusPill status={w.status} syncMethod={w.sync_method} />
+                <StatusPill status={w.status} syncMethod={w.sync_method} language={language} />
               </li>
             ))}
           </ul>
@@ -384,24 +392,24 @@ export default async function DashboardPage() {
 
       {/* Sync log */}
       <section>
-        <h2 className="mb-3 text-lg font-semibold text-text">Sync log</h2>
+        <h2 className="mb-3 text-lg font-semibold text-text">{t.syncLog}</h2>
         {data.syncLog.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-text-muted">
-            No sync runs recorded yet.
+            {t.noRuns}
           </div>
         ) : (
-          <>
-          {/* A narrow screen lists the runs: five columns do not fit there at normal text size. */}
-          <ul aria-label="Sync log" className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm sm:hidden">
+          <div className="@container">
+          {/* A narrow box lists the runs: five columns do not fit there. */}
+          <ul aria-label={t.syncLog} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[48rem]:hidden">
             {data.syncLog.map((entry) => (
               <li key={entry.id} className="px-3 py-3">
-                <div className="text-text-secondary">{formatDate(entry.time, data.timeZone)}</div>
-                <div className="text-text-muted">{syncTriggerLabel(entry.trigger)}</div>
+                <div className="text-text-secondary">{date(entry.time)}</div>
+                <div className="text-text-muted">{syncTriggerLabel(entry.trigger, language)}</div>
                 <dl className="mt-1 flex flex-wrap gap-x-4">
-                  {([["Synced", entry.synced, "text-success"], ["Skipped", entry.skipped, "text-text-muted"], ["Failed", entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
+                  {([[t.synced, entry.synced, "text-success"], [t.skipped, entry.skipped, "text-text-muted"], [t.failed, entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
                     <div key={name} className="flex gap-[0.3em] whitespace-nowrap">
                       <dt className="text-text-muted">{name}</dt>
-                      <dd className={color}>{count}</dd>
+                      <dd className={color}>{num(count)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -410,41 +418,41 @@ export default async function DashboardPage() {
           </ul>
           {/* A scrollable region must be reachable by keyboard (axe scrollable-region-focusable),
               as in /history; it first showed when automatic runs started writing rows here. */}
-          <div className="hidden overflow-x-auto sm:block rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync log">
+          <div className="hidden overflow-x-auto @[48rem]:block rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label={t.syncLog}>
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-                  <th className="px-4 py-2 font-medium">When</th>
-                  <th className="px-4 py-2 font-medium">Trigger</th>
-                  <th className="px-4 py-2 text-right font-medium">Synced</th>
-                  <th className="px-4 py-2 text-right font-medium">Skipped</th>
-                  <th className="px-4 py-2 text-right font-medium">Failed</th>
+                  <th className="px-4 py-2 font-medium">{t.when}</th>
+                  <th className="px-4 py-2 font-medium">{t.trigger}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t.synced}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t.skipped}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t.failed}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {data.syncLog.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-4 py-2 text-text-secondary">{formatDate(entry.time, data.timeZone)}</td>
-                    <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger)}</td>
-                    <td className="px-4 py-2 text-right text-success">{entry.synced}</td>
-                    <td className="px-4 py-2 text-right text-text-muted">{entry.skipped}</td>
+                    <td className="px-4 py-2 text-text-secondary">{date(entry.time)}</td>
+                    <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger, language)}</td>
+                    <td className="px-4 py-2 text-right text-success">{num(entry.synced)}</td>
+                    <td className="px-4 py-2 text-right text-text-muted">{num(entry.skipped)}</td>
                     <td
                       className={`px-4 py-2 text-right ${
                         entry.failed > 0 ? "text-danger" : "text-text-muted"
                       }`}
                     >
-                      {entry.failed}
+                      {num(entry.failed)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          </>
+          </div>
         )}
       </section>
 
-      <VersionFooterView version={getVersionInfo()} />
+      <VersionFooterView version={getVersionInfo()} language={language} />
     </main>
   );
 }

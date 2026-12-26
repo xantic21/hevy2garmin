@@ -12,7 +12,11 @@
 import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
-import { useDialog } from "@/components/use-dialog";
+import { keepDates, useDialog } from "@/components/use-dialog";
+import { useLanguage } from "@/components/language-provider";
+import { strict } from "@/lib/i18n/strict";
+import { DEFAULT_LANGUAGE, formatDisplayNumber, type Language } from "@/lib/language";
+import { expectedWord, findingKind, serverMessage, statusWord } from "@/lib/i18n/server-messages";
 
 export interface StrictStatusView {
   mode: "strict_inplace";
@@ -34,11 +38,12 @@ export interface StrictStatusView {
 }
 
 /** What still holds "Sync all" and automatic runs back, in go-live order. Pure; exported for tests. */
-export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syncStartDate" | "automaticEnabled">): string[] {
+export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syncStartDate" | "automaticEnabled">, language: Language = DEFAULT_LANGUAGE): string[] {
+  const t = strict[language];
   const steps: string[] = [];
-  if (!s.firstSyncVerified) steps.push("a first manual sync of one workout, merged and verified");
-  if (!s.syncStartDate) steps.push("a sync start date in Settings");
-  if (!s.automaticEnabled) steps.push("the H2G_STRICT_AUTOMATIC flag set by the owner");
+  if (!s.firstSyncVerified) steps.push(t.stepFirstSync);
+  if (!s.syncStartDate) steps.push(t.stepStartDate);
+  if (!s.automaticEnabled) steps.push(t.stepAutomaticFlag);
   return steps;
 }
 
@@ -52,23 +57,11 @@ interface AuditReport {
   deleted: 0;
 }
 
-const PHASE_LABEL: Record<string, string> = {
-  intent: "Recorded, not sent",
-  put_sent: "Sent, outcome unknown",
-  put_acknowledged: "Accepted, not yet verified",
-  uncertain: "Uncertain",
-  needs_review: "Needs review",
-};
-
 export type RestoreSource = "original" | "pre_write";
 
-const RESTORE_PROMPT: Record<RestoreSource, string> = {
-  original: "This writes the verified ORIGINAL backup (the watch's own sets, name and description) back to Garmin and reads it back. Everything strict mode wrote to this activity is undone.",
-  pre_write: "This writes the verified pre-write backup (the activity as it was just before this write) back to Garmin and reads it back.",
-};
-
-export function restorePrompt(journalId: string, source: RestoreSource): string {
-  return `${RESTORE_PROMPT[source]}\nType RESTORE ${journalId} to confirm.`;
+export function restorePrompt(journalId: string, source: RestoreSource, language: Language = DEFAULT_LANGUAGE): string {
+  const t = strict[language];
+  return `${t.restorePrompt[source]}\n${t.restoreTypeToConfirm(journalId)}`;
 }
 
 /**
@@ -80,9 +73,10 @@ export function restoreBody(
   journalId: string,
   source: RestoreSource | null,
   ask: (message: string) => string | null,
+  language: Language = DEFAULT_LANGUAGE,
 ): { journalId: string; source: RestoreSource; confirm: string } | null {
   if (source !== "original" && source !== "pre_write") return null;
-  const typed = ask(restorePrompt(journalId, source));
+  const typed = ask(restorePrompt(journalId, source, language));
   return typed === `RESTORE ${journalId}` ? { journalId, source, confirm: typed } : null;
 }
 
@@ -95,41 +89,52 @@ export function RestoreChoice({
   journalId,
   disabled,
   onChoose,
+  language = DEFAULT_LANGUAGE,
 }: {
   journalId: string;
   disabled: boolean;
   onChoose: (source: RestoreSource | null) => void;
+  language?: Language;
 }) {
+  // A prop, not the context: this stays a stateless function.
+  const t = strict[language];
   return (
-    <div role="group" aria-label={`Restore journal ${journalId}`} className="flex w-full flex-col gap-2 rounded-2xl bg-canvas/70 px-4 py-3">
-      <p className="t-caption text-text-secondary">Which backup goes back to Garmin? You type a confirmation next; the restore is checked by read-back.</p>
+    <div role="group" aria-label={t.restoreGroup(journalId)} className="flex w-full flex-col gap-2 rounded-2xl bg-canvas/70 px-4 py-3">
+      <p className="t-caption text-text-secondary">{t.restoreWhich}</p>
       <ul className="t-caption list-disc pl-4 text-text-muted">
-        <li>Original: the watch&apos;s own sets, name and description. Everything strict mode wrote is undone.</li>
-        <li>Pre-write state: the activity as it was just before this write.</li>
+        <li>{t.restoreOriginalHelp}</li>
+        <li>{t.restorePreWriteHelp}</li>
       </ul>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="oui-button oui-button-danger" disabled={disabled} onClick={() => onChoose("original")}>
-          Restore original…
+          {t.restoreOriginal}
         </button>
         <button type="button" className="oui-button oui-button-danger" disabled={disabled} onClick={() => onChoose("pre_write")}>
-          Restore pre-write state…
+          {t.restorePreWrite}
         </button>
         <button type="button" className="oui-button oui-button-tonal" onClick={() => onChoose(null)}>
-          Cancel
+          {t.cancel}
         </button>
       </div>
     </div>
   );
 }
 
-async function post(path: string, body: unknown) {
+/** A reason from a route or the engine as a sentence of its own: capital first, full stop last. */
+export function sentence(text: string): string {
+  // A short journal number stays with its word; a long one may take the next line.
+  const s = (text.charAt(0).toUpperCase() + text.slice(1)).replace(/\b([Jj]ournal) (?=\d{1,4}\b)/g, "$1\u00a0");
+  return /[.!?…]$/.test(s) ? s : `${s}.`;
+}
+
+async function send(path: string, body: unknown, language: Language) {
   const res = await fetch(withBasePath(path), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok || data.ok === false) throw new Error(String(data.error ?? `Request failed (${res.status})`));
+  if (!res.ok || data.ok === false) throw new Error(data.error ? serverMessage(String(data.error), language) : strict[language].requestFailed(res.status));
   return data;
 }
 
@@ -145,6 +150,9 @@ function Fact({ label, value, tone }: { label: string; value: string; tone: "ok"
 }
 
 export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
+  const language = useLanguage();
+  const t = strict[language];
+  const post = (path: string, body: unknown) => send(path, body, language);
   const [status, setStatus] = useState<StrictStatusView | null>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -165,7 +173,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       setMessage({ kind: "ok", text: await fn() });
       await refresh();
     } catch (e) {
-      setMessage({ kind: "error", text: (e as Error).message });
+      setMessage({ kind: "error", text: serverMessage((e as Error).message, language) });
     } finally {
       setBusy(null);
     }
@@ -181,14 +189,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
   /** Says why a confirmed dialog did nothing; a cancelled one stays silent. */
   const refused = (typed: string | null) => {
-    if (typed !== null) setMessage({ kind: "error", text: "Nothing was sent: the confirmation text did not match." });
+    if (typed !== null) setMessage({ kind: "error", text: t.nothingSent });
   };
 
   const reconcile = (id: string) =>
     act(`reconcile-${id}`, async () => {
       const d = await post("/api/strict/reconcile", { journalId: id });
       const r = d.result as { status: string; reason: string | null };
-      return `Journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}. Read-back only; nothing was written to Garmin.`;
+      return t.reconcileResult(id, statusWord(r.status, language), r.reason && serverMessage(r.reason, language));
     });
 
   const restore = async (id: string, source: RestoreSource | null) => {
@@ -199,23 +207,23 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     }
     // The choice stays open until something is sent, so Cancel and Escape give
     // the focus back to the button that asked.
-    const typed = await ask({ title: "Restore to Garmin", text: restorePrompt(id, source), field: "Confirmation", confirmLabel: "Restore", danger: true });
+    const typed = await ask({ title: t.restoreTitle, text: restorePrompt(id, source, language), field: t.confirmationField, confirmLabel: t.restore, danger: true });
     if (typed !== `RESTORE ${id}`) refused(typed);
-    const body = restoreBody(id, source, () => typed);
+    const body = restoreBody(id, source, () => typed, language);
     if (!body) return; // Cancel, or the phrase was not typed: nothing is sent.
     setRestoreChoice(null);
     void act(`restore-${id}`, async () => {
       const d = await post("/api/strict/restore", body);
       const r = d.result as { status: string; reason: string | null };
-      const evidenceHint = r.status === "restored" && body.source === "original" ? " Download the evidence again: expect verdict OK (original)." : "";
-      return `Restore of journal ${id}: ${r.status}${r.reason ? ` (${r.reason})` : ""}.${evidenceHint}`;
+      const evidenceHint = r.status === "restored" && body.source === "original" ? t.evidenceHint : "";
+      return t.restoreResult(id, statusWord(r.status, language), r.reason && serverMessage(r.reason, language), evidenceHint);
     });
   };
 
   const evidence = (id: string, activityId: number) =>
     act(`evidence-${id}`, async () => {
       const d = await post("/api/strict/evidence", { journalId: id });
-      if (d.refused) throw new Error(String(d.refused));
+      if (d.refused) throw new Error(serverMessage(String(d.refused), language));
       const bundle = d.bundle as { verdict: { ok: boolean; expected: string } };
       const blob = new Blob([JSON.stringify({ bundle: d.bundle, bundleSha256: d.bundleSha256 }, null, 2)], { type: "application/json" });
       const link = document.createElement("a");
@@ -223,43 +231,43 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       link.download = `strict-evidence-${activityId}.json`;
       link.click();
       URL.revokeObjectURL(link.href);
-      return `Evidence for activity ${activityId}: verdict ${bundle.verdict.ok ? "OK" : "NOT OK"} (${bundle.verdict.expected}). Read-only; nothing was written.`;
+      return t.evidenceResult(activityId, bundle.verdict.ok, expectedWord(bundle.verdict.expected, language));
     });
 
   const resolve = async (id: string) => {
-    const note = await ask({ title: "Close this write", text: "What did you check, and what is the activity's state now? (kept in the journal)", field: "Your note", confirmLabel: "Mark reviewed" });
+    const note = await ask({ title: t.closeTitle, text: t.closeText, field: t.noteField, confirmLabel: t.markReviewed });
     if (!note?.trim()) return;
     void act(`resolve-${id}`, async () => {
       const d = await post("/api/strict/resolve", { journalId: id, note });
-      return d.resolved ? `Journal ${id} closed.` : `Journal ${id} was not closed (${String(d.reason ?? "not in review")}).`;
+      return d.resolved ? t.journalClosed(id) : t.journalNotClosed(id, d.reason == null ? null : serverMessage(String(d.reason), language));
     });
   };
 
   const stop = () =>
     act("stop", async () => {
       await post("/api/strict/freeze", { frozen: true, reason: "stopped from the dashboard" });
-      return "All strict writes are stopped.";
+      return t.allStopped;
     });
 
   const lift = async () => {
-    const typed = await ask({ title: "Lift the stop switch?", text: "Live merges become possible again. Type UNFREEZE to confirm.", field: "Confirmation", confirmLabel: "Lift the stop", danger: true });
+    const typed = await ask({ title: t.liftTitle, text: t.liftText, field: t.confirmationField, confirmLabel: t.liftConfirm, danger: true });
     if (typed !== "UNFREEZE") return refused(typed);
     void act("lift", async () => {
       const d = await post("/api/strict/freeze", { frozen: false, confirm: typed });
-      return d.frozen === false ? "Stop lifted." : `Still stopped: ${String(d.reason ?? "")}`;
+      return d.frozen === false ? t.stopLifted : t.stillStopped(serverMessage(String(d.reason ?? ""), language));
     });
   };
 
   const encrypt = async () => {
-    const typed = await ask({ title: "Encrypt stored logins?", text: "Encrypt every stored credential with the current key (and re-encrypt those under an old key)? Type ENCRYPT to confirm.", field: "Confirmation", confirmLabel: "Encrypt" });
+    const typed = await ask({ title: t.encryptTitle, text: t.encryptText, field: t.confirmationField, confirmLabel: t.encrypt });
     if (typed !== "ENCRYPT") return refused(typed);
     void act("encrypt", async () => {
       const d = await post("/api/strict/credentials", { confirm: typed });
       const r = d.result as { encrypted: string[]; rotated: string[]; failed: string[] };
       const done = r.encrypted.length + r.rotated.length;
       return r.failed.length
-        ? `Encrypted ${done}; ${r.failed.length} could not be changed (${r.failed.join(", ")}). Check the keys and try again.`
-        : `Encrypted ${done} stored credential${done === 1 ? "" : "s"}. Take a new encrypted backup and delete older plaintext ones.`;
+        ? t.encryptPartly(done, r.failed.length, r.failed.join(", "))
+        : t.encryptDone(done);
     });
   };
 
@@ -267,24 +275,22 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     act("audit", async () => {
       const res = await fetch(withBasePath("/api/strict/duplicate-audit?days=90"), { cache: "no-store" });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; report?: AuditReport; error?: string };
-      if (!res.ok || !d.report) throw new Error(d.error ?? `Audit failed (${res.status})`);
+      if (!res.ok || !d.report) throw new Error(d.error ? serverMessage(d.error, language) : t.auditFailed(res.status));
       setAudit(d.report);
-      return `Audit finished: ${d.report.findings.length} finding(s), ${d.report.cleanupCandidates.length} cleanup candidate(s). Nothing was deleted.`;
+      return t.auditFinished(d.report.findings.length, d.report.cleanupCandidates.length);
     });
 
   if (!status) {
     return (
       <section aria-labelledby="strict-heading" className="oui-card mb-6">
-        <h2 id="strict-heading" className="t-title text-text">Strict in-place merge</h2>
-        <p className="mt-1 text-sm text-text-secondary">
-          Status is unavailable without a database. Nothing can be written to Garmin until it is.
-        </p>
+        <h2 id="strict-heading" className="t-title text-text">{t.heading}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{t.unavailable}</p>
       </section>
     );
   }
 
   const stopped = status.control.frozen || Boolean(status.envStop);
-  const vault = describeVault(status.credentials);
+  const vault = describeVault(status.credentials, language);
   const open = status.openJournal;
   const verified = status.bindings.verified ?? 0;
   const review = (status.bindings.needs_review ?? 0) + (status.bindings.claimed ?? 0);
@@ -294,76 +300,72 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="t-eyebrow">Protection</span>
-          <h2 id="strict-heading" className="t-headline mt-1 text-text">Strict in-place merge</h2>
-          <p className="mt-1 max-w-[62ch] text-sm text-text-secondary">
-            Hevy sets are written into the one activity your watch recorded, with a verified backup first and a full
-            read-back after. Nothing is uploaded and nothing is deleted.
-          </p>
+          <span className="t-eyebrow">{t.protection}</span>
+          <h2 id="strict-heading" className="t-headline mt-1 text-text">{t.heading}</h2>
+          <p className="mt-1 max-w-[62ch] text-sm text-text-secondary">{t.intro}</p>
         </div>
         <span
           role="status"
           className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-teal"}`}
         >
-          {stopped ? "Writes stopped" : status.writeBlock.blocked ? "Writes blocked" : "Ready"}
+          {stopped ? t.writesStopped : status.writeBlock.blocked ? t.writesBlocked : t.ready}
         </span>
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        <Fact label="Network firewall" value={status.firewall.installed ? `On\u00a0· ${status.firewall.blocked} blocked` : "Not installed"} tone={status.firewall.installed ? "ok" : "bad"} />
-        <Fact label="Ledger" value={status.schema.ready ? "Verified" : "Incomplete"} tone={status.schema.ready ? "ok" : "bad"} />
+        <Fact label={t.firewall} value={status.firewall.installed ? t.firewallOn(status.firewall.blocked) : t.firewallOff} tone={status.firewall.installed ? "ok" : "bad"} />
+        <Fact label={t.ledger} value={status.schema.ready ? t.verified : t.incomplete} tone={status.schema.ready ? "ok" : "bad"} />
         <Fact
-          label="Automatic sync"
-          value={status.automaticEnabled ? (goLiveSteps(status).length ? "Enabled, still locked" : "Owner-enabled") : "Off until approved"}
+          label={t.automaticSync}
+          value={status.automaticEnabled ? (goLiveSteps(status).length ? t.enabledLocked : t.ownerEnabled) : t.offUntilApproved}
           tone={status.automaticEnabled ? "warn" : "neutral"}
         />
-        <Fact label="Merged & verified" value={String(verified)} tone="neutral" />
-        <Fact label="Stored credentials" value={vault.label} tone={vault.tone} />
+        <Fact label={t.mergedVerified} value={formatDisplayNumber(verified, language)} tone="neutral" />
+        <Fact label={t.storedCredentials} value={vault.label} tone={vault.tone} />
       </div>
 
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
-          {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong> is set for this deployment: live writes are off.</p>}
-          {status.writeBlock.reason && <p>{withIdentifiers(status.writeBlock.reason)}</p>}
-          {!status.schema.ready && <p>Ledger schema incomplete: {status.schema.missing.join(", ")}.</p>}
+          {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong>{t.envStopRest}</p>}
+          {status.writeBlock.reason && <p>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</p>}
+          {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
           {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
         </div>
       )}
 
       {goLiveSteps(status).length > 0 && (
         <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
-          <p className="font-semibold">Manual sync only for now</p>
+          <p className="font-semibold">{t.manualOnly}</p>
           <p className="mt-1 text-text-secondary">
-            Sync one workout at a time. &ldquo;Sync all&rdquo; and automatic runs stay locked until: {withIdentifiers(goLiveSteps(status).join("; "))}.
+            {withIdentifiers(t.lockedUntil(goLiveSteps(status, language).join("; ")))}
           </p>
         </div>
       )}
 
       {(status.recentMerges ?? []).length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="t-title text-text">Recent merges</h3>
+          <h3 className="t-title text-text">{t.recentMerges}</h3>
           <ul className="oui-group">
             {(status.recentMerges ?? []).map((m) => (
               <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    Activity{" "}
-                    <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
+                    {t.activity}{" "}<a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
                       {m.activityId}
                     </a>
-                   &nbsp;· {m.restoredToOriginal ? "restored to the original" : "merged and verified"}
+                   &nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
                   </p>
                   <p className="t-caption text-text-muted">
-                    Workout {m.hevyId}&nbsp;· journal {m.journalId}
+                    {t.workoutLabel} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>
-                    {busy === `evidence-${m.journalId}` ? "Reading…" : "Evidence"}
+                    {busy === `evidence-${m.journalId}` ? t.reading : t.evidence}
                   </button>
                   {!m.restoredToOriginal && (
                     <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(m.journalId, "original")}>
-                      Restore original…
+                      {t.restoreOriginal}
                     </button>
                   )}
                 </div>
@@ -375,26 +377,25 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
       {open.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="t-title text-text">Writes waiting for verification</h3>
+          <h3 className="t-title text-text">{t.openWrites}</h3>
           <ul className="oui-group">
             {open.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    Journal {e.id}&nbsp;· {PHASE_LABEL[e.phase] ?? e.phase}
+                    <span className="inline-block max-w-full">{t.journal} {e.id}&nbsp;·</span> {t.phase[e.phase] ?? e.phase}
                   </p>
                   <p className="t-caption text-text-muted">
-                    {e.step === "exercise_sets" ? "Sets" : e.step === "metadata" ? "Name and description" : "Restore"}&nbsp;· activity{" "}
-                    <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
+                    {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}&nbsp;· {t.activityLower}{" "}<a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
                       {e.activityId}
                     </a>
-                   &nbsp;· workout {e.hevyId}
+                   &nbsp;· {t.workoutLower} {e.hevyId}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {e.phase !== "needs_review" && (
                     <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void reconcile(e.id)}>
-                      Check by read-back
+                      {t.checkReadBack}
                     </button>
                   )}
                   {e.phase === "needs_review" && (
@@ -407,16 +408,16 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
                         aria-expanded={restoreChoice === e.id}
                         onClick={() => setRestoreChoice(restoreChoice === e.id ? null : e.id)}
                       >
-                        Restore backup…
+                        {t.restoreBackup}
                       </button>
                       <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => resolve(e.id)}>
-                        Mark reviewed…
+                        {t.markReviewedButton}
                       </button>
                     </>
                   )}
                 </div>
                 {restoreChoice === e.id && (
-                  <RestoreChoice journalId={e.id} disabled={busy !== null} onChoose={(source) => restore(e.id, source)} />
+                  <RestoreChoice language={language} journalId={e.id} disabled={busy !== null} onChoose={(source) => restore(e.id, source)} />
                 )}
               </li>
             ))}
@@ -426,14 +427,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 
       {review > 0 && status.reviewBindings.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="t-title text-text">Workouts that need a person</h3>
+          <h3 className="t-title text-text">{t.needPerson}</h3>
           <ul className="oui-group">
             {status.reviewBindings.map((b) => (
               <li key={b.hevyId} className="px-4 py-3">
                 <p className="text-sm font-semibold text-text">
-                  Workout {b.hevyId} → activity {b.activityId}&nbsp;· {b.state === "claimed" ? "unfinished" : "needs review"}
+                  {t.workoutLabel} {b.hevyId}&nbsp;→ {t.activityLower} {b.activityId}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
                 </p>
-                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{b.lastError}</p>}
+                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{keepDates(serverMessage(b.lastError, language))}</p>}
               </li>
             ))}
           </ul>
@@ -443,49 +444,49 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       <div className="flex flex-wrap items-center gap-2">
         {status.control.frozen ? (
           <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={lift}>
-            Lift stop…
+            {t.liftButton}
           </button>
         ) : (
           <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => void stop()}>
-            Stop all writes
+            {t.stopAll}
           </button>
         )}
         {status.credentials?.configured && (status.credentials.plaintext > 0 || status.credentials.encryptedPrevious > 0) && (
           <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={encrypt}>
-            {busy === "encrypt" ? "Encrypting…" : "Encrypt stored credentials…"}
+            {busy === "encrypt" ? t.encrypting : t.encryptButton}
           </button>
         )}
         <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void runAudit()}>
-          {busy === "audit" ? "Auditing…" : "Audit duplicates (read-only)"}
+          {busy === "audit" ? t.auditing : t.auditButton}
         </button>
       </div>
 
       {message && (
         <p ref={messageRef} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
-          {message.text}
+          {keepDates(message.text)}
         </p>
       )}
 
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            Duplicate audit&nbsp;· {audit.window.start}&nbsp;– {audit.window.end}
+            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{audit.window.start}&nbsp;–</span> <span className="whitespace-nowrap">{audit.window.end}</span>
           </h3>
           <p className="t-caption text-text-muted">
-            Read-only. Deleted: {audit.deleted}. The report ID starts with {audit.reportSha256.slice(0, 12)}. Cite it when approving any cleanup.
-            {audit.truncatedDays.length > 0 && ` Possibly truncated days: ${audit.truncatedDays.join(", ")}.`}
+            {t.auditMeta(audit.deleted, audit.reportSha256.slice(0, 12))}
+            {audit.truncatedDays.length > 0 && keepDates(t.truncatedDays(audit.truncatedDays.join(", ")))}
           </p>
           {audit.findings.length === 0 ? (
-            <p className="text-sm text-success">No duplicates or ledger conflicts found.</p>
+            <p className="text-sm text-success">{t.noFindings}</p>
           ) : (
             <ul className="oui-group">
               {audit.findings.map((f, i) => (
                 <li key={i} className="px-4 py-3">
                   <p className="text-sm font-semibold text-text">
-                    {f.severity === "duplicate" ? "Duplicate" : f.severity === "conflict" ? "Conflict" : "Note"}&nbsp;· {f.kind.replace(/_/g, " ")}
+                    {f.severity === "duplicate" ? t.duplicate : f.severity === "conflict" ? t.conflict : t.note}&nbsp;· {findingKind(f.kind, language)}
                   </p>
-                  <p className="t-caption mt-0.5 text-text-secondary">{f.evidence.replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2 UTC")}</p>
-                  <p className="t-caption mt-0.5 text-text-muted">{f.recommendation}</p>
+                  <p className="t-caption mt-0.5 text-text-secondary">{keepDates(serverMessage(f.evidence, language).replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2\u00a0UTC"))}</p>
+                  <p className="t-caption mt-0.5 text-text-muted">{keepDates(serverMessage(f.recommendation, language))}</p>
                 </li>
               ))}
             </ul>
@@ -497,11 +498,12 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
 }
 
 /** One line for the credential vault: sealed with the current key is the only "ok". Counts only, never a value. */
-export function describeVault(c: StrictStatusView["credentials"]): { label: string; tone: "ok" | "warn" | "bad" | "neutral"; problem: string | null } {
-  if (!c) return { label: "Unknown", tone: "neutral", problem: null };
-  if (c.unreadable.length) return { label: "Cannot open", tone: "bad", problem: `Stored credentials cannot be opened with the configured keys (${c.unreadable.join(", ")}). Add the old key as H2G_CREDENTIALS_KEYS_PREVIOUS first.` };
-  if (!c.configured) return { label: c.plaintext ? "Not encrypted" : "No key set", tone: "bad", problem: "H2G_CREDENTIALS_KEY is not set: credentials cannot be stored or used in strict mode." };
-  if (c.plaintext) return { label: `${c.plaintext} not encrypted`, tone: "bad", problem: `${c.plaintext} stored credential${c.plaintext === 1 ? " is" : "s are"} still plaintext. Encrypt them ("Encrypt stored credentials…" below). Strict mode does not use them until then.` };
-  if (c.encryptedPrevious) return { label: `${c.encryptedPrevious} on old key`, tone: "warn", problem: `${c.encryptedPrevious} credential${c.encryptedPrevious === 1 ? " is" : "s are"} sealed with a previous key. Re-encrypt before removing it.` };
-  return { label: c.rows ? "Encrypted" : "None stored", tone: "ok", problem: null };
+export function describeVault(c: StrictStatusView["credentials"], language: Language = DEFAULT_LANGUAGE): { label: string; tone: "ok" | "warn" | "bad" | "neutral"; problem: string | null } {
+  const t = strict[language];
+  if (!c) return { label: t.vaultUnknown, tone: "neutral", problem: null };
+  if (c.unreadable.length) return { label: t.vaultCannotOpen, tone: "bad", problem: t.vaultCannotOpenProblem(c.unreadable.join(", ")) };
+  if (!c.configured) return { label: c.plaintext ? t.vaultNotEncrypted : t.vaultNoKey, tone: "bad", problem: t.vaultNoKeyProblem };
+  if (c.plaintext) return { label: t.vaultPlainLabel(c.plaintext), tone: "bad", problem: t.vaultPlainProblem(c.plaintext) };
+  if (c.encryptedPrevious) return { label: t.vaultOldLabel(c.encryptedPrevious), tone: "warn", problem: t.vaultOldProblem(c.encryptedPrevious) };
+  return { label: c.rows ? t.vaultEncrypted : t.vaultNone, tone: "ok", problem: null };
 }

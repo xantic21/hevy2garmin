@@ -3,14 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { dashboard } from "@/lib/i18n/dashboard";
+import { useLanguage } from "@/components/language-provider";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 const INTERVALS = [30, 60, 120, 240, 360, 720, 1440];
-function fmtInterval(m: number): string {
-  if (m < 60) return `${m} min`;
-  const h = m / 60;
-  return h === 1 ? "1 hour" : h < 24 ? `${h} hours` : "1 day";
-}
-
 /**
  * A compact on/off switch for scheduled auto-sync, for the dashboard, with an
  * interval selector shown when it's on. The toggle posts to /api/toggle-autosync
@@ -19,6 +16,8 @@ function fmtInterval(m: number): string {
  */
 export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; interval?: number }) {
   const router = useRouter();
+  const language = useLanguage();
+  const t = dashboard[language];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,12 +32,12 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -55,12 +54,12 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -69,11 +68,11 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex-1">
-        <div className="text-sm font-medium text-text">Auto-sync</div>
+        <div className="text-sm font-medium text-text">{t.autoSync}</div>
         <div className="text-xs text-text-muted">
           {enabled
-            ? `On\u00a0— new workouts sync every ${fmtInterval(interval)}.`
-            : "Off\u00a0— sync only when you run it."}
+            ? t.autoSyncOn(interval)
+            : t.autoSyncOff}
         </div>
         {error && (
           <div className="mt-1 text-xs text-danger" role="alert">
@@ -86,12 +85,12 @@ export function AutoSyncToggle({ enabled, interval = 120 }: { enabled: boolean; 
           value={interval}
           onChange={(e) => changeInterval(Number.parseInt(e.target.value, 10))}
           disabled={busy}
-          aria-label="Auto-sync interval"
+          aria-label={t.autoSyncInterval}
           className="rounded-lg border border-border-input bg-surface px-2 py-1.5 text-xs text-text focus:border-teal focus:outline-none disabled:opacity-50"
         >
           {INTERVALS.map((m) => (
             <option key={m} value={m}>
-              {fmtInterval(m)}
+              {t.interval(m)}
             </option>
           ))}
         </select>

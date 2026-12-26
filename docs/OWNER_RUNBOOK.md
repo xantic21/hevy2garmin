@@ -18,26 +18,30 @@ database. Every strict safeguard stays in place.
 | A | Production hardening | **done** (28.11.2026, owner attestation; step 7 waived; read-back below) | B |
 | B | Go-live: B1 one commissioning approval, B2 one real manual activity | **done** (29.11.2026; B2 7/7 accepted) | C |
 | C | Automatic sync: your separate enable | **done** (29.11.2026, `dpl_DGYvczAdV9nu73LCMRfc4Cp944PZ`). Vercel Cron Jobs re-enabled by you on 29.11.2026. Evidence digest supplied by you (PR #11 comment 7256599798; F-H2G-04 closed). First scheduled run: invoked 30.11.2026 at 04:51 UTC, no warning or error logged (PR #11 comment 7269527254). Its HTTP status shows in Vercel → hevy2garmin → Logs | — |
-| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147), `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223), `b9eae32` on 20.12.2026 (`dpl_3cCvkCAa5AnBPnG8aAHhoVVpiUAG`, #37 comment 7883146327), `fa994c1` on 23.12.2026 (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`, #44 comment 7981448674; report 7981602848), `589d15f` on 23.12.2026 (`dpl_WZMYvboMnRwGUhi17dA3TqsrsxE3`, #52 comment 8008893767; report 8009280744; device acceptance 8009357659) and `ca6e055` on 24.12.2026 (`dpl_4ujoGgs9tpaoHWtMMzSjinqK5Wcv`, #55 comment 8040856007; report 8041040988; device acceptance 8042984853), `8434659e` on 25.12.2026 (`dpl_FLnHNAuaF1SrRmp6bz469L8Qo6vf`, #57 comment 8060263580; report 8060575048; icon size not accepted on the phone) and `645f15fa` on 25.12.2026 (`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`, #58 comment 8062407093; report 8062501271; icon size accepted) and `72a03d28` on 26.12.2026 (`dpl_Q8R1a2tYTNGXHitgkqahD7AYemRF`, #60 comment 8078809451; report 8079223162; device acceptance 8084981422). Production runs `72a03d28` | — |
+| D | Releasing a runtime change: one `GO Deploy <sha>` | one comment per release. Releases so far: `ae98a12` on 04.12.2026 (`dpl_A1uiJZUs3sK7bi78ss9Xz1NQ8tij`, #26 comment 7424368147), `a74f231` on 13.12.2026 (`dpl_HAbsGVV535qm4PoucC81qZc4vrmY`, #32 comment 7681556223), `b9eae32` on 20.12.2026 (`dpl_3cCvkCAa5AnBPnG8aAHhoVVpiUAG`, #37 comment 7883146327), `fa994c1` on 23.12.2026 (`dpl_7hvZdMsrBXeoCyhQHdCHsgug8MjJ`, #44 comment 7981448674; report 7981602848), `589d15f` on 23.12.2026 (`dpl_WZMYvboMnRwGUhi17dA3TqsrsxE3`, #52 comment 8008893767; report 8009280744; device acceptance 8009357659) and `ca6e055` on 24.12.2026 (`dpl_4ujoGgs9tpaoHWtMMzSjinqK5Wcv`, #55 comment 8040856007; report 8041040988; device acceptance 8042984853), `8434659e` on 25.12.2026 (`dpl_FLnHNAuaF1SrRmp6bz469L8Qo6vf`, #57 comment 8060263580; report 8060575048; icon size not accepted on the phone) and `645f15fa` on 25.12.2026 (`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`, #58 comment 8062407093; report 8062501271; icon size accepted) and `72a03d28` on 26.12.2026 (`dpl_Q8R1a2tYTNGXHitgkqahD7AYemRF`, #60 comment 8078809451; report 8079223162; device acceptance 8084981422) and `2a5ffda3` on 26.12.2026 (`dpl_8BWJ2dwyHsxNY9W7sSrGCC656u1N`, #63 comment 8089203470; report 8089481367). Production runs `2a5ffda3` | — |
 
 ## Production and development
 
-**Production** is the web dashboard on Vercel at `72a03d28` (26.12.2026,
-`dpl_Q8R1a2tYTNGXHitgkqahD7AYemRF`,
-[deployment report](https://github.com/xantic21/hevy2garmin/pull/60#issuecomment-8079223162)).
+**Production** is the web dashboard on Vercel at `2a5ffda3` (26.12.2026,
+`dpl_8BWJ2dwyHsxNY9W7sSrGCC656u1N`,
+[deployment report](https://github.com/xantic21/hevy2garmin/pull/63#issuecomment-8089481367)).
 The five read-backs passed, including the Garmin network firewall and the block
-on Cloudflare Workers. The owner accepted this deployment on the device on
-26.12.2026
-([acceptance](https://github.com/xantic21/hevy2garmin/pull/60#issuecomment-8084981422)).
+on Cloudflare Workers. Still outstanding for this build: the next eligible
+regular sync (no sync was triggered by the deployment; the new mappings count as
+confirmed only after a regular run that writes a workout with `failed=0`) and the
+owner's device check.
 Nothing on `main` reaches production without a `GO Deploy` (block D).
 The Python package is not deployed.
 
-**On `main`** (26.12.2026): since `72a03d28` only CI checks (#61) and
-documentation have changed; the port of upstream up to `56d9179` and the text
-layout fixes are deployed. The table `hevy_workouts` stays empty unless you turn
-keeping on in Settings; then it holds the exercises and sets read from Hevy.
-The previous build ignores it.
-Way back: `645f15fa` (`dpl_Bx5aHjgfk5LBMwytofV75T1SAmTL`).
+The device acceptance of the earlier build `72a03d28` on 26.12.2026
+([acceptance](https://github.com/xantic21/hevy2garmin/pull/60#issuecomment-8084981422))
+is historical and does not apply to `2a5ffda3`.
+
+**On `main`** (26.12.2026): the standard exercise mappings (#63) are deployed
+with `2a5ffda3`. The German/English interface is not deployed. The table
+`hevy_workouts` stays empty unless you turn keeping on in Settings; then it holds
+the exercises and sets read from Hevy. The previous build ignores it.
+Way back: `72a03d28` (`dpl_Q8R1a2tYTNGXHitgkqahD7AYemRF`), accepted by the owner.
 If these lines and GitHub disagree, the newest deployment report on the pull
 request of the last `GO Deploy` is authoritative for production and way back.
 
@@ -148,6 +152,7 @@ Every change that is deployed gets all five steps; there is no shortened list.
 2. **Status:** the Strict panel says **Ready**, and the pages load without an error.
 3. **One sync,** if a workout is waiting: **Preview**, then **Sync now**, and look at the activity in Garmin Connect.
 4. **One refused action:** Recent merges → **Restore original…**, type a wrong text and confirm. Nothing is sent, and the dashboard says so.
+   After a change to texts or layout, look at the pages once in German and once in English (Settings → **Sprache / Language**).
 5. **Result:** your own comment on the merged pull request, for example "checked on the device: ok".
 
 ## Stop and roll back (any time)

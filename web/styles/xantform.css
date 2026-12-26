@@ -263,7 +263,7 @@ h3 {
 .oui-page {
   margin-inline: auto;
   width: 100%;
-  padding: 2.25rem min(1rem, 5vw) 3rem;
+  padding: 1.5rem min(1rem, 5vw) 3rem;
 }
 @media (min-width: 768px) {
   .oui-page {
@@ -287,26 +287,21 @@ h3 {
     font-size: 2rem;
   }
 }
-@media (max-width: 767px) {
-  /* One UI: the title sits low, so the top third of a phone is reading space. */
-  .oui-page > header:first-child,
-  .oui-page > div:first-child:has(> .oui-title) {
-    padding-top: 1.5rem;
-  }
-}
+/* The app header already occupies the top of a phone; do not stack a second empty viewing area. */
 
 /* Cards and groups */
 .oui-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-card);
+  box-shadow: none;
   padding: min(1.25rem, 6.25vw);
 }
 .oui-group {
   background: var(--color-surface);
   border-radius: var(--radius-2xl);
-  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: none;
   overflow: hidden;
 }
 .oui-group > * + * {
@@ -338,6 +333,7 @@ h3 {
   font-size: var(--text-base);
   line-height: 1.3;
   max-width: 100%;
+  min-width: 0;
   text-align: center;
   overflow-wrap: break-word;
   transition: background-color 150ms ease, opacity 150ms ease;
@@ -399,6 +395,8 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
     overflow-wrap: anywhere;
     position: relative;
     padding-inline-end: 1.75em;
+    /* The value stands in the middle of the 48 px box, on one line or on several. */
+    align-items: center;
   }
   select::picker-icon {
     position: absolute;
@@ -451,5 +449,21 @@ th {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* Narrow screens: the margins around the text give way as the text grows, so
+   that a long word keeps its line. The page keeps 8 px, a card 12 px and a
+   button 16 px; at 100 % they are as before. Type is never made smaller. */
+@media (max-width: 480px) {
+  .oui-page {
+    padding-inline: clamp(8px, 32px - 1rem, 1rem);
+  }
+  .oui-card,
+  :is(.p-3, .p-4, .p-5, .p-6, .p-8, .px-3, .px-4) {
+    padding-inline: clamp(12px, 32px - 1rem, 1rem);
+  }
+  .oui-button {
+    padding-inline: 16px;
   }
 }
