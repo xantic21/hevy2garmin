@@ -449,16 +449,18 @@ class TestReviewedStandardMappings:
         assert {title: list(pair) for title, pair in HEVY_TO_GARMIN.items()} == pins
 
     def test_every_specific_name_is_one_garmin_returns(self) -> None:
-        # A plain import, so a missing module fails instead of skipping.
-        from garminconnect import exercises
-
+        # A pinned copy: older garminconnect releases, as installed on Python 3.10, lack the list.
         from hevy2garmin.mapper import fit_exercise_strings
 
-        listed = {(row[1], row[2]) for row in exercises._RAW}
+        listed = set(
+            json.loads(
+                (Path(__file__).parent / "fixtures" / "garmin_listed_exercises.json").read_text()
+            )["names"]
+        )
         unknown = {
             title: pair
             for title, pair in HEVY_TO_GARMIN.items()
-            if (names := fit_exercise_strings(*pair))[1] and names not in listed
+            if (names := fit_exercise_strings(*pair))[1] and ".".join(names) not in listed
         }
         assert unknown == {}
 

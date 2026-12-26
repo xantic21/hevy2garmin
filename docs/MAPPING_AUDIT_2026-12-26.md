@@ -17,7 +17,8 @@ not a release, deployment or device/Garmin acceptance record.
   checked against the list of names Garmin returned unchanged
   (`garminconnect/exercises.py`, 0.3.23). That list was made on the workout
   endpoint, so it is strong evidence, not proof for the activity set endpoint.
-  `tests/test_mapper.py` fails on a name outside the list.
+  `tests/test_mapper.py` fails on a name outside the pinned copy
+  `tests/fixtures/garmin_listed_exercises.json`.
 - 97 standard names corrected; 361 retained. 428 existing global template
   IDs checked; 87 pairs changed with their titles, 338 unchanged. No keys or IDs
   added or deleted, no normalized-key collisions. The 30 standard names lacking
