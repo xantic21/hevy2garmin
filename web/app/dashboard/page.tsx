@@ -295,8 +295,6 @@ export default async function DashboardPage() {
         <ConnectionBadge label="Garmin Connect" connected={data.garminConnected} language={language} />
       </section>
 
-      {strict && <StrictPanel initial={data.strict ?? null} connected={data.hevyConnected && data.garminConnected} timeZone={data.timeZone ?? null} />}
-
       {data.dbConfigured && (!data.hevyConnected || !data.garminConnected) && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm/10 p-4">
           <p className="text-sm text-warm">
@@ -314,6 +312,14 @@ export default async function DashboardPage() {
           </a>
         </div>
       )}
+
+      {/* Audit H-17: the main action first, then what waits for review, then the protection details. */}
+      {strict && (
+        <div className="mb-6">
+          <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
+        </div>
+      )}
+      {strict && <StrictPanel initial={data.strict ?? null} connected={data.hevyConnected && data.garminConnected} timeZone={data.timeZone ?? null} />}
 
       {/* Stat cards */}
       <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
@@ -343,7 +349,7 @@ export default async function DashboardPage() {
 
       {/* Sync controls (preview is dry-run; live upload is gated) */}
       <div className="mb-8 flex flex-col gap-4">
-        <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
+        {!strict && <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />}
         <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} held={held} />
         <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} held={held} />
       </div>

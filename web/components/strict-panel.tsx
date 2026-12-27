@@ -308,6 +308,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
   const review = (status.bindings.needs_review ?? 0) + (status.bindings.claimed ?? 0);
   // Audit H-04: "Ready" only when a write could really happen.
   const notReady = !status.schema.ready || vault.tone === "bad" || !status.firewall.installed || !connected;
+  const allWell = !stopped && !status.writeBlock.blocked && !notReady && open.length === 0 && review === 0;
   const heading = (title: string | null | undefined, at: string | undefined) =>
     `${title || t.workoutLabel}${at ? `\u00a0· ${formatDate(at, timeZone, "date", "—", language)}` : ""}`;
 
@@ -328,63 +329,12 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
         </span>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        <Fact label={t.firewall} value={status.firewall.installed ? t.firewallOn(status.firewall.blocked) : t.firewallOff} tone={status.firewall.installed ? "ok" : "bad"} />
-        <Fact label={t.ledger} value={status.schema.ready ? t.verified : t.incomplete} tone={status.schema.ready ? "ok" : "bad"} />
-        <Fact
-          label={t.automaticSync}
-          value={status.automaticEnabled ? (goLiveSteps(status).length ? t.enabledLocked : t.ownerEnabled) : t.offUntilApproved}
-          tone={status.automaticEnabled ? "warn" : "neutral"}
-        />
-        <Fact label={t.mergedVerified} value={formatDisplayNumber(verified, language)} tone="neutral" />
-        <Fact label={t.storedCredentials} value={vault.label} tone={vault.tone} />
-      </div>
-
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
           {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong>{t.envStopRest}</p>}
           {status.writeBlock.reason && <p>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</p>}
           {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
           {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
-        </div>
-      )}
-
-      {goLiveSteps(status).length > 0 && (
-        <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
-          <p className="font-semibold">{t.manualOnly}</p>
-          <p className="mt-1 text-text-secondary">
-            {withIdentifiers(t.lockedUntil(goLiveSteps(status, language).join("; ")))}
-          </p>
-        </div>
-      )}
-
-      {(status.recentMerges ?? []).length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="t-title text-text">{t.recentMerges}</h3>
-          <ul className="oui-group">
-            {(status.recentMerges ?? []).map((m) => (
-              <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-text">
-                    {heading(m.title, m.updatedAt)}&nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
-                  </p>
-                  <Ids label={t.details}>
-                    {t.activity}{" "}<GarminLink id={m.activityId} />&nbsp;· {t.workoutLower} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
-                  </Ids>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>
-                    {busy === `evidence-${m.journalId}` ? t.reading : t.evidence}
-                  </button>
-                  {!m.restoredToOriginal && (
-                    <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(m.journalId, "original")}>
-                      {t.restoreOriginal}
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
 
@@ -509,6 +459,62 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
           )}
         </div>
       )}
+      {/* Audit H-17: the protection details fold away while nothing needs a person. */}
+      <details open={!allWell}>
+        <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-text">{t.protectionDetails}</summary>
+        <div className="flex flex-col gap-5 pt-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
+            <Fact label={t.firewall} value={status.firewall.installed ? t.firewallOn(status.firewall.blocked) : t.firewallOff} tone={status.firewall.installed ? "ok" : "bad"} />
+            <Fact label={t.ledger} value={status.schema.ready ? t.verified : t.incomplete} tone={status.schema.ready ? "ok" : "bad"} />
+            <Fact
+              label={t.automaticSync}
+              value={status.automaticEnabled ? (goLiveSteps(status).length ? t.enabledLocked : t.ownerEnabled) : t.offUntilApproved}
+              tone={status.automaticEnabled ? "warn" : "neutral"}
+            />
+            <Fact label={t.mergedVerified} value={formatDisplayNumber(verified, language)} tone="neutral" />
+            <Fact label={t.storedCredentials} value={vault.label} tone={vault.tone} />
+          </div>
+
+          {goLiveSteps(status).length > 0 && (
+            <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
+              <p className="font-semibold">{t.manualOnly}</p>
+              <p className="mt-1 text-text-secondary">
+                {withIdentifiers(t.lockedUntil(goLiveSteps(status, language).join("; ")))}
+              </p>
+            </div>
+          )}
+
+          {(status.recentMerges ?? []).length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="t-title text-text">{t.recentMerges}</h3>
+              <ul className="oui-group">
+                {(status.recentMerges ?? []).map((m) => (
+                  <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-text">
+                        {heading(m.title, m.updatedAt)}&nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
+                      </p>
+                      <Ids label={t.details}>
+                        {t.activity}{" "}<GarminLink id={m.activityId} />&nbsp;· {t.workoutLower} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
+                      </Ids>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>
+                        {busy === `evidence-${m.journalId}` ? t.reading : t.evidence}
+                      </button>
+                      {!m.restoredToOriginal && (
+                        <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(m.journalId, "original")}>
+                          {t.restoreOriginal}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </details>
     </section>
   );
 }

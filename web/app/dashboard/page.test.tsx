@@ -27,6 +27,7 @@ vi.mock("@/lib/strict-sync", () => ({
   }),
 }));
 
+import { dashboard } from "@/lib/i18n/dashboard";
 import DashboardPage from "./page";
 
 describe("Dashboard connection badges", () => {
@@ -56,5 +57,16 @@ describe("Dashboard batch buttons (audit H-25)", () => {
       const button = new RegExp(`<button[^>]*>${label}</button>`).exec(html)?.[0] ?? "";
       if (button) expect(button).toContain("disabled");
     }
+  });
+});
+
+describe("Dashboard order (audit H-17)", () => {
+  it("puts the single sync before the protection panel", async () => {
+    vi.stubEnv("H2G_SYNC_MODE", "");
+    const html = renderToStaticMarkup(await DashboardPage());
+    vi.unstubAllEnvs();
+    expect(html.indexOf(dashboard.en.runSync)).toBeGreaterThan(-1);
+    expect(html.indexOf(dashboard.en.runSync)).toBeLessThan(html.indexOf('id="strict-heading"'));
+    expect(html).toContain("Protection details");
   });
 });
