@@ -7,9 +7,9 @@ const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 /** The portfolio's shared files are copied unchanged; a new edition brings new hashes here. */
 describe("the shared design files", () => {
   it.each([
-    ["scripts/ui-text/text-probe.js", "0130ebc33d53fd95475415642fe8dfa7027d17ccc067fe71ac181db620e4dacd"],
+    ["scripts/ui-text/text-probe.js", "658111a80ef44681d7dddb6b087f7144e615cc018d4f71c1ebff06d71628e814"],
     ["styles/fonts/Inter.woff2", "fcdd8d3ab20df75b06745c841ccd1898133f5b913d20d6fdf2004c11d3b594ee"],
-    ["styles/fonts/inter.css", "a8e4e2b40f25a31a8f8f765fc8da96e2ba9a1c2dfbca10e2c6449b1a28deb72b"],
+    ["styles/fonts/inter.css", "1c1f3d03f50018e925d0f504cf587e85fb5c904e7890199728f4806dd6c6a66b"],
     ["styles/fonts/OFL.txt", "bcd12439556d658ea9fabace61410ce95415275700f5de0e58c6a7b19e263e98"],
   ])("%s is the pinned central file, byte for byte", (path, sha256) => {
     expect(createHash("sha256").update(file(path)).digest("hex")).toBe(sha256);

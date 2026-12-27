@@ -68,7 +68,7 @@ export async function checkFixtures(browser) {
         const large = await page.evaluate(() => globalThis.xfText.sizes());
         found.push(...(await page.evaluate(([a, b]) => globalThis.xfText.growth(a, b, 2), [small, large])));
       }
-      const ok = fixture.rule === "ok" ? found.length === 0 : found.some((f) => f.rule === fixture.rule);
+      const ok = fixture.rule === "ok" ? found.length === 0 : fixture.count === undefined ? found.some((f) => f.rule === fixture.rule) : found.length === fixture.count && found.every((f) => f.rule === fixture.rule);
       if (!ok) failed.push(`${fixture.name}: expected ${fixture.rule}, got ${found.map((f) => f.rule).join(", ") || "nothing"}`);
     }
     return { count: fixtures.length, failed };
@@ -115,6 +115,113 @@ export function setText({ percent, wide }) {
     document.documentElement.dataset.wideFace = "";
   });
 }
+
+/** The font file as the page asks for it. */
+export const FONT_REQUEST = "**/_next/static/media/*.woff2";
+
+/**
+ * Whether the heading is really drawn: its picture differs from the same place with the letters
+ * transparent. Taken over the protocol, because Playwright's own screenshot waits for the fonts.
+ */
+async function headingDrawn(page) {
+  const heading = page.locator("h1").first();
+  const box = await heading.boundingBox();
+  const session = await page.context().newCDPSession(page);
+  const picture = async () => (await session.send("Page.captureScreenshot", { format: "png", clip: { ...box, scale: 1 } })).data;
+  const drawn = await picture();
+  await heading.evaluate((h) => (h.style.color = "transparent"));
+  const empty = await picture();
+  await heading.evaluate((h) => (h.style.color = ""));
+  await session.detach();
+  return drawn !== empty;
+}
+
+/** Every text of the page with the number of its lines. */
+const textLines = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.textContent.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const lines = new Set([...range.getClientRects()].filter((r) => r.height > 0).map((r) => Math.round(r.top))).size;
+      if (lines) out.push({ text: n.textContent.trim().slice(0, 40), lines });
+    }
+    return out;
+  });
+
+/**
+ * A slow line: the font file is held back until the page stands. The text has to be readable by then,
+ * and when the file arrives no text gains or loses more than one line and the page shifts by less
+ * than 0.1 (portfolio rule T-3).
+ * @returns {Promise<string[]>} the findings
+ */
+export async function lateFont(page, url) {
+  let release = () => {};
+  const held = new Promise((resolve) => (release = resolve));
+  const open = new Set();
+  const start = (r) => r.resourceType() !== "font" && open.add(r);
+  const end = (r) => open.delete(r);
+  page.on("request", start).on("requestfinished", end).on("requestfailed", end);
+  await page.route(FONT_REQUEST, async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    // The lists that are fetched after the page, and the bar that lets go of the edge, come first.
+    for (let quiet = 0, i = 0; quiet < 5 && i < 100; i++) {
+      await page.waitForTimeout(150);
+      quiet = open.size ? 0 : quiet + 1;
+    }
+    const before = await textLines(page);
+    const found = [];
+    if (await page.evaluate(() => [...document.fonts].some((f) => f.family === "Inter" && f.status === "loaded"))) found.push("the font was not held back");
+    if (!before.length || !(await headingDrawn(page))) found.push("no text before the font");
+    await page.evaluate(() => {
+      globalThis.fontShift = 0;
+      new PerformanceObserver((list) => list.getEntries().forEach((e) => (globalThis.fontShift += e.value))).observe({ type: "layout-shift" });
+    });
+    release();
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
+    await page.waitForTimeout(200);
+    const after = await textLines(page);
+    if (after.length !== before.length) found.push(`${before.length} texts before the font, ${after.length} after it`);
+    else after.forEach((t, i) => Math.abs(t.lines - before[i].lines) > 1 && found.push(`"${t.text}" goes from ${before[i].lines} to ${t.lines} lines`));
+    const shift = await page.evaluate(() => globalThis.fontShift);
+    if (shift >= 0.1) found.push(`the page shifts by ${shift.toFixed(3)}`);
+    return found;
+  } finally {
+    release();
+    page.off("request", start).off("requestfinished", end).off("requestfailed", end);
+    await page.unroute(FONT_REQUEST);
+  }
+}
+
+/** lateFont on every page at each text size, on a phone and a desktop. */
+export async function checkLateFont(browser, base, session, pages, locale) {
+  const found = [];
+  const jobs = [360, 412, 1280].flatMap((width) => [100, 150, 200].map((percent) => ({ width, percent })));
+  const views = jobs.length * pages.length;
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+      const { width, percent } = job;
+      const context = await browser.newContext({ locale, viewport: { width, height: 844 }, storageState: session });
+      await context.addInitScript(setText, { percent, wide: false });
+      for (const path of pages) {
+        // A page of its own: the browser keeps a font that it has once.
+        const page = await context.newPage();
+        found.push(...(await lateFont(page, `${base}${path}`)).map((f) => `${width}@${percent} ${path}: ${f}`));
+        await page.close();
+      }
+      await context.close();
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  return { found: found.sort(), views };
+}
+
 /** What the server does to every request the page sends. */
 const STATES = {
   loading: () => {},

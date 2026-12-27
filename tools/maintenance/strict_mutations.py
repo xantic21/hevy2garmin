@@ -1104,7 +1104,7 @@ M = [
         "H23b a font from any server is allowed",
         "web/proxy.ts",
         "; font-src 'self'\"",
-        "\"",
+        '"',
         web("lib/worker-block.test.ts", project="upstream"),
     ),
     (
