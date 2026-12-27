@@ -42,7 +42,8 @@ async function recordRun(state: LoopState): Promise<void> {
       body: JSON.stringify({
         synced: state.synced,
         skipped: state.skipped,
-        failed: state.errorKind ? 1 : 0,
+        failed: state.errorKind && state.stop?.kind !== "blocked" ? 1 : 0,
+        refused: state.stop?.kind === "blocked",
       }),
     });
   } catch {
@@ -136,7 +137,7 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
             type="button"
             onClick={() => setConfirming(true)}
             disabled={!ready || held !== null}
-            title={!ready ? t.connectFirst : undefined}
+            aria-describedby={!ready || held !== null ? "sync-held" : undefined}
             className="oui-button oui-button-primary"
           >
             {t.syncAllNow}
@@ -155,8 +156,6 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
           </div>
         )}
       </div>
-
-      {held && <p className="mt-3 text-sm text-warning">{held}</p>}
 
       {(running || state.started || state.done) && (
         <div className="mt-3" aria-live="polite">

@@ -212,7 +212,7 @@ function heldReason(s: StrictStatusView, language: Language): string | null {
   if (s.control.frozen || s.envStop) return t.heldStopped;
   if (s.writeBlock.blocked) return t.heldBlocked;
   const steps = goLiveSteps(s, language);
-  return steps.length ? t.heldRelease(steps.join(", ")) : null;
+  return steps.length ? t.heldRelease(steps.join("; ")) : null;
 }
 
 function ConnectionBadge({ label, connected, language }: { label: string; connected: boolean; language: Language }) {
@@ -350,6 +350,11 @@ export default async function DashboardPage() {
       {/* Sync controls (preview is dry-run; live upload is gated) */}
       <div className="mb-8 flex flex-col gap-4">
         {!strict && <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />}
+        {(held || !(data.hevyConnected && data.garminConnected)) && (
+          <p id="sync-held" className="text-sm text-warning">
+            {data.hevyConnected && data.garminConnected ? held : t.connectFirst}
+          </p>
+        )}
         <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} held={held} />
         <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} held={held} />
       </div>

@@ -118,7 +118,7 @@ export async function runStrictNext(
   };
   for (let i = 0; i < MAX_CANDIDATES_PER_REQUEST; i++) {
     if (i > 0 && Date.now() - started > budgetMs) {
-      return idle({ ...passedOver.at(-1)!, status: "none", reason: "time budget of this request spent; the next run continues" });
+      return idle({ ...passedOver.at(-1)!, status: "none", reason: "time budget of this request spent; the next run continues", incomplete: true });
     }
     const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });
     if (r.status === "none") return idle(r);
@@ -127,7 +127,7 @@ export async function runStrictNext(
     tried.push(r.hevyId);
     passedOver.push(r);
   }
-  return idle({ ...passedOver.at(-1)!, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}` });
+  return idle({ ...passedOver.at(-1)!, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}`, incomplete: true });
 }
 
 /** Whether a run should stop asking Garmin: a rate limit, or a second failed listing. */

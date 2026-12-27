@@ -104,8 +104,8 @@ names it. The approval covers:
 | --- | --- | --- |
 | 6 | you | Open the URL and sign in. The strict panel must show: firewall on, schema ready, automatic sync locked. If it reports stored plaintext credentials, click **Encrypt stored credentials** |
 | 7 | you | Setup: connect **Hevy** (your current API key from Hevy's settings) and **Garmin** (email, password, MFA; if Garmin refuses the sign-in from Vercel, use the manual ticket sign-in it offers) |
-| 8 | you | Workouts: pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it and check the target Garmin activity, the number of sets and the new name (timing is mentioned only when it has to be synthesized). Then **Sync** it and expect "Merged and verified into Garmin activity …"; the workout then leaves the list and appears under Recent merges |
-| 9 | you | Strict panel → Recent merges → **Evidence**: expect "verdict OK (merged)". In Garmin Connect, heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
+| 8 | you | Workouts: pick one strength workout that the watch recorded and Hevy logged, both visible in their apps. **Preview** it and check the target Garmin activity, the number of sets and the new name (timing is mentioned only when it has to be synthesized). Then **Sync** it and expect "Merged and verified into Garmin activity …"; the workout then leaves the list and appears under Protection details → Recent merges |
+| 9 | you | Strict panel → Protection details → Recent merges → **Evidence**: expect "verdict OK (merged)". In Garmin Connect, heart-rate graph, calories, training effect and duration must be unchanged; exercises, reps and weights must match Hevy. Exercise names may read "Unknown": a known Garmin display limit on watch recordings (upstream #325), not a data fault |
 | 10 | you | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude. A restored workout stays marked for review and is not merged again; block C then needs a verified merge of another workout |
 | 11 | you | PR #11: comment `Erste Synchronisierung: OK` (or what you saw). From then on you can sync single workouts by hand |
 
@@ -164,7 +164,7 @@ Every change that is deployed gets all five steps; there is no shortened list.
 1. Open the dashboard on your phone and sign in.
 2. **Status:** the Strict panel says **Ready**, and the pages load without an error.
 3. **One sync,** if a workout is waiting: **Preview**, then **Sync now**, and look at the activity in Garmin Connect.
-4. **One refused action:** Recent merges → **Restore original…**, type a wrong text and confirm. Nothing is sent, and the dashboard says so.
+4. **One refused action:** Protection details → Recent merges → **Restore original…**, type a wrong text and confirm. Nothing is sent, and the dashboard says so.
    After a change to texts or layout, look at the pages once in German and once in English (Settings → **Sprache / Language**).
 5. **Result:** your own comment on the merged pull request, for example "checked on the device: ok".
 
@@ -172,7 +172,7 @@ Every change that is deployed gets all five steps; there is no shortened list.
 
 - **Stop writes now:** dashboard **Stop all writes**. If the dashboard is unreachable, tell Claude to set `H2G_STRICT_STOP=1` and redeploy.
 - **Stop automatic sync and batch sync:** remove `H2G_STRICT_AUTOMATIC` and redeploy. Single manual syncs keep working.
-- **Undo a merge:** Strict panel → Recent merges → **Restore original…**.
+- **Undo a merge:** Strict panel → Protection details → Recent merges → **Restore original…**.
 - **The database:** the go-live changes no existing row. It only adds the strict tables, which older code ignores, so it needs no database rollback. Neon's own point-in-time restore (Neon console → Backup & Restore, within your plan's restore window) remains the last resort; everything written since would be lost.
 - **The code:** a later deployment can be rolled back in Vercel to an earlier strict deployment.
 - **Never** redeploy the legacy app or set legacy mode: both upload and delete.

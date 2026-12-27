@@ -192,6 +192,9 @@ export function SettingsForm(p: Props) {
     }
   }
 
+  // Audit H-26: a locked field looks locked, like the matching rules.
+  const lockedCls = p.strict ? `${cardCls} opacity-60` : cardCls;
+
   return (
     <form onSubmit={submit} className="space-y-6">
       <div className={cardCls}>
@@ -249,25 +252,27 @@ export function SettingsForm(p: Props) {
       {/* Profile */}
       <div>
         <h3 className="mb-2 text-sm font-semibold text-text">{t.profile}</h3>
+        {/* Why the fields below are locked, said before them. */}
+        {p.strict && <p className="mb-3 text-xs text-text-muted">{t.strictCalories}</p>}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-4">
           {/* Audit H-26: what strict mode does not use cannot be edited there. */}
           <fieldset disabled={p.strict} className="contents">
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-weight">{t.bodyWeight(unit === "lb" ? "lbs" : "kg")}</label>
             <input id="sf-weight" type="number" min={weightFromKg(1, unit)} max={weightFromKg(499, unit)} step="any" value={weight} onChange={(e) => setWeightEntry({ value: e.target.value, unit })} placeholder={unit === "lb" ? "180" : "80"} className={controlCls} />
           </div>
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-birthyear">{t.birthYear}</label>
             <input id="sf-birthyear" type="number" min={1900} max={2025} step={1} value={birthYear} onChange={(e) => setBirthYear(e.target.value)} placeholder="1990" className={controlCls} />
           </div>
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-sex">{t.sex}</label>
             <select id="sf-sex" value={sex} onChange={(e) => setSex(e.target.value)} className={controlCls}>
               <option value="male">{t.male}</option>
               <option value="female">{t.female}</option>
             </select>
           </div>
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-vo2max">VO₂max</label>
             <input id="sf-vo2max" type="number" min={1} max={99} step={0.1} value={vo2max} onChange={(e) => setVo2max(e.target.value)} placeholder="45" className={controlCls} />
           </div>
@@ -294,9 +299,7 @@ export function SettingsForm(p: Props) {
             {t.syncFromHint}
           </p>
         </div>
-        {p.strict ? (
-          <p className="mt-3 text-xs text-text-muted">{t.strictCalories}</p>
-        ) : (
+        {!p.strict && (
           <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-3">
             {showCalc ? t.hide : t.howCalories}
           </button>

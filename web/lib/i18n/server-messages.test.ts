@@ -161,7 +161,7 @@ describe("server messages", () => {
       'Beginn und Ende in Hevy müssen eindeutige UTC-Zeitpunkte sein; eine Zeitzone wird nicht geraten; der Satztyp „x“ ist unbekannt',
     );
     expect(serverMessage("journal 5 (uncertain) on activity 42 must be reconciled first", "de")).toBe(
-      "Journal 5 (unklar) zu Aktivität 42 muss zuerst durch Zurücklesen abgeglichen werden",
+      "Schreibvorgang 5 (unklar) zu Aktivität 42 muss zuerst durch Zurücklesen abgeglichen werden",
     );
     expect(serverMessage("3 × Warm-up 8 to 12 reps\u00a0· 40.5 kg", "de")).toBe("3 × Aufwärmsatz: 8 bis 12 Wdh.\u00a0· 40,5 kg");
     expect(serverMessage("Nothing to confirm: the watch activity is not there yet.", "de")).toBe("Nichts zu bestätigen: die Aktivität von der Uhr ist noch nicht da.");

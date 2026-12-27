@@ -6,6 +6,7 @@
 - Previous fork main: `5e3656637b601c002659602efff82bb3428c9a35` (historical Python package 0.5.17).
 - Upstream source: `drkostas/hevy2garmin@b44bdc7c3a34a40fac77c5ec5dd18209f02f6d21`; TypeScript source package 0.15.0, Next.js dashboard.
 - The migration candidate preserves the original license and source attribution; fork-specific branding, security policy, safe branch cleanup, portfolio workflows and upstream-only PyPI guard are carried forward. The upstream README is preserved byte-for-byte in docs/brand/UPSTREAM_README_MIGRATION_SNAPSHOT.md.
+- Upstream is AGPL-3.0-only from commit `bbc6ce9` (engine 0.26.0, 27 December 2026) on; everything before it stays MIT. Ports stop at that commit unless the owner decides about the license first.
 - Upstream automation that publishes packages or acts on upstream repositories is not imported. CI is SHA-pinned, read-only and uses lockfile installs. Old required SQLite/Postgres checks are preserved.
 - Vercel auto-deployment is disabled at both candidate root directories, cron removed, Next config blocks Vercel target builds. These are candidate quarantine controls, not evidence about the external Vercel project or the live deployment. No production merge or activation until isolation is verified. *Since the go-live (29.11.2026):* `web/vercel.json` defines one daily cron (`/api/cron/sync`, 04:17 UTC), which the strict owner gate releases. Vercel's Git auto-deployment stays disabled, and a production build runs only with the cutover (`H2G_PRODUCTION_CUTOVER`).
 

@@ -401,6 +401,13 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(st.recentMerges).toEqual([]);
       expect(st.reviewBindings.map((b) => b.hevyId)).toContain(workout.id);
       expect(st.firstSyncVerified).toBe(false);
+      // Undone either way: the lists call it restored (audit H-05).
+      expect([...(await restoredWorkoutIds(sql))]).toEqual([workout.id]);
+      // The panel names the workout and its start, also without a ledger row (audit H-09).
+      await db`DELETE FROM synced_workouts WHERE hevy_id = ${workout.id}`;
+      await db`UPDATE strict_journal SET intended = intended - 'activityName'`;
+      const [review] = (await strictStatus(sql)).reviewBindings;
+      expect([review.title, review.startTime]).toEqual([workout.title, workout.start_time]);
     });
 
     it("a live manual sync names its workout and confirms its preview's plan, or nothing happens", async () => {

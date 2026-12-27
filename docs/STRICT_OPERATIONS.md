@@ -207,8 +207,11 @@ tripwire that no request reaches).
    (add `H2G_REHEARSAL_BYPASS` when Deployment Protection is on). It refuses to
    run unless the target reports itself as synthetic staging.
 5. Click through the dashboard: the banner, Preview, Sync now, the strict panel
-   (stop, lift, reconcile, restore), the duplicate audit. `GET
-   /api/staging/status` shows every simulated request.
+   (stop, lift, reconcile, restore), the duplicate audit. The simulated accounts
+   show as connected. Live sync and batch sync stay held, because staging refuses
+   `H2G_STRICT_AUTOMATIC`; the two-step batch confirmation is covered by
+   `web/components/audit-controls.test.tsx`. `GET /api/staging/status` shows
+   every simulated request.
 
 ## 7a. Gate E as set up and qualified on Vercel (2026-11-27)
 
@@ -289,8 +292,8 @@ Gate G has two steps, never merged into one:
 | Switch | `H2G_PRODUCTION_CUTOVER=approved-by-owner` lifts the build gate (`web/scripts/vercel-ignore.mjs`, `web/next.config.ts`) and the runtime quarantine for the Vercel production deployment | `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
 | What may write | single workouts, by hand: a live run names the workout and carries the plan hash of its preview. Without either, it is refused before any read. With a plan that no longer matches the preview, it is refused after the reads and before any write | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and batch sync |
 | Enforced in code | live batch sync, cron and webhook runs are refused until the ledger holds a verified merge (engine), a sync start date is set (dashboard) and the owner flag is set; until step 2 only single workouts can be merged | same checks on every run |
-| Check after a merge | strict panel → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
-| Undo | strict panel → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
+| Check after a merge | strict panel → Protection details → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
+| Undo | strict panel → Protection details → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
 
 **Automatic run record** (IIOA-HEVY2GARMIN-01).
 
@@ -325,9 +328,9 @@ in full; the deployment, authentication and security delta was qualified anew.
 | --- | --- |
 | Engine / web incl. Postgres / pytest SQLite, Postgres / ruff, tsc, eslint | 597 / 1036 / 484, 491 / clean (candidate `dbb24df`) |
 | Negative controls | 108: 107 caught, 1 documented equivalent (R1e) |
-| Synthetic rehearsal of the go-live path, CI and the Vercel staging preview | 52/52: before the first verified merge batch sync, the `batch=1` loop and an untargeted sync are refused; cron and webhook answer 423 for the missing owner flag (staging forbids it). The manual sync is bound to its preview; Evidence OK (merged); Restore original; Evidence OK (original). Without a start date batch sync is refused, and with one it is still refused without the owner flag |
+| Synthetic rehearsal of the go-live path, CI and the Vercel staging preview | 52/52: before the first verified merge "Sync all", the `batch=1` loop and an untargeted sync are refused; cron and webhook answer 423 for the missing owner flag (staging forbids it). The manual sync is bound to its preview; Evidence OK (merged); Restore original; Evidence OK (original). Without a start date "Sync all" is refused, and with one it is still refused without the owner flag |
 | Vercel build gate on the staging project | production without `H2G_PRODUCTION_CUTOVER`: build skipped by the Ignored Build Step; with it: the Ignored Build Step and `next.config.ts` let the build pass (cancelled afterwards, so no production instance remains); the variable is set to `off` again |
-| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; the final re-audit's batch sync gap closed (it now also needs the owner flag) and its wording findings corrected; no HIGH |
+| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; the final re-audit's "Sync all" gap closed (it now also needs the owner flag) and its wording findings corrected; no HIGH |
 
 Not shown on Vercel: the production runtime start itself. The runtime
 quarantine's unit tests cover it, not a running server, and it is checked

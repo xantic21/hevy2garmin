@@ -44,6 +44,8 @@ interface HistoryData {
   dbDown?: boolean;
   dbConfigured: boolean;
   total: number;
+  /** Merges that were undone: listed, but not counted as done. */
+  restored?: number;
   rows: HistoryRow[];
   /** The saved profile timezone every date is shown in (null: UTC). */
   timeZone?: string | null;
@@ -78,7 +80,8 @@ async function loadHistory(): Promise<HistoryData> {
     return {
       dbConfigured: true,
       timeZone,
-      total: counts[0]?.total ?? 0,
+      total: Math.max(0, (counts[0]?.total ?? 0) - restored.size),
+      restored: restored.size,
       rows: rows.map((r) => ({
         hevy_id: r.hevy_id,
         title: r.title ?? "",
@@ -118,7 +121,7 @@ function StatusPill({ status, syncMethod, language }: { status: string; syncMeth
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <polyline points="20 6 9 17 4 12" />
+        {status === "restored" ? <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5" /> : <polyline points="20 6 9 17 4 12" />}
       </svg>
       {ledgerStatusLabel(status, syncMethod, language)}
     </span>
@@ -138,7 +141,8 @@ export default async function HistoryPage() {
         <h1 className="oui-title">{t.historyTitle}</h1>
         <p className="mt-1 text-sm text-text-secondary">
           {t.resolved(data.total)}
-          {data.total > LIMIT && <span>&nbsp;· {t.showingRecent(LIMIT)}</span>}
+          {!!data.restored && <span>&nbsp;· {t.restoredCount(data.restored)}</span>}
+          {data.total + (data.restored ?? 0) > LIMIT && <span>&nbsp;· {t.showingRecent(LIMIT)}</span>}
         </p>
       </header>
 
@@ -192,7 +196,7 @@ export default async function HistoryPage() {
               <dl className="mt-1 flex flex-wrap gap-x-4">
                 {([[t.colCalories, r.calories], [t.colAvgHr, r.avg_hr], [t.colGarminId, r.garmin_activity_id]] as const).map(([name, value]) => (
                   <div key={name} className="flex flex-wrap gap-x-[0.3em]">
-                    <dt className="text-text-muted">{name}</dt>
+                    <dt className="whitespace-nowrap text-text-muted">{name}</dt>
                     <dd className="tabular-nums text-text-secondary">{value ?? "—"}</dd>
                   </div>
                 ))}

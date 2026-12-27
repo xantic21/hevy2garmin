@@ -81,7 +81,7 @@ const en = {
   // Batch
   syncEverything: "Batch sync",
   batchStrict:
-    "Preview all counts what would merge. Start batch sync merges every unsynced workout now, on this server, and stops at the first write that needs review.",
+    "Preview all names the next workout that would merge. Start batch sync merges every unsynced workout now, on this server, and stops at the first write that needs review.",
   batchUpload: (onServer: boolean) =>
     `Preview all counts what would sync. Start batch sync uploads every pending workout${onServer ? " now, on this server" : " (via the scheduled job when deployed)"}.`,
   checking: "Checking…",
@@ -268,7 +268,7 @@ const de: typeof en = {
 
   syncEverything: "Sammel-Sync",
   batchStrict:
-    "„Vorschau für alle“ zählt, was vereint würde. „Sammel-Sync starten“ vereint jetzt jedes nicht synchronisierte Workout auf diesem Server und stoppt beim ersten Schreibvorgang, der geprüft werden muss.",
+    "„Vorschau für alle“ nennt das nächste Workout, das vereint würde. „Sammel-Sync starten“ vereint jetzt jedes nicht synchronisierte Workout auf diesem Server und stoppt beim ersten Schreibvorgang, der geprüft werden muss.",
   batchUpload: (onServer) =>
     `„Vorschau für alle“ zählt, was synchronisiert würde. „Sammel-Sync starten“ lädt jedes ausstehende Workout ${onServer ? "jetzt auf diesem Server hoch" : "hoch (auf dem Server über den geplanten Job)"}.`,
   checking: "Prüfung läuft…",

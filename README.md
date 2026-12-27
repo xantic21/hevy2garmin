@@ -59,6 +59,8 @@ The mint portfolio icon follows the xantform [Design System 2.0](https://github.
 
 The upstream project is licensed under the [MIT License](LICENSE) (copyright Konstantinos Georgiou). This fork keeps the license, attribution and upstream authorship unchanged; the xantform presentation files in `docs/brand/` are original portfolio artwork.
 
+On 27 December 2026 upstream changed its license: from commit `bbc6ce9` (engine 0.26.0) on, its code is AGPL-3.0-only. Everything before that commit, including all upstream code in this fork, stays MIT. Code from that commit on is not ported into this fork without a decision on the license.
+
 ---
 
 <sub>Upstream attribution and original licensing remain authoritative. This fork's strict in-place migration runs in the owner's own production. It is not an official upstream release.</sub>

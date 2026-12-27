@@ -209,7 +209,9 @@ const EXACT: Record<string, string> = {
   "batch sync stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)": "Der Sammel-Sync bleibt aus, bis der Eigentümer den automatischen Sync freischaltet (H2G_STRICT_AUTOMATIC)",
   "a live manual sync names its workout: preview that workout, then confirm it": "ein echter manueller Sync nennt sein Workout: Sieh dir die Vorschau dieses Workouts an und bestätige dann",
   "a live manual sync needs the plan from its preview: preview the workout, then confirm it": "ein echter manueller Sync braucht den Plan aus seiner Vorschau: Sieh dir die Vorschau des Workouts an und bestätige dann",
-  "no such journal entry": "diesen Journal-Eintrag gibt es nicht",
+  "no such journal entry": "diesen Schreibvorgang gibt es nicht",
+  "a second way of naming the method": "die Methode wird auf einem zweiten Weg genannt",
+  "encoded path separator or path parameter": "kodiertes Trennzeichen oder Zusatz im Pfad",
   "stopped from the dashboard": "von der Übersicht aus gestoppt",
   "confirm must be ENCRYPT": "die Bestätigung muss ENCRYPT lauten",
   "confirm must be UNFREEZE": "die Bestätigung muss UNFREEZE lauten",
@@ -249,7 +251,7 @@ const EXACT: Record<string, string> = {
   "the activity changed after this run read it (another operation finished in between); nothing was written; run the sync again":
     "die Aktivität hat sich geändert, nachdem dieser Lauf sie gelesen hat (dazwischen wurde ein anderer Vorgang fertig); es wurde nichts geschrieben; starte den Sync erneut",
   "backup could not be verified; nothing was written": "die Sicherung konnte nicht geprüft werden; es wurde nichts geschrieben",
-  "journal could not be advanced; nothing was sent": "das Journal konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
+  "journal could not be advanced; nothing was sent": "der Schreibvorgang konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
   "the writer may still be running; try again after its lease": "der schreibende Vorgang läuft vielleicht noch; versuche es nach Ablauf seiner Sperrfrist erneut",
   "the writer still holds its lease; try again after it finishes or the lease expires": "der schreibende Vorgang hält seine Sperre noch; versuche es erneut, wenn er fertig oder die Frist abgelaufen ist",
   "backup missing or corrupt": "Sicherung fehlt oder ist beschädigt",
@@ -260,7 +262,7 @@ const EXACT: Record<string, string> = {
   "backup holds no set list to restore": "die Sicherung enthält keine Satzliste zum Zurückholen",
   "Garmin's answer does not identify the activity; nothing was written": "Garmins Antwort weist die Aktivität nicht eindeutig aus; es wurde nichts geschrieben",
   "pre-restore backup could not be verified; nothing was written": "die Sicherung vor dem Zurückholen konnte nicht geprüft werden; es wurde nichts geschrieben",
-  "restore journal could not be advanced; nothing was sent": "das Journal für das Zurückholen konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
+  "restore journal could not be advanced; nothing was sent": "der Schreibvorgang zum Zurückholen konnte nicht fortgeschrieben werden; es wurde nichts gesendet",
   "intent → put_sent was refused": "der Schritt intent → put_sent wurde abgelehnt",
   "activity lock lapsed before sending": "die Sperre der Aktivität erlosch vor dem Senden",
   "H2G_STRICT_STOP set before sending": "H2G_STRICT_STOP wurde vor dem Senden gesetzt",
@@ -284,7 +286,7 @@ const EXACT: Record<string, string> = {
   "Hevy workout has no id": "das Hevy-Workout hat keine ID",
   "Hevy start and end must be explicit UTC instants; no timezone is guessed": "Beginn und Ende in Hevy müssen eindeutige UTC-Zeitpunkte sein; eine Zeitzone wird nicht geraten",
   "Hevy end is not after its start": "das Ende in Hevy liegt nicht nach dem Beginn",
-  "Garmin strength sets have no distance; it is kept in the journal and description only": "Garmin-Kraftsätze haben keine Distanz; sie bleibt nur im Journal und in der Beschreibung",
+  "Garmin strength sets have no distance; it is kept in the journal and description only": "Garmin-Kraftsätze haben keine Distanz; sie bleibt nur im Protokoll des Schreibvorgangs und in der Beschreibung",
   "set has no reps, weight, duration or distance": "der Satz hat weder Wiederholungen noch Gewicht, Dauer oder Distanz",
   "warm-up set left out by setting": "Aufwärmsatz laut Einstellung weggelassen",
   "workout has no sets to write": "das Workout hat keine Sätze zum Schreiben",
@@ -296,6 +298,8 @@ const EXACT: Record<string, string> = {
   "request headers are not inspectable": "die Kopfzeilen der Anfrage lassen sich nicht prüfen",
   "encoded path separator": "kodiertes Trennzeichen im Pfad",
   "Set and rest times cannot be negative.": "Satz- und Pausenzeiten dürfen nicht negativ sein.",
+  "Set and rest times cannot be longer than 3600 seconds.": "Satz- und Pausenzeiten dürfen höchstens 3600 Sekunden lang sein.",
+  "The sync start date must be text: YYYY-MM-DD, or empty.": "Das Startdatum für den Sync muss ein Text sein: JJJJ-MM-TT oder leer.",
   "body activityId does not match the path": "die activityId im Inhalt passt nicht zum Pfad",
 
   // engine: duplicate audit
@@ -425,15 +429,15 @@ const RULES: Rule[] = [
   // lib/strict-routes.ts, lib/strict-sync.ts, app/api/strict
   [/^no actionable workout among the next (\d+)$/, (m) => `unter den nächsten ${m[1]} ist kein bearbeitbares Workout`],
   [/^strict ledger schema is incomplete \((.*)\); live writes stay off$/, (m) => `das strikte Ledger-Schema ist unvollständig (${m[1]}); echtes Schreiben bleibt aus`],
-  [/^(\d+) journal entr(?:y is|ies are) still open$/, (m) => `${m[1]} ${m[1] === "1" ? "Journal-Eintrag ist" : "Journal-Einträge sind"} noch offen`],
+  [/^(\d+) journal entr(?:y is|ies are) still open$/, (m) => `${m[1]} ${m[1] === "1" ? "Schreibvorgang ist" : "Schreibvorgänge sind"} noch offen`],
 
   // lib/strict-evidence.ts
   [/^a restore was attempted and not applied \(journal (\S+), (\S+)\); the merge is unchanged$/, (m) =>
-    `ein Zurückholen wurde versucht und nicht angewendet (Journal ${m[1]}, ${m[2]}); das Vereinte ist unverändert`],
+    `ein Zurückholen wurde versucht und nicht angewendet (Schreibvorgang ${m[1]}, ${m[2]}); das Vereinte ist unverändert`],
 
   // engine: strict sync
   [/^strict writes are frozen: ([\s\S]*)$/, (m, tr) => `striktes Schreiben ist gesperrt: ${m[1] === "no reason recorded" ? "kein Grund vermerkt" : tr(m[1])}`],
-  [/^journal (\S+) \((\S+)\) on activity (\S+) must be reconciled first$/, (m) => `Journal ${m[1]} (${statusWord(m[2], "de")}) zu Aktivität ${m[3]} muss zuerst durch Zurücklesen abgeglichen werden`],
+  [/^journal (\S+) \((\S+)\) on activity (\S+) must be reconciled first$/, (m) => `Schreibvorgang ${m[1]} (${statusWord(m[2], "de")}) zu Aktivität ${m[3]} muss zuerst durch Zurücklesen abgeglichen werden`],
   [/^Garmin listing unavailable: ([\s\S]*)$/, (m, tr) => `Garmin-Liste nicht verfügbar: ${tr(m[1])}`],
   [/^Garmin activity unreadable under the lock: ([\s\S]*); nothing was written$/, (m, tr) => `Garmin-Aktivität unter der Sperre nicht lesbar: ${tr(m[1])}; es wurde nichts geschrieben`],
   [/^Garmin activity unreadable: ([\s\S]*)$/, (m, tr) => `Garmin-Aktivität nicht lesbar: ${tr(m[1])}`],
@@ -450,26 +454,26 @@ const RULES: Rule[] = [
   [/^activity (\S+) is locked by a (\w+) operation$/, (m, tr) => `Aktivität ${m[1]}: ${tr(`activity is locked by a ${m[2]} operation`)}`],
   [/^activity (\S+) already has a write in flight; only one at a time$/, (m) => `für Aktivität ${m[1]} läuft bereits ein Schreibvorgang; immer nur einer`],
   [/^read-back failed \(([\s\S]*)\); strict writes stay blocked until journal (\S+) is reconciled$/, (m, tr) =>
-    `Zurücklesen fehlgeschlagen (${tr(m[1])}); striktes Schreiben bleibt blockiert, bis Journal ${m[2]} abgeglichen ist`],
+    `Zurücklesen fehlgeschlagen (${tr(m[1])}); striktes Schreiben bleibt blockiert, bis Schreibvorgang ${m[2]} abgeglichen ist`],
   [/^activity (\S+) is gone after the write$/, (m) => `Aktivität ${m[1]} ist nach dem Schreiben verschwunden`],
   [/^read-back names activity (\S+|\(none\)), not (\S+)$/, (m) => `das Zurücklesen nennt Aktivität ${m[1] === "(none)" ? "(keine)" : m[1]}, nicht ${m[2]}`],
-  [/^journal (\S+) changed while its read-back ran; strict writes are frozen for review$/, (m) => `Journal ${m[1]} hat sich während des Zurücklesens geändert; striktes Schreiben ist zur Prüfung gesperrt`],
+  [/^journal (\S+) changed while its read-back ran; strict writes are frozen for review$/, (m) => `Schreibvorgang ${m[1]} hat sich während des Zurücklesens geändert; striktes Schreiben ist zur Prüfung gesperrt`],
   [/^Garmin did not apply the (\S+) write(?:: ([\s\S]*))?; the activity is unchanged$/, (m, tr) =>
     `Garmin hat den Schreibvorgang ${m[1]} nicht angewendet${m[2] ? `: ${tr(m[2])}` : ""}; die Aktivität ist unverändert`],
   [/^read-back does not match the (\S+) write; strict writes are frozen until a person reviews journal (\S+)$/, (m) =>
-    `das Zurücklesen passt nicht zum Schreibvorgang ${m[1]}; striktes Schreiben ist gesperrt, bis jemand Journal ${m[2]} von Hand prüft`],
-  [/^read-back mismatch on activity (\S+) \(journal (\S+)\)$/, (m) => `Abweichung beim Zurücklesen an Aktivität ${m[1]} (Journal ${m[2]})`],
-  [/^journal is (\S+)$/, (m) => `das Journal steht auf ${m[1]}`],
-  [/^journal moved to (\S+) meanwhile; look again$/, (m) => `das Journal steht inzwischen auf ${m[1] === "nothing" ? "nichts" : m[1]}; sieh noch einmal nach`],
-  [/^backup for journal (\S+) missing or corrupt$/, (m) => `Sicherung zu Journal ${m[1]} fehlt oder ist beschädigt`],
-  [/^journal (\S+) changed while its restore was reconciled$/, (m) => `Journal ${m[1]} hat sich beim Abgleich seines Zurückholens geändert`],
+    `das Zurücklesen passt nicht zum Schreibvorgang ${m[1]}; striktes Schreiben ist gesperrt, bis jemand Schreibvorgang ${m[2]} von Hand prüft`],
+  [/^read-back mismatch on activity (\S+) \(journal (\S+)\)$/, (m) => `Abweichung beim Zurücklesen an Aktivität ${m[1]} (Schreibvorgang ${m[2]})`],
+  [/^journal is (\S+)$/, (m) => `der Schreibvorgang steht auf ${m[1]}`],
+  [/^journal moved to (\S+) meanwhile; look again$/, (m) => `der Schreibvorgang steht inzwischen auf ${m[1] === "nothing" ? "nichts" : m[1]}; sieh noch einmal nach`],
+  [/^backup for journal (\S+) missing or corrupt$/, (m) => `Sicherung zu Schreibvorgang ${m[1]} fehlt oder ist beschädigt`],
+  [/^journal (\S+) changed while its restore was reconciled$/, (m) => `Schreibvorgang ${m[1]} hat sich beim Abgleich seines Zurückholens geändert`],
   [/^restore reconciled as (\w+); review the activity$/, (m) => `Zurückholen abgeglichen: ${statusWord(m[1], "de")}; prüfe die Aktivität`],
   [/^reconciled as (\w+); run a manual sync to finish$/, (m) => `abgeglichen: ${statusWord(m[1], "de")}; starte zum Abschluss einen manuellen Sync`],
   [/^cannot restore from a (\S+) entry; reconcile it first$/, (m) => `aus einem Eintrag im Stand ${m[1] === "missing" ? "fehlend" : m[1]} kann nichts zurückgeholt werden; gleiche ihn zuerst durch Zurücklesen ab`],
   [/^could not read the activity: ([\s\S]*)$/, (m, tr) => `die Aktivität konnte nicht gelesen werden: ${tr(m[1])}`],
-  [/^restore journal (\S+) changed during its write$/, (m) => `das Journal ${m[1]} für das Zurückholen hat sich während des Schreibens geändert`],
-  [/^journal (\S+) changed while it was being restored$/, (m) => `Journal ${m[1]} hat sich während des Zurückholens geändert`],
-  [/^journal (\S+) changed during the restore; frozen for review$/, (m) => `Journal ${m[1]} hat sich während des Zurückholens geändert; zur Prüfung gesperrt`],
+  [/^restore journal (\S+) changed during its write$/, (m) => `der Schreibvorgang ${m[1]} zum Zurückholen hat sich während des Schreibens geändert`],
+  [/^journal (\S+) changed while it was being restored$/, (m) => `Schreibvorgang ${m[1]} hat sich während des Zurückholens geändert`],
+  [/^journal (\S+) changed during the restore; frozen for review$/, (m) => `Schreibvorgang ${m[1]} hat sich während des Zurückholens geändert; zur Prüfung gesperrt`],
   [/^restored to the (original|pre_write) backup by an operator; review before syncing again$/, (m) =>
     `manuell auf ${m[1] === "original" ? "die Original-Sicherung" : "die Sicherung von vor dem Schreiben"} zurückgeholt; prüfe vor dem nächsten Sync`],
 
@@ -552,7 +556,13 @@ function needsNoMark(text: string): boolean {
 }
 
 /** A message from a route, a lib function or the engine, in the viewer's language. */
+/** The interface calls a journal entry a write (audit H-29); the engine's own word stays in code and logs. */
+function oneName(text: string): string {
+  return text.replace(/\bjournal entr(y|ies)\b/gi, (_, end: string) => (end === "y" ? "write" : "writes")).replace(/\bjournal\b/gi, "write");
+}
+
 export function serverMessage(text: string, language: Language): string {
-  if (language !== "de" || !text) return text;
-  return germanFor(text) ?? (needsNoMark(text) ? text : `${UNTRANSLATED_MARK}${text}`);
+  if (!text) return text;
+  if (language !== "de") return oneName(text);
+  return germanFor(text) ?? (needsNoMark(text) ? text : `${UNTRANSLATED_MARK}${oneName(text)}`);
 }

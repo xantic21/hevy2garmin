@@ -28,7 +28,9 @@ describe("strictPreview", () => {
   it("says nothing to sync only when the engine found nothing and passed nothing over", () => {
     expect(strictPreview({ strict: { status: "none" } }, 0, "en")).toContain("Nothing to sync");
     expect(strictPreview({ strict: { status: "none" } }, 3, "en")).toContain("Passed over: 3");
-    expect(strictPreview({ strict: { status: "none", reason: "time budget of this request spent; the next run continues" } }, 1, "en")).toContain("Not every open workout");
+    expect(strictPreview({ strict: { status: "none", reason: "time budget of this request spent; the next run continues", incomplete: true } }, 1, "en")).toContain("Not every open workout");
+    // The engine's clean end names a reason too: that is not an unfinished pass.
+    expect(strictPreview({ strict: { status: "none", reason: "no unsynced finished workout" } }, 0, "en")).toContain("Nothing to sync");
     expect(strictPreview({ strict: { status: "blocked", reason: "frozen" } }, 0, "de")).toContain("nichts vereinen");
   });
 });

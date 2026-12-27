@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 import { SettingsForm } from "./settings-form";
+import { settings } from "@/lib/i18n/settings";
 
 /** The Settings form's note on the weight unit (upstream's tests, without the photo toggle). */
 const props = (): Parameters<typeof SettingsForm>[0] => ({
@@ -47,5 +48,18 @@ describe("SettingsForm in strict mode", () => {
     expect(html).toMatch(/<input type="checkbox" disabled=""/);
     const plain = renderToStaticMarkup(<SettingsForm {...props()} />);
     expect(plain).not.toContain('<fieldset disabled=""');
+  });
+});
+
+describe("SettingsForm: locked profile fields (strict mode)", () => {
+  const profile = (strict: boolean) => {
+    const html = renderToStaticMarkup(<SettingsForm {...props()} strict={strict} />);
+    return { html, block: html.slice(html.indexOf("<fieldset"), html.indexOf("</fieldset>")) };
+  };
+  it("look locked, with the reason above them", () => {
+    const { html, block } = profile(true);
+    expect(block.match(/opacity-60/g)).toHaveLength(4);
+    expect(html.indexOf(settings.en.strictCalories)).toBeLessThan(html.indexOf('id="sf-weight"'));
+    expect(profile(false).block).not.toContain("opacity-60");
   });
 });

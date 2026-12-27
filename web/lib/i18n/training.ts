@@ -13,7 +13,7 @@ const en = {
   // Workouts page
   recordedWorkouts: "Synced and in progress",
   workoutsTitle: common.en.workouts,
-  workoutsIntro: "Terminal and in-flight workouts recorded in the database.",
+  workoutsIntro: "Finished and unfinished workouts recorded in the database.",
   workoutsHelp:
     "Sync an unsynced workout from the To sync list, resolve an in-flight one with Mark as synced\u00a0/ Skip\u00a0/ Abandon, and expand a Garmin-matched workout to see its cached heart-rate.",
   workoutsStrictHelp: "Sync an unsynced workout from the To sync list. An upload still in flight from before strict mode is kept as evidence.",
@@ -149,6 +149,7 @@ const en = {
   historyTitle: "Sync history",
   resolved: (n: number) => `${n} ${n === 1 ? "workout" : "workouts"} resolved`,
   showingRecent: (n: number) => `showing the ${n} most recent`,
+  restoredCount: (n: number) => `${n}\u00a0restored`,
   noWorkoutsSynced: "No workouts synced yet.",
   goTo: "Go to",
   andClickSync: "and run a sync there.",
@@ -326,6 +327,7 @@ const de: typeof en = {
   historyTitle: "Sync-Verlauf",
   resolved: (n) => `${num(n)}\u00a0${n === 1 ? "Workout" : "Workouts"} erledigt`,
   showingRecent: (n) => `angezeigt werden die neuesten ${num(n)}`,
+  restoredCount: (n) => `${num(n)}\u00a0zurückgesetzt`,
   noWorkoutsSynced: "Noch keine Workouts synchronisiert.",
   goTo: "Öffne",
   andClickSync: "und starte dort einen Sync.",

@@ -1,7 +1,9 @@
 /** Audit H-04 (pill) and H-09 (no raw ids in the main line). */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StrictPanel, type StrictStatusView } from "./strict-panel";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 const hevyId = "3f2b1c0a-1111-4222-8333-944455556666";
 const base: StrictStatusView = {

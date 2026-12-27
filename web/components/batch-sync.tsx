@@ -30,7 +30,7 @@ interface BatchResult {
 
 interface StrictPreview {
   workout?: { title?: string | null } | null;
-  strict?: { status?: string; reason?: string | null } | null;
+  strict?: { status?: string; reason?: string | null; incomplete?: boolean } | null;
 }
 
 /** Audit H-03: the strict preview looks at one workout, so it names it and gives no total. */
@@ -40,7 +40,7 @@ export function strictPreview(p: StrictPreview, passed: number, language: Langua
   const reason = p.strict?.reason;
   if (p.strict?.status === "dry_run") return t.previewNext(p.workout?.title || "—");
   if (p.strict?.status === "none") {
-    if (reason) return t.loopStop.incomplete;
+    if (p.strict.incomplete) return t.loopStop.incomplete;
     return passed ? t.previewNoneNow(passed, num(passed)) : t.nothingToSync;
   }
   const why = reason ? ` ${serverMessage(reason, language)}` : "";
@@ -145,7 +145,7 @@ export function BatchSync({ ready, onServer = false, strict = false, held = null
               type="button"
               onClick={() => setConfirm(true)}
               disabled={busy !== null || !ready || held !== null}
-              title={ready ? undefined : t.connectFirst}
+              aria-describedby={!ready || held !== null ? "sync-held" : undefined}
               className="oui-button oui-button-primary"
             >
               {t.syncAll}
@@ -172,8 +172,6 @@ export function BatchSync({ ready, onServer = false, strict = false, held = null
           )}
         </div>
       </div>
-
-      {held && <p className="mt-3 text-sm text-warning">{held}</p>}
 
       {confirm && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">

@@ -168,9 +168,14 @@ describe("stepLoop: strict answers", () => {
   });
 
   it("an incomplete pass (time budget, candidate limit) is not caught up", () => {
-    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no actionable workout among the next 10", writes: 0 } })]);
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no actionable workout among the next 10", writes: 0, incomplete: true } })]);
     expect(s.stop?.kind).toBe("incomplete");
     expect(s.message).not.toBe("All caught up.");
+  });
+
+  it("is caught up after the engine's clean end, which names a reason too", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no unsynced finished workout", writes: 0 } })]);
+    expect([s.stop, s.message]).toEqual([null, "All caught up."]);
   });
 
   it("names the workouts it passed over", () => {
@@ -181,5 +186,7 @@ describe("stepLoop: strict answers", () => {
   it("stops when a passed-over workout was written and needs review", () => {
     const s = drive([strict("synced", "synced", { passedOver: [{ strict: { status: "needs_review", reason: "read-back differs", writes: 1 } }] })]);
     expect([s.synced, s.done, s.stop?.kind, s.errorKind]).toEqual([1, true, "needs_review", "generic"]);
+    // The workout that caused the stop was not passed over.
+    expect(s.stop?.passed).toBe(0);
   });
 });

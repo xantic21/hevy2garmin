@@ -13,6 +13,7 @@ import { goLiveSteps } from "@/lib/go-live-steps";
 import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useRouter } from "next/navigation";
 import { keepDates, useDialog } from "@/components/use-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { formatDate } from "@/lib/format-date";
@@ -28,15 +29,15 @@ export interface StrictStatusView {
   schema: { ready: boolean; missing: string[] };
   writeBlock: { blocked: boolean; reason: string | null };
   control: { frozen: boolean; reason: string | null; updatedAt: string | null };
-  openJournal: Array<{ id: string; hevyId: string; activityId: number; step: string; phase: string; updatedAt: string; title?: string | null }>;
+  openJournal: Array<{ id: string; hevyId: string; activityId: number; step: string; phase: string; updatedAt: string; title?: string | null; startTime?: string | null }>;
   bindings: Record<string, number>;
-  reviewBindings: Array<{ hevyId: string; activityId: number; state: string; lastError: string | null; title?: string | null; updatedAt?: string }>;
+  reviewBindings: Array<{ hevyId: string; activityId: number; state: string; lastError: string | null; title?: string | null; startTime?: string | null; updatedAt?: string }>;
   credentials?: { configured: boolean; currentKid: string | null; rows: number; encryptedCurrent: number; encryptedPrevious: number; plaintext: number; unreadable: string[] };
   /** Go-live state: "Sync all" and automatic runs need a verified manual sync and a start date. */
   firstSyncVerified?: boolean;
   syncStartDate?: string | null;
   /** The latest verified merges; each can be undone (original backup) and evidenced. */
-  recentMerges?: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean; title?: string | null }>;
+  recentMerges?: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean; title?: string | null; startTime?: string | null }>;
 }
 
 export { goLiveSteps };
@@ -54,8 +55,11 @@ interface AuditReport {
 /** The technical ids of one entry, folded away (audit H-09). */
 function Ids({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <details className="t-caption text-text-muted">
-      <summary className="flex min-h-12 cursor-pointer items-center">{label}</summary>
+    <details className="group/ids t-caption text-text-muted">
+      <summary className="flex min-h-12 cursor-pointer items-center gap-1">
+        <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/ids:rotate-90">▸</span>
+        {label}
+      </summary>
       <p className="break-words">{children}</p>
     </details>
   );
@@ -164,6 +168,7 @@ function Fact({ label, value, tone }: { label: string; value: string; tone: "ok"
 export function StrictPanel({ initial, connected = true, timeZone = null }: { initial: StrictStatusView | null; connected?: boolean; timeZone?: string | null }) {
   const language = useLanguage();
   const t = strict[language];
+  const router = useRouter();
   const post = (path: string, body: unknown) => send(path, body, language);
   const [status, setStatus] = useState<StrictStatusView | null>(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -184,6 +189,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
     try {
       setMessage({ kind: "ok", text: await fn() });
       await refresh();
+      router.refresh();
     } catch (e) {
       setMessage({ kind: "error", text: serverMessage((e as Error).message, language) });
     } finally {
@@ -306,11 +312,15 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
   const open = status.openJournal;
   const verified = status.bindings.verified ?? 0;
   const review = (status.bindings.needs_review ?? 0) + (status.bindings.claimed ?? 0);
+  const day = (iso: string) => (language === "de" ? formatDate(iso, "UTC", "date", iso, language) : iso);
   // Audit H-04: "Ready" only when a write could really happen.
   const notReady = !status.schema.ready || vault.tone === "bad" || !status.firewall.installed || !connected;
   const allWell = !stopped && !status.writeBlock.blocked && !notReady && open.length === 0 && review === 0;
-  const heading = (title: string | null | undefined, at: string | undefined) =>
-    `${title || t.workoutLabel}${at ? `\u00a0· ${formatDate(at, timeZone, "date", "—", language)}` : ""}`;
+  // The workout's own name and start; without a name its ID, so no two entries read alike.
+  const heading = (entry: { hevyId: string; title?: string | null; startTime?: string | null; updatedAt?: string }) => {
+    const at = entry.startTime ? formatDate(entry.startTime, timeZone, "dateTime", "—", language) : entry.updatedAt ? formatDate(entry.updatedAt, timeZone, "date", "—", language) : "";
+    return `${entry.title || `${t.workoutLabel} ${entry.hevyId}`}${at ? `\u00a0· ${at}` : ""}`;
+  };
 
   return (
     <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5">
@@ -332,7 +342,14 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
           {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong>{t.envStopRest}</p>}
-          {status.writeBlock.reason && <p>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</p>}
+          {status.writeBlock.reason && (
+            <>
+              <p>{status.control.frozen ? t.blockedStopped : t.blockedOpen}</p>
+              <Ids label={t.details}>
+                <span data-outside-text>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</span>
+              </Ids>
+            </>
+          )}
           {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
           {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
         </div>
@@ -346,7 +363,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    {heading(e.title, e.updatedAt)}&nbsp;· {t.phase[e.phase] ?? e.phase}
+                    {heading(e)}&nbsp;· {t.phase[e.phase] ?? e.phase}
                   </p>
                   <p className="t-caption text-text-muted">
                     {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}
@@ -395,7 +412,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
             {status.reviewBindings.map((b) => (
               <li key={b.hevyId} className="px-4 py-3">
                 <p className="text-sm font-semibold text-text">
-                  {heading(b.title, b.updatedAt)}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
+                  {heading(b)}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
                 </p>
                 <Ids label={t.details}>
                   {t.workoutLabel} {b.hevyId}&nbsp;· {t.activityLower} <GarminLink id={b.activityId} />
@@ -436,11 +453,11 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{audit.window.start}&nbsp;–</span> <span className="whitespace-nowrap">{audit.window.end}</span>
+            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{day(audit.window.start)}&nbsp;–</span> <span className="whitespace-nowrap">{day(audit.window.end)}</span>
           </h3>
           <p className="t-caption text-text-muted">
             {t.auditMeta(audit.deleted, audit.reportSha256.slice(0, 12))}
-            {audit.truncatedDays.length > 0 && keepDates(t.truncatedDays(audit.truncatedDays.join(", ")))}
+            {audit.truncatedDays.length > 0 && keepDates(t.truncatedDays(audit.truncatedDays.map(day).join(", ")))}
           </p>
           {audit.findings.length === 0 ? (
             <p className="text-sm text-success">{t.noFindings}</p>
@@ -460,8 +477,11 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
         </div>
       )}
       {/* Audit H-17: the protection details fold away while nothing needs a person. */}
-      <details open={!allWell}>
-        <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-text">{t.protectionDetails}</summary>
+      <details open={!allWell} className="group/protection">
+        <summary className="flex min-h-12 cursor-pointer items-center gap-1 text-sm font-semibold text-text">
+          <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/protection:rotate-90">▸</span>
+          {t.protectionDetails}
+        </summary>
         <div className="flex flex-col gap-5 pt-2">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
             <Fact label={t.firewall} value={status.firewall.installed ? t.firewallOn(status.firewall.blocked) : t.firewallOff} tone={status.firewall.installed ? "ok" : "bad"} />
@@ -492,7 +512,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
                   <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-text">
-                        {heading(m.title, m.updatedAt)}&nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
+                        {heading(m)}&nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
                       </p>
                       <Ids label={t.details}>
                         {t.activity}{" "}<GarminLink id={m.activityId} />&nbsp;· {t.workoutLower} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>

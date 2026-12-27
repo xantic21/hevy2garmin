@@ -71,3 +71,11 @@ describe("POST /api/sync-run", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("POST /api/sync-run: a refused pass", () => {
+  it("is logged as refused, not as a failure and not left out", async () => {
+    h.recordSyncRun.mockClear();
+    await post({ synced: 0, skipped: 0, failed: 0, refused: true });
+    expect(h.recordSyncRun.mock.calls[0].slice(1)).toEqual([{ synced: 0, skipped: 0, failed: 0 }, "manual · refused"]);
+  });
+});

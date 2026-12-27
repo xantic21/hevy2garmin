@@ -325,21 +325,26 @@ export function WorkoutRow({
                 <span className="whitespace-nowrap">{resynced}</span>
               </span>
             )}
-            {item.garmin_activity_id && (
+            {item.garmin_activity_id ? (
               <>
                 {"\u00a0· "}
-                <a
-                  href={`https://connect.garmin.com/modern/activity/${item.garmin_activity_id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-teal underline underline-offset-2 hover:text-teal-light"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Garmin {item.garmin_activity_id}
-                </a>
+                {/* The dot after the link belongs to it: it never starts a line. */}
+                <span className="whitespace-nowrap">
+                  <a
+                    href={`https://connect.garmin.com/modern/activity/${item.garmin_activity_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-teal underline underline-offset-2 hover:text-teal-light"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Garmin {item.garmin_activity_id}
+                  </a>
+                  {"\u00a0·"}
+                </span>{" "}
               </>
+            ) : (
+              "\u00a0· "
             )}
-            {"\u00a0· "}
             <a
               href={`https://hevy.com/workout/${item.hevy_id}`}
               target="_blank"
@@ -359,7 +364,7 @@ export function WorkoutRow({
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {canResolve && (
             <button type="button" onClick={() => setResolving((v) => !v)} className={actionBtn}>
               {resolving ? t.cancel : t.resolve}

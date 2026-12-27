@@ -6,6 +6,7 @@
  * Every route that syncs goes through `runStrictSync` in strict mode. The
  * legacy engine (`./sync-one`) is never reached from a strict deployment.
  */
+import { saveConfigKey } from "./config";
 import {
   installStrictGarminFirewall,
   isStrictFirewallInstalled,
@@ -119,7 +120,10 @@ export function hevyWorkoutsOnce(
 function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminClientFactory" | "resync" | "timing" | "dryRun">, start?: Date | null) {
   const clientFactory = o.garminClientFactory ?? (() => getGarminClient());
   const fetch = hevyWorkoutsOnce(o);
+  // The workouts Hevy listed for this run, so a live run can keep the name of the one it acted on.
+  const seen: HevyWorkout[] = [];
   return {
+    seen,
     ledger: postgresStrictLedger(sql),
     legacy: postgresSyncStore(sql),
     garmin: async () => {
@@ -131,6 +135,7 @@ function deps(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts" | "garminCli
       // It is read first, so the Hevy history is paged only back to it.
       const window = o.resync ? null : start !== undefined ? start : await configuredStartDate(sql);
       const all = await fetch(window);
+      seen.push(...all);
       return withinSyncWindow(all, window) as never;
     },
   };
@@ -233,7 +238,8 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
       };
     }
   }
-  return strictInPlaceSync(deps(sql, o, startDate), {
+  const d = deps(sql, o, startDate);
+  const done = await strictInPlaceSync(d, {
     ...(await strictOptions(sql)),
     dryRun: o.dryRun,
     trigger: o.trigger,
@@ -244,6 +250,25 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
     ...(o.expectPlanSha256 !== undefined ? { expectPlanSha256: o.expectPlanSha256 } : {}),
     ...(o.timing?.verifyDelayMs !== undefined ? { verifyDelayMs: o.timing.verifyDelayMs } : {}),
   });
+  if (!o.dryRun && done.hevyId) await rememberName(sql, d.seen, done.hevyId);
+  return done;
+}
+
+const nameKey = (hevyId: string) => `strict_workout:${hevyId}`;
+
+/**
+ * Title and start time of a workout a live run acted on, so the panel can name
+ * it later (audit H-09). Never a reason for a sync to fail.
+ */
+async function rememberName(sql: Sql, seen: HevyWorkout[], hevyId: string): Promise<void> {
+  const w = seen.find((x) => String(x.id) === hevyId) as { title?: unknown; start_time?: unknown } | undefined;
+  if (!w) return;
+  const value = { title: typeof w.title === "string" ? w.title : null, startTime: typeof w.start_time === "string" ? w.start_time : null };
+  try {
+    await saveConfigKey(sql, nameKey(hevyId), value);
+  } catch (err) {
+    console.warn(`[strict] the workout's name was not kept: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 export async function strictCandidates(sql: Sql, o: Pick<StrictRouteOptions, "fetchWorkouts"> = {}) {
@@ -298,7 +323,13 @@ export async function strictStatus(sql: Sql) {
     ? await Promise.resolve(sql`SELECT hevy_id, title FROM synced_workouts WHERE hevy_id = ANY(${named}::text[])`).catch(() => [])
     : [];
   const titles = new Map((rows as Array<{ hevy_id: string; title: string | null }>).map((r) => [r.hevy_id, r.title]));
-  const titleOf = (hevyId: string, intended?: unknown) => titles.get(hevyId) || (intended as { activityName?: string } | null)?.activityName || null;
+  const kept = named.length
+    ? await Promise.resolve(sql`SELECT key, value FROM app_cache WHERE key = ANY(${named.map(nameKey)}::text[])`).catch(() => [])
+    : [];
+  const names = new Map((kept as Array<{ key: string; value: { title?: string | null; startTime?: string | null } | null }>).map((r) => [r.key, r.value]));
+  const titleOf = (hevyId: string, intended?: unknown) =>
+    titles.get(hevyId) || names.get(nameKey(hevyId))?.title || (intended as { activityName?: string } | null)?.activityName || null;
+  const startOf = (hevyId: string) => names.get(nameKey(hevyId))?.startTime ?? null;
   return {
     mode: "strict_inplace" as const,
     automaticEnabled: strictAutomaticEnabled(),
@@ -315,6 +346,7 @@ export async function strictStatus(sql: Sql) {
       id: e.id,
       hevyId: e.hevyId,
       title: titleOf(e.hevyId, e.intended),
+      startTime: startOf(e.hevyId),
       activityId: e.garminActivityId,
       step: e.step,
       phase: e.phase,
@@ -326,10 +358,10 @@ export async function strictStatus(sql: Sql) {
     firstSyncVerified,
     syncStartDate: parseStartDate(startDate) ? startDate : null,
     // The latest verified merges, each undoable from the dashboard (restore of its original backup).
-    recentMerges: merges.map((m) => ({ ...m, title: titleOf(m.hevyId) })),
+    recentMerges: merges.map((m) => ({ ...m, title: titleOf(m.hevyId), startTime: startOf(m.hevyId) })),
     reviewBindings: bindings
       .filter((b) => b.state !== "verified")
-      .map((b) => ({ hevyId: b.hevyId, title: titleOf(b.hevyId), updatedAt: b.updatedAt, activityId: b.garminActivityId, state: b.state, lastError: b.lastError })),
+      .map((b) => ({ hevyId: b.hevyId, title: titleOf(b.hevyId), startTime: startOf(b.hevyId), updatedAt: b.updatedAt, activityId: b.garminActivityId, state: b.state, lastError: b.lastError })),
   };
 }
 

@@ -216,3 +216,14 @@ describe("POST /api/settings: impossible values", () => {
     expect((await POST(req({ sync_window: { start_date: "2028-02-29" } }))).status).toBe(200);
   });
 });
+
+describe("POST /api/settings refuses what it cannot keep as sent", () => {
+  it.each([[20260901], [null], [["2026-09-01"]]])("a sync start date that is no text: %s", async (start_date) => {
+    expect((await POST(req({ sync_window: { start_date } }))).status).toBe(400);
+    expect(saved("sync_window")).toBeUndefined();
+  });
+  it("a set or rest time above the limit, instead of shortening it", async () => {
+    expect((await POST(req({ timing: { rest_between_sets_seconds: 3601 } }))).status).toBe(400);
+    expect(saved("timing")).toBeUndefined();
+  });
+});

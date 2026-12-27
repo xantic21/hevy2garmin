@@ -3,7 +3,7 @@ import { ifNoTable } from "./missing-table";
 
 /**
  * Workouts whose merge was undone: the latest restore of a workout whose binding
- * now needs review put the original back. Their ledger row still says success, so
+ * now needs review put a backup back (the original, or the state before a write). Their ledger row still says success, so
  * the lists ask here before they call them merged or count them.
  */
 export async function restoredWorkoutIds(sql: Sql): Promise<Set<string>> {
@@ -16,7 +16,7 @@ export async function restoredWorkoutIds(sql: Sql): Promise<Set<string>> {
       WHERE j.step = 'restore'
       ORDER BY j.hevy_id, j.id DESC
     ) latest
-    WHERE phase = 'verified' AND source = 'original'
+    WHERE phase = 'verified' AND source IN ('original', 'pre_write')
   `.catch(ifNoTable([] as Array<{ hevy_id: string }>));
   return new Set((rows as Array<{ hevy_id: string }>).map((r) => String(r.hevy_id)));
 }

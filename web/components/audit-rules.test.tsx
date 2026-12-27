@@ -1,4 +1,4 @@
-/** Audit H-08, H-22, H-23, H-29: rules that hold for every page. */
+/** Audit H-08, H-22, H-23, H-28, H-29: rules that hold for every page. */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
 import { BatchSync } from "./batch-sync";
-import { CandidatesList } from "./candidates-list";
+import { CandidateRow } from "./candidates-list";
 import { NavBar } from "./nav-bar";
 import { SettingsForm } from "./settings-form";
 import { SyncPanel } from "./sync-panel";
@@ -22,10 +22,11 @@ describe("results are announced (H-08)", () => {
     }
   });
 
-  it("the review list and the saved note of Settings do too", () => {
-    for (const file of ["candidates-list.tsx", "settings-form.tsx"]) expect(source(file), file).toContain('role="status"');
-    expect(CandidatesList).toBeTypeOf("function");
-    expect(SettingsForm).toBeTypeOf("function");
+  it("a row of the review list and the saved note of Settings do too", () => {
+    const row = renderToStaticMarkup(<CandidateRow c={{ hevy_id: "syn-1", title: "Push", start_time: "2026-01-01T10:00:00Z" } as never} onSynced={() => {}} timeZone={null} />);
+    expect(row).toContain('role="status"');
+    const settings = renderToStaticMarkup(<SettingsForm {...({ strict: true, mergeActivityTypes: ["strength_training"], mergeWatchStrategy: "merge" } as unknown as Parameters<typeof SettingsForm>[0])} />);
+    expect(settings).toContain('role="status"');
   });
 });
 
@@ -57,4 +58,17 @@ it("one name for one thing and no internal words in the interface (H-29)", async
   // "Sync all" stays as the button of the upstream mode, which strict mode never shows.
   const banned = /\b(Auto-sync|Ledger|Journal|Deployment|Server-Deployments|Flag)\b|Workouts synchronisieren ab/i;
   expect(texts.filter((t) => banned.test(t))).toEqual([]);
+  // The server's messages: matched in the engine's words, shown with the interface's one name.
+  expect(source("../lib/i18n/server-messages.ts").match(/\bJournal\b/g)).toBeNull();
+  const { serverMessage } = await import("../lib/i18n/server-messages");
+  const raw = "journal 6 (uncertain) on activity 42 must be reconciled first";
+  expect(serverMessage(raw, "en")).toBe("write 6 (uncertain) on activity 42 must be reconciled first");
+  expect(serverMessage("2 journal entries are still open", "en")).toBe("2 writes are still open");
+  expect(serverMessage(raw, "de")).toMatch(/^Schreibvorgang 6 /);
+});
+
+it("the login shows the product, the second list has its heading, and no heading twice (H-28)", () => {
+  expect(source("../app/login/page.tsx")).toContain('withBasePath("/icons/pwa-192.png")');
+  expect(source("../app/workouts/page.tsx")).toContain("{t.recordedWorkouts}</h2>");
+  expect(source("sessions-card.tsx")).not.toContain("sessionsTitle");
 });

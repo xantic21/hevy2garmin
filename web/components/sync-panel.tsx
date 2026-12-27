@@ -122,7 +122,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               type="button"
               onClick={() => setConfirmLive(true)}
               disabled={busy !== null || !ready || (strict && !previewed)}
-              title={!ready ? t.connectFirst : strict && !previewed ? t.previewFirst : undefined}
+              title={ready && strict && !previewed ? t.previewFirst : undefined}
               className="oui-button oui-button-primary"
             >
               {t.syncNow}
@@ -149,6 +149,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
           )}
         </div>
       </div>
+
+      {!ready && <p className="mt-3 text-sm text-warning">{t.connectFirst}</p>}
 
       {confirmLive && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">

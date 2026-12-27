@@ -43,10 +43,10 @@ describe("display language", () => {
     expect(formatDate(instant, "Europe/Berlin", "dateTime", "—", "de")).toBe("08.10., 01:30");
     expect(formatDate(instant, "Europe/Berlin", "dateTimeYear", "—", "de")).toBe("08.10.2026, 01:30");
     expect(formatDate(instant, "Europe/Berlin", "date", "—", "de")).toBe("08.10.2026");
-    expect(formatDate(instant, null, "dateTime", "—", "de")).toBe("07.10., 23:30 UTC");
+    expect(formatDate(instant, null, "dateTime", "—", "de")).toBe("07.10., 23:30\u00a0UTC");
     expect(formatDate(instant, "Europe/Berlin")).toBe("Oct\u00a08, 01:30");
     expect(formatDate("invalid", "Europe/Berlin", "date", "—", "de")).toBe("—");
-    expect(formatDate("2026-10-07T00:05:00Z", "UTC", "dateTime", "—", "de")).toBe("07.10., 00:05 UTC");
+    expect(formatDate("2026-10-07T00:05:00Z", "UTC", "dateTime", "—", "de")).toBe("07.10., 00:05\u00a0UTC");
   });
   it("follows the change from summer to winter time in both languages", () => {
     // Europe/Berlin leaves summer time on 25 October 2026 at 01:00 UTC.

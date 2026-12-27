@@ -40,7 +40,6 @@ const nextConfig: NextConfig = {
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "same-origin" },
-        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
       ],
     };
     if (!demo) return [everywhere];

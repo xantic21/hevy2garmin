@@ -33,7 +33,7 @@ describe("WorkoutRow: resynced", () => {
     const html = render(item({ resynced_at: "2026-10-09T14:52:00Z" }));
     expect(html).toMatch(/resynced/);
     const original = formatDate("2026-10-07T10:56:00Z", null);
-    expect(original).toBe("Oct\u00a07, 10:56 UTC");
+    expect(original).toBe("Oct\u00a07, 10:56\u00a0UTC");
     expect(html.indexOf(original)).toBeLessThan(html.indexOf("resynced"));
   });
 
@@ -50,7 +50,7 @@ describe("WorkoutRow: dates in the saved timezone", () => {
     const late = item({ when: "2026-10-07T23:30:00Z" });
     expect(render(late, "Europe/Berlin")).toContain("Oct\u00a08, 01:30");
     expect(render(late, "America/New_York")).toContain("Oct\u00a07, 19:30");
-    expect(render(late)).toContain("Oct\u00a07, 23:30 UTC");
+    expect(render(late)).toContain("Oct\u00a07, 23:30\u00a0UTC");
   });
 });
 
@@ -77,5 +77,13 @@ describe("WorkoutRow in strict mode", () => {
     expect(strictRow({ sync_method: "strict_inplace" })).toContain(">Resync<");
     expect(strictRow({ sync_method: null })).not.toContain(">Resync<");
     expect(render(item({ sync_method: null }))).toContain(">Resync<");
+  });
+});
+
+describe("WorkoutRow: actions", () => {
+  it("keeps one right edge when they wrap, and the Garmin link in one piece", () => {
+    const html = render(item());
+    expect(html).toMatch(/class="ml-auto flex flex-wrap items-center justify-end gap-2"/);
+    expect(html).toContain('<span class="whitespace-nowrap"><a href="https://connect.garmin.com');
   });
 });

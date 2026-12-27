@@ -23,9 +23,7 @@ describe("classifyGarminRequest", () => {
     expect(classifyGarminRequest("https://evilgarmin.com/x", { method: "DELETE" }).kind).toBe("not_garmin");
     expect(classifyGarminRequest(`${API}/activity-service/activity/1/exerciseSets`).kind).toBe("read");
     expect(classifyGarminRequest("https://diauth.garmin.com/di-oauth2-service/oauth/token", { method: "POST" }).kind).toBe("auth");
-    expect(classifyGarminRequest("https://sso.garmin.com/sso/signin", { method: "POST" }).kind).toBe("auth");
     expect(classifyGarminRequest(`${API}/oauth-service/oauth/exchange/user/2.0`, { method: "POST" }).kind).toBe("auth");
-    expect(classifyGarminRequest(`${API}/di-oauth2-service/oauth/grant/service_ticket`, { method: "POST" }).kind).toBe("auth");
   });
 
   it.each([
@@ -281,5 +279,47 @@ describe("classifyGarminRequest: headers and paths that hide the method", () => 
 
   it.each(["..%2f..%2factivity-service%2factivity%2f5", "..%5C..%5Cactivity"])("forbids an encoded separator under the login path: %s", (tail) => {
     expect(classifyGarminRequest(`${API}/oauth-service/oauth/${tail}`, { method: "DELETE" }).kind).toBe("forbidden");
+  });
+});
+
+// The rule holds for every method: a read or an allowed write must not reach another path further on.
+describe("classifyGarminRequest: a path that may be read on as another one", () => {
+  it.each(["5%2f..%2f6", "5%5C..%5C6", "5%252f6", "5;jsessionid=1"])("forbids %s, also as a read", (tail) => {
+    expect(classifyGarminRequest(`${API}/activity-service/activity/${tail}`, { method: "GET" }).kind).toBe("forbidden");
+  });
+});
+
+// Sign-in passes by an exact list, not by host or path prefix.
+describe("classifyGarminRequest: the sign-in requests that pass", () => {
+  const SSO = "https://sso.garmin.com";
+  it.each([
+    `${SSO}/mobile/api/login?clientId=x`,
+    `${SSO}/mobile/api/mfa/verifyCode`,
+    `${SSO}/portal/api/login`,
+    `${SSO}/portal/api/mfa/verifyCode`,
+    "https://diauth.garmin.com/di-oauth2-service/oauth/token",
+    `${API}/oauth-service/oauth/exchange/user/2.0`,
+  ])("passes a POST to %s", (url) => {
+    expect(classifyGarminRequest(url, { method: "POST" }).kind).toBe("auth");
+    expect(classifyGarminRequest(url, { method: "DELETE" }).kind).toBe("forbidden");
+  });
+
+  it.each([
+    `${SSO}/portal/api/other`,
+    `${SSO}/portal/api/login/..;/x`,
+    `${API}/oauth-service/oauth/..;/..;/activity-service/activity/5`,
+    `${API}/oauth-service/oauth/..%252f..%252factivity-service%252factivity%252f5`,
+    `${API}/di-oauth2-service/oauth/grant/service_ticket`,
+    "https://diauth.garmin.com/anything",
+  ])("forbids a POST to %s", (url) => {
+    expect(classifyGarminRequest(url, { method: "POST" }).kind).toBe("forbidden");
+  });
+
+  it.each(["X-HTTP-Method", "X-Method-Override"])("forbids the header %s", (name) => {
+    expect(classifyGarminRequest(`${API}/activity-service/activity/5`, { method: "GET", headers: { [name]: "DELETE" } }).kind).toBe("forbidden");
+  });
+
+  it("forbids a method named in the query", () => {
+    expect(classifyGarminRequest(`${API}/activity-service/activity/5?_method=DELETE`).kind).toBe("forbidden");
   });
 });

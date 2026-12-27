@@ -17,7 +17,7 @@ export interface SyncOneLike {
   garminActivityId?: number | null;
   error?: string | null;
   /** Strict mode attaches the engine's result; it gives no count of what is left. */
-  strict?: { status?: string; reason?: string | null; writes?: number } | null;
+  strict?: { status?: string; reason?: string | null; writes?: number; incomplete?: boolean } | null;
   passedOver?: Array<{ strict?: { status?: string; reason?: string | null; writes?: number } | null }>;
 }
 
@@ -137,11 +137,14 @@ function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
   const engine = result.strict?.status ?? "";
   const reason = result.strict?.reason ?? result.error ?? null;
   const passed = result.passedOver ?? [];
+  // A write that now needs review blocks further writes, also when a later candidate answered.
+  // It is the cause of the stop, so it does not count as passed over.
+  const written = passed.find((p) => p.strict?.status === "needs_review" && (p.strict.writes ?? 0) > 0);
   const end = (kind: LoopStop["kind"], why: string | null): StepOutput => ({
     state: {
       ...s,
       done: true,
-      stop: { kind, reason: why, passed: passed.length },
+      stop: { kind, reason: why, passed: passed.filter((p) => p !== written).length },
       errorKind: kind === "pending" || kind === "incomplete" || kind === "passed_over" ? null : "generic",
       message: why,
     },
@@ -153,12 +156,10 @@ function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
     s.started = true;
     s.currentTitle = result.workout?.title ?? s.currentTitle;
   }
-  // A write that now needs review blocks further writes, also when a later candidate answered.
-  const written = passed.find((p) => p.strict?.status === "needs_review" && (p.strict.writes ?? 0) > 0);
   if (written) return end("needs_review", written.strict?.reason ?? null);
   if (engine === "synced" || engine === "already_synced") return { state: s, cont: true };
   if (engine === "none") {
-    if (reason) return end("incomplete", reason);
+    if (result.strict?.incomplete) return end("incomplete", reason);
     if (passed.length) return end("passed_over", null);
     return { state: { ...s, done: true, message: "All caught up." }, cont: false };
   }
