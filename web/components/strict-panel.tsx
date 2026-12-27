@@ -10,6 +10,7 @@
  * re-enable writes (lift the stop) need an explicit typed confirmation.
  */
 import { goLiveSteps } from "@/lib/go-live-steps";
+import { FoldArrow } from "@/components/fold-arrow";
 import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { EngineReason, TechnicalDetails } from "@/components/technical-details";
@@ -315,7 +316,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
   };
 
   return (
-    <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5">
+    <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5 tabular-nums">
       {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -469,7 +470,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
       {/* Audit H-17: the protection details fold away while nothing needs a person. */}
       <details open={!allWell} className="group/protection">
         <summary className="flex min-h-12 cursor-pointer items-center gap-1 text-sm font-semibold text-text">
-          <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/protection:rotate-90">▸</span>
+          <FoldArrow className="group-open/protection:rotate-90" />
           {t.protectionDetails}
         </summary>
         <div className="flex flex-col gap-5 pt-2">

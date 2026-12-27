@@ -1089,7 +1089,7 @@ M = [
     (
         "H23 the sign-in setting drops the frame rule",
         "web/proxy.ts",
-        "`frame-ancestors 'self'; ${DIRECT_LOGIN_CSP}`",
+        "`${always}; ${DIRECT_LOGIN_CSP}`",
         "DIRECT_LOGIN_CSP",
         web("lib/worker-block.test.ts", project="upstream"),
     ),
@@ -1099,6 +1099,13 @@ M = [
         'vercelMarkers.some((k) => (env[k] ?? "").trim() !== "")',
         'Object.keys(env).some((k) => k.startsWith("VERCEL") && (env[k] ?? "").trim() !== "")',
         ("web", ["npx", "vitest", "run", "deploy-quarantine.test.ts"]),
+    ),
+    (
+        "H23b a font from any server is allowed",
+        "web/proxy.ts",
+        "; font-src 'self'\"",
+        "\"",
+        web("lib/worker-block.test.ts", project="upstream"),
     ),
     (
         "W1 a write passes to any Garmin host",

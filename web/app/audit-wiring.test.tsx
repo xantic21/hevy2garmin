@@ -67,7 +67,7 @@ describe("strict panel main lines", () => {
   it("marks every folded section with an arrow", () => {
     const summaries = html().match(/<summary[\s\S]*?<\/summary>/g) ?? [];
     expect(summaries.length).toBeGreaterThanOrEqual(2);
-    for (const s of summaries) expect(s).toContain("▸");
+    for (const s of summaries) expect(s).toMatch(/<svg aria-hidden="true"[^>]* group-open\/\w+:rotate-90"><path/);
   });
 
   it("says why writing is blocked in plain words and folds the engine's text", () => {

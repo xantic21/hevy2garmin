@@ -317,7 +317,7 @@ export function WorkoutRow({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
           <div className="break-words text-sm font-medium text-text" data-user-title>{item.title || t.untitledWorkout}</div>
-          <div className="mt-0.5 text-xs text-text-muted">
+          <div className="mt-0.5 text-xs tabular-nums text-text-muted">
             {fmtDate(item.when)}
             {resynced && (
               <span className="hidden sm:inline">

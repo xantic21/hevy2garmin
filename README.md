@@ -59,6 +59,8 @@ The mint portfolio icon follows the xantform [Design System 2.0](https://github.
 
 The upstream project was licensed under the [MIT License](LICENSE) (copyright Konstantinos Georgiou) before commit `bbc6ce9`, and all upstream code in this fork is from before that commit. This fork keeps that license, attribution and upstream authorship unchanged; the xantform presentation files in `docs/brand/` are original portfolio artwork.
 
+The dashboard's font, [Inter](https://github.com/rsms/inter) (copyright The Inter Project Authors), is served from this repository under the [SIL Open Font License 1.1](web/styles/fonts/OFL.txt).
+
 On 27 December 2026 upstream changed its license: from commit `bbc6ce9` (engine 0.26.0) on, its code is AGPL-3.0-only. Everything before that commit stays MIT. Code from that commit on is not ported into this fork without a decision on the license.
 
 ---

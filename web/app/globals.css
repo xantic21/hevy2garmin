@@ -3,6 +3,8 @@
    it replaces upstream's soma-style, keeping its token and class names so every
    component renders in the new system unchanged. */
 @import "../styles/xantform.css";
+/* Inter, the portfolio's one font: the central files, unchanged (lib/font.ts asks for it early). */
+@import "../styles/fonts/inter.css";
 
 /* The desktop bar needs a wide AND tall window; a phone held sideways gets the phone navigation. */
 @custom-variant tall-md (@media (min-width: 52.5rem) and (min-height: 30rem));
