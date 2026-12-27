@@ -238,15 +238,19 @@ jobs:
           H2G_PASSWORD: ci-test-password
           HEVY2GARMIN_SECRET: ci-test-secret-32-chars-abcdefgh
         run: |
-          npx next start --port 8098 --hostname 127.0.0.1 > preview.log 2>&1 &
+          # Its own process group, so that the server goes with npx: a server left
+          # behind would hold a port that the browser runs below use.
+          setsid npx next start --port 8095 --hostname 127.0.0.1 > preview.log 2>&1 &
           server=$!
           code=
           for i in $(seq 1 30); do
             sleep 1
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/login || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8095/login || true)
             [ "$code" = "200" ] && break
           done
-          kill "$server"
+          kill -- -"$server"
+          sleep 1
+          ! curl -s -o /dev/null http://127.0.0.1:8095/login || { echo "the preview server is still running"; exit 1; }
           [ "$code" = "200" ] || { echo "GET /login -> $code"; cat preview.log; exit 1; }
 
       - name: Build

@@ -77,6 +77,8 @@ describe("ci.yml", () => {
     const step = jobsOf(workflow).flatMap(stepsOf).find((s) => s.includes("Start that preview build"))!;
     expect(step).toMatch(/VERCEL_ENV: preview/);
     expect(step).toMatch(/next start[\s\S]*\/login[\s\S]*exit 1/);
+    // The whole server ends with the step, not only npx.
+    expect(step).toMatch(/setsid npx next start[\s\S]*kill -- -"\$server"/);
   });
 
   it("lets a pull request skip the browser runs only for documents, never for tools", () => {
