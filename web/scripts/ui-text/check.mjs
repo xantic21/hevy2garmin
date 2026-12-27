@@ -27,6 +27,8 @@ export const matrix = [
   ...[600, 840, 1280].flatMap((width) => [100, 200].map((text) => ({ width, height: 900, text, wide: true }))),
   ...[{ wide: true }, { dark: true }].map((face) => ({ width: 360, height: 900, text: 150, ...face })),
   { width: 640, height: 360, text: 150 },
+  { width: 360, height: 900, text: 130 },
+  { width: 360, height: 900, text: 130, wide: true },
   ...[{ dark: true }, { wide: true }].flatMap((face) => [100, 200].map((text) => ({ width: 640, height: 360, text, ...face }))),
   ...[[360, 740], [600, 740], [384, 832]].flatMap(([width, height]) => [100, 200].map((text) => ({ width, height, text, wide: true }))),
 ];
