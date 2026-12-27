@@ -36,7 +36,7 @@ function StatusPill({ item }: { item: WorkoutItem }) {
       </span>
     );
   }
-  return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-teal">{t.pendingState(item.state)}</span>;
+  return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-on-teal-bg">{t.pendingState(item.state)}</span>;
 }
 
 function HrChart({ samples }: { samples: number[] }) {

@@ -73,13 +73,13 @@ export function MappingsTable({
             ev.stopPropagation();
             setOpen(isOpen ? null : e.name);
           }}
-          className="max-w-full cursor-pointer rounded text-left font-medium text-text [overflow-wrap:anywhere]"
+          className="max-w-full cursor-pointer rounded text-left text-base font-medium text-text [overflow-wrap:anywhere]"
           data-user-title data-outside-text
         >
           {e.name}
         </button>
         {e.source === "custom" && (
-          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-xs font-medium text-teal">
+          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-xs font-medium text-on-teal-bg">
             {t.customBadge}
           </span>
         )}

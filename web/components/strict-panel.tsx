@@ -306,7 +306,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         </div>
         <span
           role="status"
-          className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-teal"}`}
+          className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-on-teal-bg"}`}
         >
           {stopped ? t.writesStopped : status.writeBlock.blocked ? t.writesBlocked : t.ready}
         </span>

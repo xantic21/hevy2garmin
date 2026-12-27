@@ -37,7 +37,7 @@ interface SyncResult {
 
 const STATUS_STYLE: Record<string, string> = {
   synced: "bg-success/15 text-success",
-  dry_run: "bg-teal/15 text-teal",
+  dry_run: "bg-teal/15 text-on-teal-bg",
   skipped: "bg-surface-active text-text-muted",
   deferred: "bg-warm/15 text-warm",
   none: "bg-surface-active text-text-muted",

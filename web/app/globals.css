@@ -7,4 +7,10 @@
 /* The desktop bar needs a wide AND tall window; a phone held sideways gets the phone navigation. */
 @custom-variant tall-md (@media (min-width: 52.5rem) and (min-height: 30rem));
 /* Where the phone bar lays icon and label side by side. */
-@custom-variant low (@media (max-height: 479px));
+/* The rem limit follows the reader's text size: a short window at large text. A
+   phone of 360x740 at 200 % stays above it. */
+@custom-variant low {
+  @media (max-height: 479px), (max-height: 23rem) {
+    @slot;
+  }
+}

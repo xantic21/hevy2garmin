@@ -27,7 +27,7 @@ export function RoutinePlan({ plan, title, lang }: { plan: PlannedUnit[]; title:
         {plan.map((unit, i) =>
           unit.superset ? (
             <li key={i} className="rounded-lg border border-border bg-surface p-3">
-              <span className="oui-pill bg-teal-bg text-teal">
+              <span className="oui-pill bg-teal-bg text-on-teal-bg">
                 {t.superset}{unit.rounds != null ? `\u00a0· ${t.rounds(unit.rounds)}` : unit.uneven ? `\u00a0· ${t.roundsDiffer}` : ""}
               </span>
               <ul className="mt-2 space-y-1.5 border-l-2 border-teal pl-3" aria-label={t.supersetLabel}>

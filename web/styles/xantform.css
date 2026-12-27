@@ -49,6 +49,7 @@
   --color-teal-light: light-dark(#2b6f60, #b9d8c9);
   --color-teal-dim: light-dark(#a4c7b7, #3d6156);
   --color-teal-bg: light-dark(#e6f3ee, #253f38);
+  --color-on-teal-bg: light-dark(#253f38, #e6f3ee);
   --color-teal-hover: light-dark(#d8ece3, #2f4e45);
   --color-accent-signal: light-dark(#309780, #5cc2a8); /* graphics and focus only, never body text */
 
@@ -347,7 +348,7 @@ h3 {
 }
 .oui-button-tonal {
   background: var(--color-teal-bg);
-  color: var(--color-teal);
+  color: var(--color-on-teal-bg);
 }
 .oui-button-tonal:hover {
   background: var(--color-teal-hover);

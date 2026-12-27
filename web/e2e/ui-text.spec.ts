@@ -85,7 +85,7 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
         const real = percent === 200 && width >= 768;
         const context = await (real ? large : browser).newContext({ baseURL, locale, viewport: { width, height } });
         expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
-        // Once more with wider letter-spacing: other machines measure the same words wider (CI did).
+        // Once more with a wider font: other machines measure the same words wider (CI did).
         if (!real) await context.addInitScript(setText, { percent, wide: percent === 100 });
         const page = await context.newPage();
         await page.goto("/dashboard", { waitUntil: "networkidle" });
@@ -105,6 +105,20 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
         }
         await context.close();
       }
+    }
+  }
+  // Narrow and short at large text, as in a split screen: the bar stands in the page, at most a third.
+  for (const locale of ["de-DE", "en-US"]) {
+    for (const [width, height] of [[320, 480], [360, 480], [412, 480], [480, 480], [320, 737], [412, 737]]) {
+      const context = await large.newContext({ baseURL, locale, viewport: { width, height } });
+      expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+      const page = await context.newPage();
+      await page.goto("/dashboard", { waitUntil: "networkidle" });
+      const tall = await page.locator("nav").evaluateAll((navs) =>
+        navs.map((nav) => Math.round(nav.getBoundingClientRect().height)).filter((h) => h > 0),
+      );
+      for (const h of tall) if (h > height / 3) found.push(`${locale} ${width}x${height}@200 real: the bar is ${h}px of ${height}`);
+      await context.close();
     }
   }
   await large.close();

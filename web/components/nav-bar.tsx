@@ -75,7 +75,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           </IntentLink>
           {strictMode && (
             <span
-              className="oui-pill whitespace-nowrap bg-teal-bg text-teal"
+              className="oui-pill whitespace-nowrap bg-teal-bg text-on-teal-bg"
               title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-teal" />
@@ -91,7 +91,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               aria-current={isActive(href) ? "page" : undefined}
               className={`inline-flex min-h-12 items-center rounded-full px-2 lg:px-3 text-sm transition-colors ${
                 isActive(href)
-                  ? "bg-teal-bg text-teal font-semibold"
+                  ? "bg-teal-bg text-on-teal-bg font-semibold"
                   : "text-text-secondary hover:text-text hover:bg-surface-hover"
               }`}
             >
@@ -122,7 +122,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           </IntentLink>
           {strictMode && (
             <span
-              className="oui-pill bg-teal-bg text-teal"
+              className="oui-pill bg-teal-bg text-on-teal-bg"
               title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal" />
@@ -158,11 +158,11 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
             // A short label that differs from the page's name ("Mehr") keeps the name for screen readers.
             aria-label={label === "settings" && t.settingsPhone !== t.settings ? `${t.settingsPhone}: ${t.settings}` : undefined}
-            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:flex-row low:justify-center low:gap-1 low:px-1 low:py-0 ${
+            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:justify-center low:py-0 low:min-[480px]:flex-row low:min-[480px]:gap-1 low:min-[480px]:px-1 ${
               isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
             }`}
           >
-            <span className={`flex h-8 w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] ${isActiveOnPhone(href) ? "bg-teal-bg" : ""}`}>
+            <span className={`flex h-8 w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] low:max-[479px]:hidden ${isActiveOnPhone(href) ? "bg-teal-bg text-on-teal-bg" : ""}`}>
               <NavIcon d={icon} />
             </span>
             <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{t[label === "settings" ? "settingsPhone" : label]}</span>
