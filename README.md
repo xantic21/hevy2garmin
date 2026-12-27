@@ -13,7 +13,7 @@
 | From Hevy | Into Garmin Connect |
 | --- | --- |
 | Workouts, exercises, sets, weights and repetitions. | Structured activities with mapped exercise names. |
-| Optional wearable heart-rate context. | Better continuity across training records. |
+| Optional wearable heart-rate context (not in strict mode). | Better continuity across training records. |
 
 ## Project and attribution
 

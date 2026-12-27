@@ -15,7 +15,7 @@ const en = {
   workoutsIntro: "Terminal and in-flight workouts recorded in the database.",
   workoutsHelp:
     "Sync an unsynced workout from the To sync list, resolve an in-flight one with Mark as synced\u00a0/ Skip\u00a0/ Abandon, and expand a Garmin-matched workout to see its cached heart-rate.",
-  workoutsStrictHelp: "Sync an unsynced workout from the To sync list and expand a Garmin-matched workout to see its cached heart-rate. An upload still in flight from before strict mode is kept as evidence.",
+  workoutsStrictHelp: "Sync an unsynced workout from the To sync list. An upload still in flight from before strict mode is kept as evidence.",
   noWorkoutsRecorded: "No workouts recorded yet.",
   workoutsWillAppear: "Synced and pending workouts will appear here.",
 
@@ -192,7 +192,7 @@ const de: typeof en = {
   workoutsIntro: "Abgeschlossene und noch laufende Workouts, die in der Datenbank erfasst sind.",
   workoutsHelp:
     "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“, kläre ein laufendes mit „Als synchronisiert markieren“, „Überspringen“ oder „Verwerfen“ und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen.",
-  workoutsStrictHelp: "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“ und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen. Ein aus der Zeit vor dem strikten Modus noch laufender Upload bleibt als Nachweis erhalten.",
+  workoutsStrictHelp: "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“. Ein aus der Zeit vor dem strikten Modus noch laufender Upload bleibt als Nachweis erhalten.",
   noWorkoutsRecorded: "Noch keine Workouts erfasst.",
   workoutsWillAppear: "Synchronisierte und ausstehende Workouts erscheinen hier.",
 

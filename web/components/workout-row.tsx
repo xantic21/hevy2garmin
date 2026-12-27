@@ -24,6 +24,8 @@ export interface WorkoutItem {
   state: string;
   /** A terminal row's sync_method: 'strict_inplace' is a merge into the watch activity, not an upload. */
   sync_method?: string | null;
+  /** A cached heart rate exists (strict mode stores none of its own). */
+  hasHr?: boolean;
 }
 
 function StatusPill({ item }: { item: WorkoutItem }) {
@@ -121,7 +123,7 @@ export function WorkoutRow({
   const [retryConfirm, setRetryConfirm] = useState(false);
   const [resyncConfirm, setResyncConfirm] = useState(false);
   const [resyncResult, setResyncResult] = useState<ResyncOutcome | null>(null);
-  const canHr = Boolean(item.garmin_activity_id);
+  const canHr = Boolean(item.garmin_activity_id) && (!strict || Boolean(item.hasHr));
   const canResolve = item.kind === "pending";
   // Strict mode keeps every binding: unsync would let a workout be written twice.
   const canUnsync = !strict && (item.kind === "terminal");
@@ -376,7 +378,7 @@ export function WorkoutRow({
               {t.edited}
             </span>
           )}
-          {canResync(item) && (
+          {canResync(item) && (!strict || item.sync_method === "strict_inplace") && (
             <button
               type="button"
               onClick={() => {

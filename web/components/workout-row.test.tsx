@@ -62,3 +62,20 @@ describe("WorkoutRow: the status pill names how the workout reached Garmin", () 
     expect(render(item({ state: "manual" }))).toContain(">Marked as synced<");
   });
 });
+
+// Audit H-11 and H-27: strict mode stores no heart rate and never resyncs an old upload.
+describe("WorkoutRow in strict mode", () => {
+  const strictRow = (over: Partial<WorkoutItem>) => renderToStaticMarkup(<WorkoutRow item={item(over)} timeZone={null} strict />);
+
+  it("offers heart rate only for a row that has a cached one", () => {
+    expect(strictRow({ sync_method: "strict_inplace" })).not.toContain(">HR<");
+    expect(strictRow({ sync_method: "strict_inplace", hasHr: true })).toContain(">HR<");
+    expect(render(item())).toContain(">HR<");
+  });
+
+  it("offers Resync for a strict merge, not for an old upload", () => {
+    expect(strictRow({ sync_method: "strict_inplace" })).toContain(">Resync<");
+    expect(strictRow({ sync_method: null })).not.toContain(">Resync<");
+    expect(render(item({ sync_method: null }))).toContain(">Resync<");
+  });
+});

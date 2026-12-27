@@ -38,6 +38,8 @@ interface WorkoutItem {
   kind: "terminal" | "pending";
   /** A terminal row's sync_method: 'strict_inplace' reads "Merged", not "Uploaded". */
   sync_method?: string | null;
+  /** A cached heart rate exists (strict mode stores none of its own). */
+  hasHr?: boolean;
 }
 
 interface WorkoutsData {
@@ -140,7 +142,13 @@ async function loadWorkouts(): Promise<WorkoutsData> {
     }));
 
   // Pending first (they need attention), then terminal, each newest-first.
-  return { dbConfigured: true, items: [...pendingItems, ...terminalItems], timeZone };
+  const items = [...pendingItems, ...terminalItems];
+  // Only a convenience: without the table or an answer, no row offers heart rate in strict mode.
+  const cached = items.length
+    ? await Promise.resolve(sql`SELECT hevy_id FROM hr_cache WHERE hevy_id = ANY(${items.map((i) => i.hevy_id)}::text[])`).catch(() => [])
+    : [];
+  const withHr = new Set((cached as Array<{ hevy_id: string }>).map((r) => r.hevy_id));
+  return { dbConfigured: true, items: items.map((i) => ({ ...i, hasHr: withHr.has(i.hevy_id) })), timeZone };
 }
 
 export default async function WorkoutsPage() {
