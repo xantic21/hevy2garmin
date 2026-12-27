@@ -48,7 +48,9 @@ describe("Dashboard connection badges", () => {
 
 describe("Dashboard batch buttons (audit H-25)", () => {
   it("are off, with the reason, while the go-live steps are open", async () => {
+    vi.stubEnv("H2G_SYNC_MODE", ""); // strict, as deployed
     const html = renderToStaticMarkup(await DashboardPage());
+    vi.unstubAllEnvs();
     expect(html).toContain("Not possible yet. Still open:");
     for (const label of ["Sync all", "Sync all now"]) {
       const button = new RegExp(`<button[^>]*>${label}</button>`).exec(html)?.[0] ?? "";
