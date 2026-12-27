@@ -7,6 +7,7 @@ import { withBasePath } from "@/lib/base-path";
 import { clientErrorScript } from "@/lib/visit-counter";
 import { THEME_COLOR, themeScript } from "@/lib/theme";
 import { LanguageProvider } from "@/components/language-provider";
+import { FONT_URL } from "@/lib/font";
 import { messages } from "@/lib/i18n";
 import { requestLanguage } from "@/lib/i18n/server";
 import "./globals.css";
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           site it would stay empty. Next's `manifest` metadata field cannot set that in production.
         */}
         <link rel="manifest" href={withBasePath("/manifest.webmanifest")} crossOrigin="use-credentials" />
+        <link rel="preload" href={FONT_URL} as="font" type="font/woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Optional error reports: forwarded only when a collector is configured. */}
         <script dangerouslySetInnerHTML={{ __html: clientErrorScript(withBasePath("/api/client-error")) }} />

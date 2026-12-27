@@ -1061,8 +1061,15 @@ M = [
     (
         "H23 the sign-in setting drops the frame rule",
         "web/proxy.ts",
-        "`frame-ancestors 'self'; ${DIRECT_LOGIN_CSP}`",
+        "`${always}; ${DIRECT_LOGIN_CSP}`",
         "DIRECT_LOGIN_CSP",
+        web("lib/worker-block.test.ts", project="upstream"),
+    ),
+    (
+        "H23b a font from any server is allowed",
+        "web/proxy.ts",
+        "; font-src 'self'\"",
+        "\"",
         web("lib/worker-block.test.ts", project="upstream"),
     ),
     (

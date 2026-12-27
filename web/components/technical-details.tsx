@@ -1,3 +1,4 @@
+import { FoldArrow } from "@/components/fold-arrow";
 import { withIdentifiers } from "@/components/identifiers";
 
 /** Technical text of one entry or message (ids, the engine's own reason), folded away (audit H-09). */
@@ -5,7 +6,7 @@ export function TechnicalDetails({ label, children }: { label: string; children:
   return (
     <details className="group/ids t-caption text-text-muted">
       <summary className="flex min-h-12 cursor-pointer items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/ids:rotate-90">▸</span>
+        <FoldArrow className="group-open/ids:rotate-90" />
         {label}
       </summary>
       <p className="break-words">{children}</p>

@@ -320,7 +320,7 @@ export default async function SettingsPage() {
                   <h3 className="text-sm font-semibold text-text">
                     {configName(c.key, language)}
                   </h3>
-                  <span className="text-xs text-text-muted">
+                  <span className="text-xs tabular-nums text-text-muted">
                     {fmtDate(c.updated_at)}
                   </span>
                 </div>
@@ -331,7 +331,7 @@ export default async function SettingsPage() {
                       className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"
                     >
                       <dt className="text-text-muted">{configName(k, language)}</dt>
-                      <dd className="ml-auto min-w-0 text-right font-medium text-text-secondary">
+                      <dd className="ml-auto min-w-0 text-right font-medium tabular-nums text-text-secondary">
                         {fmtValue(v, language)}
                       </dd>
                     </div>

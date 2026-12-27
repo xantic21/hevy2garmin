@@ -2,7 +2,8 @@
  * The portfolio's text rules (no divided, cut or covered word; text that really
  * grows; heading line height; navigation height) over every page, measured with
  * the shared probe (text-probe.js) across widths, text sizes, both looks, a low
- * window and a wide fallback font. Part of a11y-scan.mjs: same browser, same
+ * window and a wide fallback font, and the shared font itself: its file is loaded,
+ * and every text and control uses it. Part of a11y-scan.mjs: same browser, same
  * synthetic staging deployment.
  */
 import { readFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import path from "node:path";
 
 // Both callers (a11y-scan.mjs and the browser tests) run from web/.
 export const probe = readFileSync(path.resolve("scripts/ui-text/text-probe.js"), "utf8");
+const FONT_FILE = path.resolve("styles/fonts/Inter.woff2");
 
 const WIDTHS = [320, 360, 390, 412, 600, 840, 1280];
 /**
@@ -48,11 +50,18 @@ export async function checkFixtures(browser) {
   try {
     await page.setContent("<!doctype html><title>x</title>");
     await page.evaluate(probe);
-    const fixtures = await page.evaluate(() => globalThis.xfText.fixtures);
+    const url = `data:font/woff2;base64,${readFileSync(FONT_FILE).toString("base64")}`;
+    const fixtures = await page.evaluate((u) => [
+      ...globalThis.xfText.fixtures,
+      ...globalThis.xfText.fontFixtures(u).map((f) => ({ ...f, font: true })),
+    ], url);
     for (const fixture of fixtures) {
       await page.setContent(fixture.html);
       await page.evaluate(probe);
-      const found = await page.evaluate(() => [...globalThis.xfText.check(), ...globalThis.xfText.covered()]);
+      const found = await page.evaluate(async (font) => {
+        await document.fonts.ready;
+        return font ? globalThis.xfText.font() : [...globalThis.xfText.check(), ...globalThis.xfText.covered()];
+      }, Boolean(fixture.font));
       if (fixture.rule === "growth") {
         const small = await page.evaluate(() => globalThis.xfText.sizes());
         await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
@@ -74,7 +83,10 @@ export async function checkFixtures(browser) {
  */
 export async function checkText(page, text, reference) {
   await page.evaluate(probe);
-  const found = await page.evaluate(() => [...globalThis.xfText.check(), ...globalThis.xfText.covered()]);
+  const found = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...globalThis.xfText.check(), ...globalThis.xfText.covered(), ...("wideFace" in document.documentElement.dataset ? [] : globalThis.xfText.font())];
+  });
   const sizes = await page.evaluate(() => globalThis.xfText.sizes());
   if (text !== 100) found.push(...(await page.evaluate(([a, b, f]) => globalThis.xfText.growth(a, b, f), [reference, sizes, text / 100])));
   return { sizes, found };
@@ -99,6 +111,8 @@ export function setText({ percent, wide }) {
     const style = document.createElement("style");
     style.textContent = '* { font-family: "DejaVu Sans", Verdana, sans-serif !important }';
     document.head.append(style);
+    // It stands in for a device's own font, so checkText does not ask for the shared one here.
+    document.documentElement.dataset.wideFace = "";
   });
 }
 /** What the server does to every request the page sends. */

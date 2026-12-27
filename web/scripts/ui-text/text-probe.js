@@ -1,4 +1,4 @@
-// xantform · text and control probe for web surfaces (rules T-1, T-4 to T-7, A-3, A-4, L-1, L-5, L-7 and L-12 of ../UI_STANDARD.md).
+// xantform · text and control probe for web surfaces (rules T-1, T-3 to T-7, A-3, A-4, L-1, L-5, L-7 and L-12 of ../UI_STANDARD.md).
 // Canonical copy: xantic21/henning-hub, docs/brand/xantform/ui/text-probe.js. A product copies this file unchanged into its
 // browser suite. No network, no dependency, no change to the page except scrolling in covered().
 //
@@ -7,8 +7,11 @@
 //   await page.evaluate(() => xfText.sizes())        {path: {size, text}}; take it at 100 % and at 150 or 200 %
 //   await page.evaluate(([a, b, f]) => xfText.growth(a, b, f), [at100, at200, 2])
 //   await page.evaluate(() => xfText.covered())      text that a fixed bar hides even at the end of the page
+//   await page.evaluate(() => xfText.font())         the shared font: its file is loaded, every own text and control uses it, and
+//                                                    every own character is in it (T-3); call it after document.fonts.ready
 //   xfText.fixtures                                  pages with one deliberate error each; every suite runs them once:
 //                                                    the named rule must be reported, "ok" pages must report nothing
+//   xfText.fontFixtures(url)                         the same for font(); url is the font file of the product as a data: address
 //
 // Text that a person or another service wrote may break inside a very long word. Its element carries data-outside-text.
 // Controls are compared in groups: a tablist, a radiogroup, a group or fieldset of options, the drawn tiles of a navigation, a bar
@@ -535,6 +538,25 @@
   const growth = (small, large, factor) => Object.keys(small).filter((k) => large[k] && large[k].size < small[k].size * factor * 0.98)
     .map((k) => ({rule: 'growth', text: small[k].text, where: k, detail: `${small[k].size} -> ${large[k].size} px, expected ${(small[k].size * factor).toFixed(1)}`}));
 
+  // The shared font (T-3). An installed font of the same name does not count: the page must have loaded the file itself. SHARED holds the
+  // characters of the file (fonts/fonts.json; a central test compares the two). A character that a font of the system draws is allowed only
+  // in a text from outside. A joiner is never drawn and needs none; U+FE0F asks for the emoji font.
+  const SHARED = [[32,126],[160,328],[330,383],[536,539],[710,733],[768,780],[913,929],[931,969],[8208,8231],[8239,8250],[8304,8305],[8308,8334],[8364],[8467],[8470],[8482],[8592,8601],[8617,8618],[8624,8625],[8627,8629],[8634,8635],[8706],[8709,8710],[8719],[8721,8722],[8730],[8734],[8747],[8776],[8800],[8804,8805],[9650,9651],[9654,9655],[9658,9661],[9664,9665],[9668,9671],[9674,9675],[9679],[9733],[9888],[10003]];
+  const has = (ch) => { const c = ch.codePointAt(0); return (/\p{Default_Ignorable_Code_Point}/u.test(ch) && c !== 0xfe0f) || SHARED.some(([a, b = a]) => c >= a && c <= b); };
+  function font({family = 'Inter'} = {}) {
+    const found = [], seen = new Set();
+    const add = (rule, text, el, detail) => { const k = `${rule}|${path(el)}|${detail}`; if (!seen.has(k)) { seen.add(k); found.push({rule, text, where: path(el), detail}); } };
+    const first = (e) => css(e).fontFamily.split(',')[0].trim().replace(/^(['"])(.*)\1$/, '$2');
+    if (![...document.fonts].some((f) => f.family.replace(/^(['"])(.*)\1$/, '$2') === family && f.status === 'loaded')) add('font', '', document.body, `no font file named ${family} is loaded`);
+    for (const w of words()) {
+      if (first(w.el) !== family) add('font', w.text, w.el, `drawn in ${first(w.el)}`);
+      if (!w.el.closest('[data-outside-text]')) for (const c of w.chars) if (!has(c.ch)) add('glyph', w.text, w.el, `${family} has no U+${c.ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
+    }
+    // The browser gives form controls a font of its own unless the page passes its font on.
+    for (const e of document.querySelectorAll('button,input,select,textarea')) if (shown(e) && !readerOnly(e) && !/^(checkbox|radio|range|color|image|hidden)$/.test(e.type) && first(e) !== family) add('font', e.value || e.textContent.trim(), e, `the control uses ${first(e)}`);
+    return found;
+  }
+
   const page = (body, style = '') => `<!doctype html><html lang="de"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:1rem/1.5 sans-serif}h1{font-size:1.5rem;line-height:1.25;margin:0}button,select{font:inherit}${style}</style><body>${body}`;
   const G = 'display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;width:320px';
   const B = (text, style = '', more = '') => `<button ${more} style="min-height:48px;${style}">${text}</button>`;
@@ -757,5 +779,22 @@
     {name: 'title capped before it has grown', rule: 'growth', html: page('<h1>Plan</h1>', 'h1{font-size:min(1.5rem,30px)}')},
     {name: 'text in fixed pixels', rule: 'growth', html: page('<p style="font-size:16px">Plan</p>')},
   ].flatMap(({each, ...f}) => (each ? f.html.map((html, i) => ({...f, name: `${f.name} (${i + 1})`, html})) : [f]));
-  globalThis.xfText = {check, sizes, growth, covered, fixtures};
+  const fontFixtures = (url) => {
+    const inter = (body, style = '', src = url, family = 'Inter') => page(body, `@font-face{font-family:Inter;src:url("${src}")}body,button,input,select,textarea{font-family:${family},sans-serif}${style}`);
+    const all = '<h1>Plan der Woche</h1><p>Öl, Maß, 3\u00a0–\u00a05\u00a0km ≥ 2 → Größe</p><button>Sichern</button><input value="Bohne"><select><option>Phase</option></select>';
+    return [
+      {name: 'every text in the shared font', rule: 'ok', html: inter(all)},
+      {name: 'outside text with a character that the file lacks, a checkbox', rule: 'ok', html: inter('<p data-outside-text>日本 🏁 Lauf</p><label><input type="checkbox"> Ton</label>')},
+      {name: 'system font', rule: 'font', html: inter(all, '', url, 'system-ui')},
+      {name: 'font file missing', rule: 'font', html: inter(all, '', 'data:font/woff2;base64,AAAA')},
+      {name: 'one heading in another font', rule: 'font', html: inter(`${all}<h2>Heute</h2>`, 'h2{font-family:Georgia}')},
+      {name: 'identifier in another font', rule: 'font', html: inter(`${all}<code>86ac173c</code>`)},
+      {name: 'text from outside in another font', rule: 'font', html: inter(`${all}<p data-outside-text style="font-family:Arial">Lauf</p>`)},
+      {name: 'field with the font of the browser', rule: 'font', html: inter(`${all}<input value="Mahlgrad" style="font:menu">`)},
+      {name: 'own mark that the file lacks', rule: 'glyph', html: inter(`${all}<p>Heute ✕</p>`)},
+      {name: 'own mark as an emoji', rule: 'glyph', html: inter(`${all}<p>Achtung ⚠\ufe0f</p>`)},
+      {name: 'range with a word joiner', rule: 'ok', html: inter('<p>3–\u20605 km</p>')},
+    ];
+  };
+  globalThis.xfText = {check, sizes, growth, covered, font, fixtures, fontFixtures};
 })();

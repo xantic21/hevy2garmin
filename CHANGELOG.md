@@ -41,6 +41,7 @@ phone app, its logo, its footer link to soma and its npm release workflow.
 
 ### Changed
 
+- The dashboard is set in Inter throughout, served by the dashboard itself (43 KB, once per browser); no font comes from another server.
 - Dependencies are on their newest compatible minor and patch releases (among them Next.js 16.5 and React 19.3). vitest 5 and libsodium-wrappers 0.9 are taken; the reasons for the other major releases are in `docs/STRICT_OPERATIONS.md` §10.
 - No word is divided or cut at any screen width or text size: headings wrap between words, titles follow the portfolio type scale, identifiers to copy scroll on one line, and examples moved from placeholders into hint lines. A probe over every page without a database and over the rehearsed pages checks this.
 

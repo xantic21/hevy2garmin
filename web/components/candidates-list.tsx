@@ -78,7 +78,7 @@ export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
           <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
-          <div className="mt-0.5 whitespace-nowrap text-xs text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
+          <div className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => run(false)} disabled={busy !== null} className={btn}>

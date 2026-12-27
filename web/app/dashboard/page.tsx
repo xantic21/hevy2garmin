@@ -247,7 +247,7 @@ function StatCard({
   return (
     <div className="rounded-xl bg-surface-elevated border border-border p-4">
       <div className="break-words text-xs text-text-muted">{label}</div>
-      <div className={`mt-1 text-3xl font-bold ${accent}`}>{value}</div>
+      <div className={`mt-1 text-3xl font-bold tabular-nums ${accent}`}>{value}</div>
     </div>
   );
 }
@@ -401,7 +401,7 @@ export default async function DashboardPage() {
                   <div className="break-words text-sm font-medium text-text" data-user-title>
                     {w.title || t.untitled}
                   </div>
-                  <div className="mt-0.5 text-xs text-text-muted">
+                  <div className="mt-0.5 text-xs tabular-nums text-text-muted">
                     {date(w.synced_at)}
                     {w.calories > 0 && <span>&nbsp;· {t.kcal(num(w.calories))}</span>}
                     {w.avg_hr != null && <span>&nbsp;· {t.bpmAvg(num(w.avg_hr))}</span>}
@@ -427,7 +427,7 @@ export default async function DashboardPage() {
           <ul aria-label={t.syncLog} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[48rem]:hidden">
             {data.syncLog.map((entry) => (
               <li key={entry.id} className="px-3 py-3">
-                <div className="text-text-secondary">{date(entry.time)}</div>
+                <div className="tabular-nums text-text-secondary">{date(entry.time)}</div>
                 <div className="text-text-muted">{syncTriggerLabel(entry.trigger, language)}</div>
                 <dl className="mt-1 flex flex-wrap gap-x-4">
                   {([[t.synced, entry.synced, "text-success"], [t.skipped, entry.skipped, "text-text-muted"], [t.failed, entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
@@ -456,7 +456,7 @@ export default async function DashboardPage() {
               <tbody className="divide-y divide-border">
                 {data.syncLog.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-4 py-2 text-text-secondary">{date(entry.time)}</td>
+                    <td className="px-4 py-2 tabular-nums text-text-secondary">{date(entry.time)}</td>
                     <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger, language)}</td>
                     <td className="px-4 py-2 text-right text-success">{num(entry.synced)}</td>
                     <td className="px-4 py-2 text-right text-text-muted">{num(entry.skipped)}</td>

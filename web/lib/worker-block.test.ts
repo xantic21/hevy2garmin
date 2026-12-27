@@ -176,12 +176,12 @@ describe("the browser-side CSP header", () => {
       expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(true));
     }
     expect(DIRECT_LOGIN_CSP).toBe("connect-src 'self'; form-action 'self'");
-    expect(contentSecurityPolicy(true)).toBe("frame-ancestors 'self'; connect-src 'self'; form-action 'self'");
+    expect(contentSecurityPolicy(true)).toBe("frame-ancestors 'self'; font-src 'self'; connect-src 'self'; form-action 'self'");
   });
 
-  it("keeps only the frame rule while the flag is off, so the Worker path is unchanged", async () => {
+  it("keeps only the frame and font rules while the flag is off, so the Worker path is unchanged", async () => {
     const res = await proxy(new NextRequest("http://h/login"));
-    expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'self'");
+    expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'self'; font-src 'self'");
   });
 });
 

@@ -294,7 +294,7 @@ describe("matching rules strict mode does not use (audit H-26)", () => {
   const props = { autoSyncEnabled: false, autoSyncInterval: 120, hrFusionEnabled: true, mergeWatchStrategy: "merge", mergeMode: true, descriptionEnabled: true, mergeActivityTypes: [] };
   it.each([[true, true], [false, false]])("strict %s: locked %s", async (isStrict, locked) => {
     const draw = () => render(SettingsForm, { ...props, strict: isStrict } as unknown as Parameters<typeof SettingsForm>[0]);
-    await press(draw(), `▸\u00a0${settings.en.advanced}`);
+    await press(draw(), settings.en.advanced);
     const rules = all(draw()).find((el) => el.type === "fieldset" && all(el).some((x) => x.props.id === "sf-overlap"))!;
     expect(Boolean(rules.props.disabled)).toBe(locked);
   });

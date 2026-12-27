@@ -1,6 +1,7 @@
 "use client";
 
 import { Identifier } from "@/components/identifiers";
+import { FoldArrow } from "@/components/fold-arrow";
 import { withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -307,10 +308,10 @@ export function SettingsForm(p: Props) {
         {showCalc && (
           <div className="mt-2 rounded-lg border border-border bg-surface p-3 text-xs text-text-secondary">
             <p>{t.caloriesIntro}</p>
-            <p className="my-1 font-mono text-xs break-words text-text">
+            <p className="my-1 text-xs break-words text-text">
               {t.caloriesMale}
             </p>
-            <p className="font-mono text-xs break-words text-text">
+            <p className="text-xs break-words text-text">
               {t.caloriesFemale}
             </p>
             <p className="mt-1">{t.caloriesInputs}</p>
@@ -345,8 +346,9 @@ export function SettingsForm(p: Props) {
 
       {/* Advanced */}
       <div>
-        <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="oui-button oui-button-text">
-          {`${showAdvanced ? "▾" : "▸"}\u00a0${t.advanced}`}
+        <button type="button" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)} className="oui-button oui-button-text gap-1">
+          <FoldArrow className={showAdvanced ? "rotate-90" : ""} />
+          {t.advanced}
         </button>
         {showAdvanced && (
           <div className="mt-3 space-y-4">

@@ -118,7 +118,7 @@ export function UnmappedRow({
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-full min-w-0">
           <div className="break-words text-sm font-medium text-text" data-user-title>{item.name}</div>
-          <div className="text-xs text-text-muted">{t.inRecent(formatDisplayNumber(item.count, language))}</div>
+          <div className="text-xs tabular-nums text-text-muted">{t.inRecent(formatDisplayNumber(item.count, language))}</div>
         </div>
         <select
           value={category}
