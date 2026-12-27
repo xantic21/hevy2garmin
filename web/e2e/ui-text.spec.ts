@@ -131,6 +131,21 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
       await context.close();
     }
   }
+  // Audit H-18: a wide font at real 200 % on an upright phone; the bar takes at most a quarter.
+  for (const locale of ["de-DE", "en-US"]) {
+    for (const [width, height] of [[360, 740], [600, 740]]) {
+      const context = await large.newContext({ baseURL, locale, viewport: { width, height } });
+      expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+      await context.addInitScript(setText, { percent: 100, wide: true });
+      const page = await context.newPage();
+      await page.goto("/dashboard", { waitUntil: "networkidle" });
+      const tall = await page.locator("nav").evaluateAll((navs) =>
+        navs.map((nav) => Math.round(nav.getBoundingClientRect().height)).filter((h) => h > 0),
+      );
+      for (const h of tall) if (h > height / 4) found.push(`${locale} ${width}x${height}@200 wide: the bar is ${h}px of ${height}`);
+      await context.close();
+    }
+  }
   await large.close();
   expect(found).toEqual([]);
 });
