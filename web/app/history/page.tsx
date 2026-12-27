@@ -5,14 +5,19 @@ import { ifNoTable } from "@/lib/missing-table";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoHistory } from "@/lib/demo-data";
-import { resyncedLabel } from "@/lib/resynced";
+import { resyncedDate } from "@/lib/resynced";
 import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { ledgerStatusClass, ledgerStatusLabel } from "@/lib/status-labels";
+import { requestLanguage } from "@/lib/i18n/server";
+import { training } from "@/lib/i18n/training";
+import type { Language } from "@/lib/language";
 
 import { connection } from "next/server";
 
-export const metadata: Metadata = { title: "Sync history" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: training[await requestLanguage()].historyTitle };
+}
 
 // Self-hosted, this reads Postgres per request and renders dynamically. The public
 // demo has no database and serves fixed sample data, so it prerenders as a static
@@ -91,12 +96,13 @@ async function loadHistory(): Promise<HistoryData> {
 }
 
 /** When a resync last rewrote the row, on its own line under the sync date. */
-function ResyncedNote({ at, timeZone }: { at: string | null; timeZone: string | null | undefined }) {
-  const label = resyncedLabel(at, (v) => formatDate(v, timeZone, "dateTimeYear"));
+function ResyncedNote({ at, timeZone, language }: { at: string | null; timeZone: string | null | undefined; language: Language }) {
+  const when = resyncedDate(at);
+  const label = when ? training[language].resynced(formatDate(when, timeZone, "dateTimeYear", "—", language)) : null;
   return label ? <div className="text-xs">{label}</div> : null;
 }
 
-function StatusPill({ status, syncMethod }: { status: string; syncMethod?: string | null }) {
+function StatusPill({ status, syncMethod, language }: { status: string; syncMethod?: string | null; language: Language }) {
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${ledgerStatusClass(status)}`}>
       <svg
@@ -112,7 +118,7 @@ function StatusPill({ status, syncMethod }: { status: string; syncMethod?: strin
       >
         <polyline points="20 6 9 17 4 12" />
       </svg>
-      {ledgerStatusLabel(status, syncMethod)}
+      {ledgerStatusLabel(status, syncMethod, language)}
     </span>
   );
 }
@@ -120,21 +126,23 @@ function StatusPill({ status, syncMethod }: { status: string; syncMethod?: strin
 export default async function HistoryPage() {
   if (!demoMode()) await connection();
   const data = await loadHistory();
-  if (data.dbDown) return <DatabaseDownPage title="Sync history" />;
+  const language = await requestLanguage();
+  const t = training[language];
+  if (data.dbDown) return <DatabaseDownPage title={t.historyTitle} />;
 
   return (
     <main className="oui-page max-w-5xl">
       <header className="mb-6">
-        <h1 className="oui-title">Sync history</h1>
+        <h1 className="oui-title">{t.historyTitle}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          {data.total} {data.total === 1 ? "workout" : "workouts"} resolved
-          {data.total > LIMIT && <span>&nbsp;· showing the {LIMIT} most recent</span>}
+          {t.resolved(data.total)}
+          {data.total > LIMIT && <span>&nbsp;· {t.showingRecent(LIMIT)}</span>}
         </p>
       </header>
 
       {!data.dbConfigured && (
         <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
-          No database is configured (DATABASE_URL is unset). Showing empty state.
+          {t.noDatabase}
         </div>
       )}
 
@@ -156,38 +164,64 @@ export default async function HistoryPage() {
             <polyline points="12 7 12 12 15 14" />
           </svg>
           <p className="text-sm font-medium text-text-secondary">
-            No workouts synced yet.
+            {t.noWorkoutsSynced}
           </p>
           <p className="mt-1 text-xs text-text-muted">
-            Go to{" "}
+            {t.goTo}{" "}
             <Link href="/workouts" className="text-teal underline">
-              Workouts
+              {t.workoutsTitle}
             </Link>{" "}
-            and click Sync.
+            {t.andClickSync}
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-surface-elevated" tabIndex={0} role="region" aria-label="Sync history">
+        <div className="@container">
+        {/* A narrow box lists the workouts: six columns do not fit there. */}
+        <ul aria-label={t.historyTitle} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[52rem]:hidden">
+          {data.rows.map((r) => (
+            <li key={r.hevy_id} className="px-3 py-3">
+              <div className="font-medium text-text" data-user-title>
+                {r.title || t.untitledWorkout}
+              </div>
+              <div className="tabular-nums text-text-muted">
+                {formatDate(r.synced_at, data.timeZone, "dateTimeYear", "—", language)}
+                <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} language={language} />
+              </div>
+              <dl className="mt-1 flex flex-wrap gap-x-4">
+                {([[t.colCalories, r.calories], [t.colAvgHr, r.avg_hr], [t.colGarminId, r.garmin_activity_id]] as const).map(([name, value]) => (
+                  <div key={name} className="flex flex-wrap gap-x-[0.3em]">
+                    <dt className="text-text-muted">{name}</dt>
+                    <dd className="tabular-nums text-text-secondary">{value ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-1">
+                <StatusPill status={r.status} syncMethod={r.sync_method} language={language} />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-xl border border-border bg-surface-elevated @[52rem]:block" tabIndex={0} role="region" aria-label={t.historyTitle}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-text-muted">
-                <th className="px-4 py-2 font-medium">Synced</th>
-                <th className="px-4 py-2 font-medium">Title</th>
-                <th className="px-4 py-2 text-right font-medium">Calories</th>
-                <th className="px-4 py-2 text-right font-medium">Avg HR</th>
-                <th className="px-4 py-2 font-medium">Garmin ID</th>
-                <th className="px-4 py-2 font-medium">Status</th>
+                <th className="whitespace-nowrap px-4 py-2 font-medium">{t.colSynced}</th>
+                <th className="px-4 py-2 font-medium">{t.colTitle}</th>
+                <th className="px-4 py-2 text-right font-medium">{t.colCalories}</th>
+                <th className="whitespace-nowrap px-4 py-2 text-right font-medium">{t.colAvgHr}</th>
+                <th className="whitespace-nowrap px-4 py-2 font-medium">{t.colGarminId}</th>
+                <th className="px-4 py-2 font-medium">{t.colStatus}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {data.rows.map((r) => (
                 <tr key={r.hevy_id}>
                   <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-muted">
-                    {formatDate(r.synced_at, data.timeZone, "dateTimeYear")}
-                    <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} />
+                    {formatDate(r.synced_at, data.timeZone, "dateTimeYear", "—", language)}
+                    <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} language={language} />
                   </td>
                   <td className="px-4 py-2 font-medium text-text" data-user-title>
-                    {r.title || "Untitled workout"}
+                    {r.title || t.untitledWorkout}
                   </td>
                   <td className="px-4 py-2 text-right tabular-nums text-text-secondary">
                     {r.calories ?? "—"}
@@ -199,12 +233,13 @@ export default async function HistoryPage() {
                     {r.garmin_activity_id ?? "—"}
                   </td>
                   <td className="px-4 py-2">
-                    <StatusPill status={r.status} syncMethod={r.sync_method} />
+                    <StatusPill status={r.status} syncMethod={r.sync_method} language={language} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
     </main>

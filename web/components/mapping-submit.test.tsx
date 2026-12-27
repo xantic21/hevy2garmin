@@ -16,6 +16,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {}, refresh: () => {} }),
 }));
 
+// No renderer here, so no context: the components are called as plain functions.
+vi.mock("@/components/language-provider", () => ({ useLanguage: () => "en" }));
+
 import { MappingFields } from "./mapping-form";
 import { UnmappedRow } from "./unmapped-card";
 

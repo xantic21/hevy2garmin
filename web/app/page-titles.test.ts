@@ -38,15 +38,19 @@ describe("page titles", () => {
   it.each(titled)("%s exports a title that matches its heading", (rel) => {
     const text = readFileSync(path.join(APP, rel), "utf8");
     const title = /export const metadata: Metadata = \{ title: "([^"]+)" \};/.exec(text)?.[1];
-    expect(title, "export const metadata: Metadata = { title: \"…\" }").toBeTruthy();
-    expect(text).toContain(`<h1 className="oui-title">${title}</h1>`);
+    if (title) return expect(text).toContain(`<h1 className="oui-title">${title}</h1>`);
+    // A bilingual page takes the title and the heading from the same catalog entry.
+    const key = /return \{ title: \w+\[await requestLanguage\(\)\]\.(\w+) \};/.exec(text)?.[1];
+    expect(key, "generateMetadata returning the catalog title").toBeTruthy();
+    expect(text).toContain(`<h1 className="oui-title">{t.${key}}</h1>`);
   });
 
   it("the global error page, which replaces the layout, sets its own title", () => {
-    expect(readFileSync(path.join(APP, "global-error.tsx"), "utf8")).toMatch(/<title>Something went wrong · hevy2garmin<\/title>/);
+    expect(readFileSync(path.join(APP, "global-error.tsx"), "utf8")).toContain("<title>{`${system[language].errorTitle} · hevy2garmin`}</title>");
   });
 
   it("the sign-in page is titled by its layout", () => {
-    expect(readFileSync(path.join(APP, "login", "layout.tsx"), "utf8")).toMatch(/export const metadata: Metadata = \{ title: "Sign in" \};/);
+    expect(readFileSync(path.join(APP, "login", "layout.tsx"), "utf8")).toMatch(/return \{ title: access\[await requestLanguage\(\)\]\.loginTitle \};/);
+    expect(readFileSync(path.join(APP, "login", "page.tsx"), "utf8")).toContain(`<h1 className="oui-title mb-1">{t.loginTitle}</h1>`);
   });
 });

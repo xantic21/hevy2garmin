@@ -86,6 +86,10 @@ describe("demo mode renders every data page with no database", () => {
     expect(html).toContain("garmin");
     expect(html).toContain("hevy");
     expect(html).not.toContain("No database is configured");
+    // Both representations use the same synthetic connection data; responsive CSS exposes one.
+    expect(html).toContain('<ul class="space-y-3 sm:hidden" aria-label="Platform connections"');
+    expect(html).toContain('sm:block" tabindex="0" role="region" aria-label="Platform connections"');
+    expect(html).toContain("<dl");
   });
 
   it("setup reads as connected", async () => {

@@ -40,8 +40,9 @@ const TEXT = ["text", "text-secondary", "text-muted", "text-faint", "teal", "suc
 const PAIRS: [string, string][] = [
   ["on-accent", "teal"],
   ["on-accent", "teal-light"],
-  ["teal", "teal-bg"],
-  ["teal", "teal-hover"],
+  // C-7: text on the accent container is "on container", never the accent itself.
+  ["on-teal-bg", "teal-bg"],
+  ["on-teal-bg", "teal-hover"],
   ["success", "success-bg"],
   ["warning", "warning-bg"],
   ["warning", "warm-bg"],
@@ -154,6 +155,27 @@ describe("every bordered form field uses the input-border token", () => {
     expect(fieldBorderViolations('<textarea onChange={(e) => x(e)} className="border border-border" />')).toHaveLength(1);
     expect(fieldBorderViolations("<input className={cn(a, b)} />")).toEqual(["unreadable className: <input className={cn(a, b)} />"]);
     expect(fieldBorderViolations("<input className={`${missing} border`} />")).toHaveLength(1);
+  });
+});
+
+describe("the accent container carries its own text colour (C-7)", () => {
+  /** One class list (a quoted string or one branch of a template) with the accent's container and the accent as text. */
+  const clash = (code: string) =>
+    (code.match(/"[^"\n]*"/g) ?? []).filter((s) => /\bbg-teal(-bg|\/\d+)(?![\w-])/.test(s) && /(^|[\s"])text-teal(?![\w/-])/.test(s));
+
+  it.each(["app", "components"].flatMap((d) => sources(path.join(ROOT, d))).map((f) => [path.relative(ROOT, f), f]))("%s", (_rel, file) => {
+    expect(clash(readFileSync(file, "utf8"))).toEqual([]);
+  });
+
+  it("the tonal button too", () => {
+    const rule = /\.oui-button-tonal \{[^}]*\}/.exec(CSS)?.[0] ?? "";
+    expect(rule).toContain("color: var(--color-on-teal-bg)");
+  });
+
+  it("the rule flags the pair and accepts the right one", () => {
+    expect(clash('className="rounded bg-teal-bg text-teal"')).toHaveLength(1);
+    expect(clash('"bg-teal/15 px-1 text-teal"')).toHaveLength(1);
+    expect(clash('"bg-teal-bg text-on-teal-bg" + "text-teal hover:underline" + "bg-teal text-on-accent"')).toEqual([]);
   });
 });
 

@@ -6,12 +6,16 @@
  * that, formatted with the page's own date format, or null when the row was
  * never resynced or the value is not a date: nothing beats "resynced —".
  */
+export function resyncedDate(resyncedAt: string | Date | null | undefined): string | null {
+  if (!resyncedAt) return null;
+  const d = resyncedAt instanceof Date ? resyncedAt : new Date(resyncedAt);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 export function resyncedLabel(
   resyncedAt: string | Date | null | undefined,
   fmtDate: (value: string) => string,
 ): string | null {
-  if (!resyncedAt) return null;
-  const d = resyncedAt instanceof Date ? resyncedAt : new Date(resyncedAt);
-  if (Number.isNaN(d.getTime())) return null;
-  return `resynced ${fmtDate(d.toISOString())}`;
+  const at = resyncedDate(resyncedAt);
+  return at ? `resynced ${fmtDate(at)}` : null;
 }

@@ -5,7 +5,7 @@
  * server (UTC on Vercel) and the browser (the user's own zone and locale) wrote
  * the same instant differently: wrong times on the server-rendered pages, and a
  * hydration mismatch where a client component re-rendered them. Every date now
- * goes through here, with a fixed locale and an explicit zone: the timezone
+ * goes through here, with a selected locale and an explicit zone: the timezone
  * saved in the user's profile, or UTC (labelled as such) when none is saved.
  * The server and the browser therefore produce the same text for the same
  * instant. Server pages read the zone with `loadUserTimeZone` and pass it to
@@ -16,8 +16,9 @@
  * enough to make a server and a browser disagree again.
  */
 import { normaliseTimeZone } from "./timezone";
+import { DEFAULT_LANGUAGE, DISPLAY_LOCALE, type Language } from "./language";
 
-/** Every date is written in this locale, on the server and in the browser alike. */
+/** English compatibility default; callers pass the same chosen language on server and browser. */
 export const DATE_LOCALE = "en-US";
 /** The zone used when the profile has no valid timezone. */
 export const FALLBACK_TIME_ZONE = "UTC";
@@ -49,17 +50,27 @@ export function formatDate(
   timeZone: string | null | undefined,
   style: DateStyle = "dateTime",
   empty = "—",
+  language: Language = DEFAULT_LANGUAGE,
 ): string {
   if (value === null || value === undefined || value === "") return empty;
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return empty;
   const zone = displayTimeZone(timeZone);
-  const key = `${style}|${zone}`;
+  const key = `${language}|${style}|${zone}`;
   let f = formatters.get(key);
   if (!f) {
     const labelZone = zone === FALLBACK_TIME_ZONE && style !== "date";
-    f = new Intl.DateTimeFormat(DATE_LOCALE, { ...STYLES[style], timeZone: zone, ...(labelZone ? { timeZoneName: "short" } : {}) });
+    const options: Intl.DateTimeFormatOptions = language === "de"
+      ? { ...STYLES[style], month: "2-digit", day: "2-digit" }
+      : STYLES[style];
+    f = new Intl.DateTimeFormat(DISPLAY_LOCALE[language], { ...options, timeZone: zone, ...(labelZone ? { timeZoneName: "short" } : {}) });
     formatters.set(key, f);
   }
-  return f.format(d);
+  // The day stays on its month's line.
+  if (language === "en") return f.format(d).replace(/^([A-Z][a-z]{2}) (?=\d)/, "$1\u00a0");
+  // Explicit parts follow the German date convention with deterministic punctuation.
+  const parts = Object.fromEntries(f.formatToParts(d).map(({ type, value }) => [type, value]));
+  const day = `${parts.day}.${parts.month}.${style === "dateTime" ? "" : parts.year}`;
+  if (style === "date") return day;
+  return `${day}, ${parts.hour}:${parts.minute}${zone === FALLBACK_TIME_ZONE ? " UTC" : ""}`;
 }

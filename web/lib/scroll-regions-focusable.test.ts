@@ -71,7 +71,7 @@ export function violations(text: string): string[] {
   for (const tag of tags) {
     if (!tag.includes("tabIndex={0}")) out.push(`no tabIndex={0}: ${tag}`);
     if (!tag.includes('role="region"')) out.push(`no role="region": ${tag}`);
-    if (!/aria-label="[^"]+"/.test(tag)) out.push(`no aria-label: ${tag}`);
+    if (!/\baria-label=(?:"[^"]+"|\{[^}]+\})/.test(tag)) out.push(`no aria-label: ${tag}`);
   }
   return out;
 }

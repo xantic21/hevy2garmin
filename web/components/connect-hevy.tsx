@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useLanguage } from "@/components/language-provider";
+import { access } from "@/lib/i18n/access";
+import { serverMessage } from "@/lib/i18n/server-messages";
 
 /**
  * Connect-Hevy form for the setup page. Sends the entered API key to
@@ -10,6 +13,8 @@ import { withBasePath } from "@/lib/base-path";
  * valid, stores it. The key is never echoed back — on success the field clears.
  */
 export function ConnectHevy({ connected }: { connected: boolean }) {
+  const language = useLanguage();
+  const t = access[language];
   const router = useRouter();
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,7 +27,7 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
     setOkMsg(null);
     const trimmed = key.trim();
     if (!trimmed) {
-      setError("Enter your Hevy API key.");
+      setError(t.enterHevyKey);
       return;
     }
     setBusy(true);
@@ -39,16 +44,14 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
         error?: string;
       };
       if (!res.ok || !d.ok) {
-        setError(d.error ?? `Request failed (${res.status}).`);
+        setError(d.error ? serverMessage(d.error, language) : t.requestFailed(res.status));
         return;
       }
       setKey("");
-      setOkMsg(
-        `Connected\u00a0— Hevy reports ${d.workout_count ?? 0} workout${d.workout_count === 1 ? "" : "s"}.`,
-      );
+      setOkMsg(t.hevyReports(d.workout_count ?? 0));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(false);
     }
@@ -57,12 +60,10 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-xs text-text-muted">
-        {connected
-          ? "Hevy is connected. Enter a new key to replace it."
-          : "Paste your Hevy API key. Find it in the Hevy app under Settings → API."}
+        {connected ? t.hevyConnected : t.hevyPaste}
       </p>
       <label className="block text-sm font-semibold text-text">
-        Hevy API key
+        {t.hevyKey}
         <input
         type="password"
         autoComplete="off"
@@ -77,7 +78,7 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
           disabled={busy}
           className="oui-button oui-button-primary"
         >
-          {busy ? "Validating…" : "Validate & save"}
+          {busy ? t.validating : t.validateSave}
         </button>
         {okMsg && <span className="text-xs text-success">{okMsg}</span>}
         {error && (
