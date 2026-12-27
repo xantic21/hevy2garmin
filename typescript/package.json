@@ -96,7 +96,7 @@
     "garmin-auth": "0.8.1",
     "pg": "8.23.1",
     "postgres": "3.4.11",
-    "typescript": "^5.6.0",
+    "typescript": "^7.1.2",
     "vitest": "^5.0.3"
   },
   "engines": {
