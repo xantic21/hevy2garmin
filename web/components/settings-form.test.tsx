@@ -36,3 +36,16 @@ describe("SettingsForm: weight units", () => {
     expect(html).not.toContain("kilograms.");
   });
 });
+
+// Audit H-26: what strict mode does not use cannot be edited there.
+describe("SettingsForm in strict mode", () => {
+  it("locks heart-rate fusion, the profile and the matching rules, and offers no Garmin pull", () => {
+    const html = renderToStaticMarkup(<SettingsForm {...props()} strict />);
+    expect(html).not.toContain("Pull from Garmin");
+    expect(html.match(/<fieldset disabled=""/g)?.length).toBeGreaterThan(0);
+    expect(html).not.toContain("resyncs.");
+    expect(html).toMatch(/<input type="checkbox" disabled=""/);
+    const plain = renderToStaticMarkup(<SettingsForm {...props()} />);
+    expect(plain).not.toContain('<fieldset disabled=""');
+  });
+});

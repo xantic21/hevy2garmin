@@ -70,6 +70,7 @@ const en = {
   tokenStored: "Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.",
   autoSync: "Auto-sync",
   /** The two halves stand around the setting's name. */
+  unitStrictHint: "Used for the weights in Garmin workout notes. Save to apply to future syncs.",
   strictAutoBefore: "The owner switches automatic sync on with ",
   strictAutoAfter: " on the server. GitHub Actions sync is never used.",
   serverSchedule: (schedule: string) =>
@@ -219,6 +220,7 @@ const de: typeof en = {
   tokenNeeded: "Ein klassisches Token beginnt mit ghp_ und braucht die Scopes repo und workflow. ",
   tokenStored: "Wird in deiner Datenbank gespeichert, in derselben Zeile, die auch das Python-Dashboard nutzt. Nötig, um den Auto-Sync auf Vercel zu aktivieren.",
   autoSync: "Auto-Sync",
+  unitStrictHint: "Wird für die Gewichte in den Workout-Notizen bei Garmin verwendet. Speichere, damit es bei künftigen Sync-Läufen gilt.",
   strictAutoBefore: "Der Eigentümer schaltet den automatischen Sync mit ",
   strictAutoAfter: " auf dem Server ein. Der Sync über GitHub Actions wird nie verwendet.",
   serverSchedule: (schedule) =>
