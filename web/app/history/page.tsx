@@ -199,9 +199,10 @@ export default async function HistoryPage() {
                 {formatDate(r.synced_at, data.timeZone, "dateTimeYear", "—", language)}
                 <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} language={language} />
               </div>
+              {/* The ID has a line of its own: next to the others it fits or not by a few pixels, and the list would jump when the font arrives. */}
               <dl className="mt-1 flex flex-wrap gap-x-4">
                 {([[t.colCalories, r.calories], [t.colAvgHr, r.avg_hr], [t.colGarminId, r.garmin_activity_id]] as const).map(([name, value]) => (
-                  <div key={name} className="flex flex-wrap gap-x-[0.3em]">
+                  <div key={name} className="flex flex-wrap gap-x-[0.3em] last:basis-full">
                     <dt className="whitespace-nowrap text-text-muted">{name}</dt>
                     <dd className="tabular-nums text-text-secondary">{value ?? "—"}</dd>
                   </div>

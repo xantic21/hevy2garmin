@@ -1,9 +1,13 @@
-/* Inter, the font of every xantform surface (UI_STANDARD.md, T-3). Written by src/build_fonts.py. A product copies this file, the font
-   and OFL.txt unchanged; only the address in url() follows its folders. Request the font with the page:
+/* Inter, the font of every xantform surface (UI_STANDARD.md, T-3). Written by src/build_fonts.py. A product copies the font and
+   OFL.txt unchanged and uses these rules as they are; only the address in url() follows its folders. The hash in fonts.json is that
+   of this file, before the address is changed. Request the font with the page:
    <link rel="preload" href="Inter.woff2" as="font" type="font/woff2" crossorigin> */
 @font-face{font-family:Inter;src:url("Inter.woff2") format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
-/* The system font in the width and height of Inter, so that nothing jumps when the file arrives. */
-@font-face{font-family:"Inter fallback";src:local("Roboto"),local("Arial"),local("Liberation Sans");size-adjust:106.76%;ascent-override:90.74%;descent-override:22.62%;line-gap-override:0%}
-:root{--xf-font:Inter,"Inter fallback",system-ui,sans-serif}
+/* The system font in the width and height of Inter, regular and bold, so that lines keep their length when the file arrives. */
+@font-face{font-family:"Inter fallback Roboto";src:local("Roboto");font-weight:400 500;size-adjust:107.20%;ascent-override:90.37%;descent-override:22.53%;line-gap-override:0%}
+@font-face{font-family:"Inter fallback Roboto";src:local("Roboto Bold"),local("Roboto");font-weight:600 700;size-adjust:108.14%;ascent-override:89.58%;descent-override:22.33%;line-gap-override:0%}
+@font-face{font-family:"Inter fallback Arial";src:local("Arial"),local("Liberation Sans");font-weight:400 500;size-adjust:106.23%;ascent-override:91.19%;descent-override:22.73%;line-gap-override:0%}
+@font-face{font-family:"Inter fallback Arial";src:local("Arial Bold"),local("Liberation Sans Bold");font-weight:600 700;size-adjust:101.24%;ascent-override:95.69%;descent-override:23.85%;line-gap-override:0%}
+:root{--xf-font:Inter,"Inter fallback Roboto","Inter fallback Arial",system-ui,sans-serif}
 /* Digits of equal width for times, tables, key figures and every value that changes in place. */
 .xf-num{font-variant-numeric:tabular-nums}

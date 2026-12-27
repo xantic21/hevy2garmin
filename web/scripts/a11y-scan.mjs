@@ -29,7 +29,7 @@ import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
 import { writesWaiting } from "./writes-waiting.mjs";
 import { selectsCentred, tablesReachable } from "./layout-checks.mjs";
-import { checkFixtures, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
+import { checkFixtures, checkLateFont, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -242,10 +242,13 @@ async function textMatrix(browser, locale) {
   const states = await checkStates(browser, base, session, pages, locale);
   if (states.views) console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
+  const late = await checkLateFont(browser, base, session, pages, locale);
+  console.log(late.found.length ? `FAIL  ${locale} late font: ${late.found.length} finding(s)` : `PASS  ${locale} late font: readable before it, no jump when it arrives (${late.views} views)`);
+  for (const line of late.found) console.log(`        ${line}`);
   report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
   console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
   for (const [id, at] of [...found].sort()) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
-  return found.size + fixtures.failed.length + states.found.length;
+  return found.size + fixtures.failed.length + states.found.length + late.found.length;
 }
 
 const report = { target: base, at: new Date().toISOString(), axe: axeVersion(), results: {}, incomplete: {} };
