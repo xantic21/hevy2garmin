@@ -595,7 +595,7 @@ M = [
     ),
     (
         "N10 go-live notice hides a missing first sync",
-        "web/components/strict-panel.tsx",
+        "web/lib/go-live-steps.ts",
         "  if (!s.firstSyncVerified) steps.push(t.stepFirstSync);",
         "",
         ("web", ["npx", "vitest", "run", "components/strict-panel-golive.test.ts"]),
@@ -1030,10 +1030,52 @@ M = [
         "AND value->>'enabled' = 'true' OR true)",
         web("lib/workout-sets.db.test.ts", project="upstream"),
     ),
+    (
+        "H12a the runtime serves on Vercel without a clear VERCEL_ENV",
+        "web/lib/deploy-quarantine.ts",
+        '  if (onVercel && vercelEnv !== "production" && vercelEnv !== "preview") {',
+        "  if (false) {",
+        ("web", ["npx", "vitest", "run", "deploy-quarantine.test.ts"]),
+    ),
+    (
+        "H12b next.config builds on Vercel without a clear VERCEL_ENV",
+        "web/next.config.ts",
+        "  if (onVercel && !allowed) {",
+        "  if (vercelEnv && !allowed) {",
+        ("web", ["npx", "vitest", "run", "deploy-quarantine.test.ts"]),
+    ),
+    (
+        "H12c the build gate lets an unclear Vercel build through",
+        "web/scripts/go-deploy.mjs",
+        '      need(!onVercel || vercelEnv === "production" || vercelEnv === "preview",',
+        '      need(true || vercelEnv === "preview",',
+        ("web", ["npx", "vitest", "run", "go-deploy.test.ts"]),
+    ),
+    (
+        "GD1 the call stops checking the other push runs",
+        "web/scripts/go-deploy.mjs",
+        "  for (const run of await requireGreenCI(commit, get)) requireGreenRun(run, commit);",
+        "  await requireGreenCI(commit, get);",
+        ("web", ["npx", "vitest", "run", "go-deploy.test.ts"]),
+    ),
 ]
 
 
+def missing_targets() -> list[str]:
+    """Controls whose target text no longer stands exactly once: they would test nothing."""
+    out = []
+    for name, f, old, _new, _cmd in M:
+        with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
+            if fh.read().count(old) != 1:
+                out.append(f"{name}: {f}")
+    return out
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--targets"]:
+        missing = missing_targets()
+        print("\n".join(missing) or f"all {len(M)} controls find their target")
+        return 1 if missing else 0
     if not ENV.get("TEST_DATABASE_URL"):
         print("TEST_DATABASE_URL is required", file=sys.stderr)
         return 2

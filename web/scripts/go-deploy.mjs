@@ -148,7 +148,11 @@ export async function main(args, { env = process.env, get, stamp } = {}) {
   try {
     if (args[0] === "build") {
       // Previews and builds outside Vercel are decided by the deployment quarantine.
-      if ((env.VERCEL_ENV ?? "").trim() !== "production") return 0;
+      const vercelEnv = (env.VERCEL_ENV ?? "").trim();
+      // Audit H-12: a build that looks like Vercel must say which of the two it is.
+      const onVercel = Object.keys(env).some((k) => k.startsWith("VERCEL") && (env[k] ?? "").trim() !== "");
+      need(!onVercel || vercelEnv === "production" || vercelEnv === "preview", "a Vercel build whose VERCEL_ENV is neither production nor preview");
+      if (vercelEnv !== "production") return 0;
       const commit = env.VERCEL_GIT_COMMIT_SHA ?? "";
       const go = await checkBuild(commit, get ?? anonymous);
       (stamp ?? writeStamp)(commit);

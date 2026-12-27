@@ -323,6 +323,9 @@ const EXACT: Record<string, string> = {
     "dieses Deployment ist in Quarantäne: Beim Bauen wurde für seinen Commit kein „GO Deploy“-Kommentar des Eigentümers gefunden",
   "this deployment is quarantined: a production deployment needs the owner's go-live cutover (H2G_PRODUCTION_CUTOVER=approved-by-owner)":
     "dieses Deployment ist in Quarantäne: Ein Produktions-Deployment braucht die Umstellung zum Go-live durch den Eigentümer (H2G_PRODUCTION_CUTOVER=approved-by-owner)",
+  "this deployment is quarantined: it runs on Vercel, but VERCEL_ENV is neither production nor preview":
+    "dieses Deployment ist in Quarantäne: Es läuft auf Vercel, aber VERCEL_ENV ist weder production noch preview",
+  "a Vercel build whose VERCEL_ENV is neither production nor preview": "ein Vercel-Build, dessen VERCEL_ENV weder production noch preview ist",
   "synthetic staging never stores a credential": "synthetisches Staging speichert nie Zugangsdaten",
 
   // set and rest texts (lib/routine-plan.ts)

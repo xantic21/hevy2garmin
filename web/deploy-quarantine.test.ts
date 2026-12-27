@@ -176,3 +176,31 @@ describe("runtime quarantine (re-audit #2: the build gate alone can be bypassed 
     await expect(again.register()).rejects.toThrow(/HEVY_API_KEY/);
   });
 });
+
+describe("on Vercel without a clear VERCEL_ENV (audit H-12)", () => {
+  const unclear: Array<Record<string, string>> = [
+    { VERCEL: "1" },
+    { VERCEL_GIT_COMMIT_SHA: "a".repeat(40) },
+    { VERCEL: "1", VERCEL_ENV: "Production" },
+    { VERCEL: "1", VERCEL_ENV: "staging" },
+    { VERCEL_ENV: "development" },
+  ];
+
+  it.each(unclear)("does not serve: %j", async (env) => {
+    const { quarantineViolation } = await import("./lib/deploy-quarantine");
+    expect(quarantineViolation({ ...env, H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).toMatch(/VERCEL_ENV/);
+  });
+
+  it.each(unclear)("does not build: %j", async (env) => {
+    vi.resetModules();
+    for (const [k, v] of Object.entries({ VERCEL: "", VERCEL_ENV: "", H2G_STAGING: "", H2G_PRODUCTION_CUTOVER: "approved-by-owner", ...env })) vi.stubEnv(k, v);
+    await expect(import("./next.config")).rejects.toThrow(/not approved/);
+    vi.unstubAllEnvs();
+  });
+
+  it("serves outside Vercel as before", async () => {
+    const { quarantineViolation } = await import("./lib/deploy-quarantine");
+    expect(quarantineViolation({})).toBeNull();
+    expect(quarantineViolation({ VERCEL: "" })).toBeNull();
+  });
+});

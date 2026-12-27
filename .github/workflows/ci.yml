@@ -83,6 +83,9 @@ jobs:
       - name: ruff format --check
         run: uvx ruff@0.16.7 format --check .
 
+      - name: Every negative control finds its target
+        run: python3 tools/maintenance/strict_mutations.py --targets
+
   check-postgres:
     name: Tests (Postgres)
     runs-on: ubuntu-latest
@@ -170,23 +173,6 @@ jobs:
       run:
         working-directory: web
 
-    # Exercise the app the way it is deployed. next.config.ts sets
-    # `output: "standalone"` only OFF Vercel, so without VERCEL this whole job
-    # built and served the self-hosting shape rather than the shipping one.
-    #
-    # Job-level on purpose, not per-step. `next start` re-reads next.config.ts,
-    # so setting it on the build alone leaves the server disagreeing with the
-    # build it is serving and printing a standalone warning about a
-    # non-standalone build. `process.env.VERCEL` is also read at RUNTIME by
-    # app/api/toggle-autosync/route.ts, and on Vercel that variable is always
-    # set, so job scope is the production-faithful choice rather than a
-    # convenience. Verified: vitest 213/213 and the smoke pass with it set.
-    #
-    # No coverage is traded: check-fresh-fork-web still builds without VERCEL,
-    # so the standalone path stays covered there.
-    env:
-      VERCEL: "1"
-
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -202,7 +188,7 @@ jobs:
         run: |
           run=true
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" && changed=$(git diff --no-renames --name-only "$BASE" HEAD) && [ -n "$changed" ]; then
-            grep -qvE '^(docs/|tools/|[^/]+\.md$)' <<< "$changed" || run=false
+            grep -qvE '^(docs/|[^/]+\.md$)' <<< "$changed" || run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "reaches a page: $run"
@@ -229,6 +215,17 @@ jobs:
       - name: Lint
         # eslint flat config (#552); `next lint` no longer exists in Next 16. Zero warnings is the gate.
         run: npm run lint -- --max-warnings 0
+
+      - name: Build the way it is deployed (a Vercel preview, synthetic staging)
+        # next.config.ts leaves out `output: "standalone"` on Vercel. A build that carries a
+        # VERCEL marker must also say production or preview (deployment quarantine), so this
+        # is the preview Vercel would build; the run below serves the self-hosted shape.
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          VERCEL: "1"
+          VERCEL_ENV: preview
+          H2G_STAGING: synthetic
+        run: npm run build
 
       - name: Build
         # Routes are force-dynamic, so no real DB is touched at build time.
@@ -512,7 +509,7 @@ jobs:
           TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run --project upstream lib/strict-ledger-store.db.test.ts
           TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run --project strict lib/strict-e2e.db.strict.test.ts lib/strict-duplicate-audit.db.strict.test.ts
           # Review round 2: sealed credentials (vault, token store, rotation) and synthetic staging.
-          TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run --project strict lib/credential-vault.db.strict.test.ts lib/staging.db.strict.test.ts
+          TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run --project strict lib/credential-vault.db.strict.test.ts lib/staging.db.strict.test.ts lib/strict-automatic-record.db.strict.test.ts
 
   check-staging-rehearsal:
     # Gate E rehearsed in CI: the production build in synthetic staging mode
@@ -566,7 +563,7 @@ jobs:
         run: |
           run=true
           if [ -n "$BASE" ] && git fetch -q --depth=1 origin "$BASE" && changed=$(git diff --no-renames --name-only "$BASE" HEAD) && [ -n "$changed" ]; then
-            grep -qvE '^(docs/|tools/|[^/]+\.md$)' <<< "$changed" || run=false
+            grep -qvE '^(docs/|[^/]+\.md$)' <<< "$changed" || run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "reaches a page: $run"

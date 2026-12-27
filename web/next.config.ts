@@ -15,7 +15,9 @@ import type { NextConfig } from "next";
   const cutover = (process.env.H2G_PRODUCTION_CUTOVER ?? "").trim() === "approved-by-owner";
   const legacy = ["H2G_SYNC_MODE", "H2G_LEGACY_UPSTREAM_ACK"].some((k) => (process.env[k] ?? "").trim() !== "");
   const allowed = (vercelEnv === "preview" && staging) || (vercelEnv === "production" && cutover && !staging && !legacy);
-  if (vercelEnv && !allowed) {
+  // Audit H-12: a build that looks like Vercel without saying production or preview is refused too.
+  const onVercel = Object.keys(process.env).some((k) => k.startsWith("VERCEL") && (process.env[k] ?? "").trim() !== "");
+  if (onVercel && !allowed) {
     throw new Error("This Vercel build is not approved: only a synthetic-staging preview, or production after the owner's go-live cutover (H2G_PRODUCTION_CUTOVER)");
   }
 }
