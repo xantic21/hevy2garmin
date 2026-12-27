@@ -69,16 +69,23 @@ test("database-down pages keep whole text", async ({ browser, baseURL }, info) =
  * A low window (a phone held sideways): the bar stands in the page instead of
  * holding the edge, and even there takes at most a third of the height.
  */
-test("a low window keeps the navigation out of the way", async ({ browser, baseURL }, info) => {
+test("a low window keeps the navigation out of the way", async ({ browser, baseURL, playwright }, info) => {
   test.skip(info.project.name !== "desktop", "the runs set their own window sizes");
   test.setTimeout(120_000);
   const found: string[] = [];
+  // Large text as a reader sets it: the browser's own size, which media queries follow.
+  const large = await playwright.chromium.launch({
+    ...info.project.use.launchOptions,
+    args: ["--blink-settings=defaultFontSize=32"],
+  });
   for (const locale of ["de-DE", "en-US"]) {
-    for (const [width, height] of [[568, 320], [640, 360], [768, 480], [768, 600], [839, 480], [840, 480], [915, 412]]) {
+    for (const [width, height] of [[568, 320], [640, 360], [768, 480], [768, 600], [839, 480], [840, 480], [915, 412], [1280, 580], [1280, 720]]) {
       for (const percent of [100, 200]) {
-        const context = await browser.newContext({ baseURL, locale, viewport: { width, height } });
+        // From tablet width on, the large run uses the real setting instead of the page's root size.
+        const real = percent === 200 && width >= 768;
+        const context = await (real ? large : browser).newContext({ baseURL, locale, viewport: { width, height } });
         expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
-        await context.addInitScript(setText, { percent, wide: false });
+        if (!real) await context.addInitScript(setText, { percent, wide: false });
         const page = await context.newPage();
         await page.goto("/dashboard", { waitUntil: "networkidle" });
         const bars = await page.locator("nav").evaluateAll((navs) =>
@@ -88,6 +95,8 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
         );
         const at = `${locale} ${width}x${height}@${percent}`;
         if (bars.length !== 1) found.push(`${at}: ${bars.length} bars`);
+        const top = await page.locator("nav").first().isVisible();
+        if (width >= 840 && height >= 480 && percent === 100 && !top) found.push(`${at}: no top bar`);
         for (const bar of bars) {
           const holds = bar.position === "fixed" || bar.position === "sticky";
           if (holds && height < 480) found.push(`${at}: the bar holds the edge`);
@@ -97,5 +106,6 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
       }
     }
   }
+  await large.close();
   expect(found).toEqual([]);
 });

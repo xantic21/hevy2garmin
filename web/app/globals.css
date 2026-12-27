@@ -5,6 +5,6 @@
 @import "../styles/xantform.css";
 
 /* The desktop bar needs a wide AND tall window; a phone held sideways gets the phone navigation. */
-@custom-variant tall-md (@media (min-width: 52.5rem) and (min-height: 601px));
+@custom-variant tall-md (@media (min-width: 52.5rem) and (min-height: 30rem));
 /* Where the phone bar lays icon and label side by side. */
-@custom-variant low (@media (max-height: 600px));
+@custom-variant low (@media (max-height: 479px));
