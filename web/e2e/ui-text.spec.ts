@@ -64,3 +64,37 @@ test("database-down pages keep whole text", async ({ browser, baseURL }, info) =
   }
   expect(found).toEqual([]);
 });
+
+/**
+ * A low window (a phone held sideways): the bar stands in the page instead of
+ * holding the edge, and even there takes at most a third of the height.
+ */
+test("a low window keeps the navigation out of the way", async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== "desktop", "the runs set their own window sizes");
+  test.setTimeout(120_000);
+  const found: string[] = [];
+  for (const locale of ["de-DE", "en-US"]) {
+    for (const [width, height] of [[640, 360], [915, 412]]) {
+      for (const percent of [100, 200]) {
+        const context = await browser.newContext({ baseURL, locale, viewport: { width, height } });
+        expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+        await context.addInitScript(setText, { percent, wide: false });
+        const page = await context.newPage();
+        await page.goto("/dashboard", { waitUntil: "networkidle" });
+        const bars = await page.locator("nav").evaluateAll((navs) =>
+          navs
+            .map((nav) => ({ height: Math.round(nav.getBoundingClientRect().height), position: getComputedStyle(nav).position }))
+            .filter((bar) => bar.height > 0),
+        );
+        const at = `${locale} ${width}x${height}@${percent}`;
+        if (bars.length !== 1) found.push(`${at}: ${bars.length} bars`);
+        for (const bar of bars) {
+          if (bar.position === "fixed" || bar.position === "sticky") found.push(`${at}: the bar holds the edge`);
+          if (bar.height > height / 3) found.push(`${at}: the bar is ${bar.height}px of ${height}`);
+        }
+        await context.close();
+      }
+    }
+  }
+  expect(found).toEqual([]);
+});

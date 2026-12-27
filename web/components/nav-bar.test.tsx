@@ -13,12 +13,12 @@ import { NavBar } from "./nav-bar";
  */
 const render = (authEnabled: boolean, strictMode = true) => renderToStaticMarkup(<NavBar authEnabled={authEnabled} strictMode={strictMode} />);
 const navs = (html: string) => [...html.matchAll(/<nav\b[^>]*>[\s\S]*?<\/nav>/g)].map((m) => m[0]);
-const mobileHeader = (html: string) => /<header class="md:hidden[^"]*">[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+const mobileHeader = (html: string) => /<header class="tall-md:hidden[^"]*">[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
 
 describe("NavBar on a phone", () => {
   it("keeps the bottom bar to five destinations with an icon each, and no Log out in it", () => {
     for (const auth of [true, false]) {
-      const bottom = navs(render(auth)).find((n) => n.includes("md:hidden"))!;
+      const bottom = navs(render(auth)).find((n) => n.includes("tall-md:hidden"))!;
       expect(bottom.match(/<a\b/g)).toHaveLength(5);
       expect(bottom.match(/<svg aria-hidden="true"/g)).toHaveLength(5);
       expect(bottom).not.toContain("<button");
@@ -28,7 +28,7 @@ describe("NavBar on a phone", () => {
   });
 
   it("fits the bottom bar into 320 px and wraps instead of cutting larger labels", () => {
-    const bottom = navs(render(true)).find((n) => n.includes("md:hidden"))!;
+    const bottom = navs(render(true)).find((n) => n.includes("tall-md:hidden"))!;
     expect(bottom.match(/min-h-12 min-w-12/g)).toHaveLength(5); // 5 x 48 px = 240 px
     expect(bottom).toContain("flex-wrap");
     expect(bottom).not.toMatch(/text-\[\d+px\]/);
@@ -47,7 +47,7 @@ describe("NavBar on a phone", () => {
   });
 
   it("keeps Log out in the desktop bar", () => {
-    const desktop = navs(render(true)).find((n) => n.includes("hidden md:flex"))!;
+    const desktop = navs(render(true)).find((n) => n.includes("hidden tall-md:flex"))!;
     expect(desktop).toContain("Log out");
   });
 });

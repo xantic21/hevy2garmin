@@ -3,3 +3,7 @@
    it replaces upstream's soma-style, keeping its token and class names so every
    component renders in the new system unchanged. */
 @import "../styles/xantform.css";
+
+/* The desktop bar needs a wide AND tall window; a phone held sideways gets the phone navigation. */
+@custom-variant tall-md (@media (min-width: 48rem) and (min-height: 480px));
+@custom-variant low (@media (max-height: 479px));

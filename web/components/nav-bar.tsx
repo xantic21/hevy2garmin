@@ -66,7 +66,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       <nav
         ref={top}
         aria-label={t.navMain}
-        className={`hidden md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
+        className={`hidden tall-md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
         <div className="flex flex-wrap items-center gap-3">
           <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-bold tracking-tight text-text">
@@ -114,7 +114,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       {/* Mobile: a slim top bar with the app name, the mode and Log out. Log out
           lives here, not in the bottom bar: an eighth 44 px item does not fit a
           320 px phone, and the bar clipped it off the right edge. */}
-      <header className="md:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-1">
+      <header className="tall-md:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-bold tracking-tight text-text">
             <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
@@ -149,7 +149,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       <nav
         ref={bottom}
         aria-label={t.navMain}
-        className={`md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]`}
+        className={`tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pb-1`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
           <IntentLink
@@ -158,11 +158,11 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
             // A short label that differs from the page's name ("Mehr") keeps the name for screen readers.
             aria-label={label === "settings" && t.settingsPhone !== t.settings ? `${t.settingsPhone}: ${t.settings}` : undefined}
-            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 ${
+            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:flex-row low:justify-center low:gap-1 low:px-1 low:py-0 ${
               isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
             }`}
           >
-            <span className={`flex h-8 w-14 items-center justify-center rounded-full ${isActiveOnPhone(href) ? "bg-teal-bg" : ""}`}>
+            <span className={`flex h-8 w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] ${isActiveOnPhone(href) ? "bg-teal-bg" : ""}`}>
               <NavIcon d={icon} />
             </span>
             <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{t[label === "settings" ? "settingsPhone" : label]}</span>
