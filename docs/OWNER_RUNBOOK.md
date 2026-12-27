@@ -144,12 +144,12 @@ The same script decides inside the build and at runtime:
 
 | Way to production | What happens without your valid GO comment |
 | --- | --- |
-| New deployment or redeploy (Vercel dashboard, CLI, API) | `npm run build` refuses, also when GitHub cannot be read (it is read without a sign-in, 60 requests an hour per address; try again later) |
+| New deployment or redeploy (Vercel dashboard, CLI, API) | `npm run build` refuses, also without green first-attempt CI of the commit on `main`, and when GitHub cannot be read (it is read without a sign-in, 60 requests an hour per address; try again later) |
 | Build command overridden, `--prebuilt` upload, local build | The server does not serve: the build left no stamp for its commit |
-| Redeploy for an emergency stop | Passes with the commit's existing GO comment. If GitHub cannot be read, use **Stop all writes** in the dashboard |
+| Redeploy for an emergency stop | Passes with the commit's existing GO comment and CI, even after `main` moved on. If GitHub cannot be read, use **Stop all writes** in the dashboard |
 | Promote or Instant Rollback to an older deployment | **Not checked:** Vercel runs no build. A deployment built with this gate had a GO when it was built; one built before it never had the check |
 
-Not covered: someone who changes the code or writes the stamp file by hand before uploading their own build. The build does not check that a GO is used only once; that stays with step 2.
+Not covered: someone who changes the code or writes the stamp file by hand before uploading their own build. The build does not check that a GO is used only once or that the commit is still the current `main`; that stays with step 2.
 
 ### After a deployment: your check on the device
 

@@ -5,15 +5,16 @@
  * Anything missing, invalid or unreadable refuses.
  *
  *  - `build` (package.json "build"): a Vercel production build runs only if the pull
- *    request merged as VERCEL_GIT_COMMIT_SHA carries that comment. Read without a
+ *    request merged as VERCEL_GIT_COMMIT_SHA carries that comment and the commit's CI
+ *    on main is green. Read without a
  *    sign-in (public repository). It stamps the commit into lib/go-deploy-stamp.json;
  *    a production deployment without that stamp is quarantined at runtime.
  *  - `--pr N --comment ID --commit SHA` (before the deployment call): the same comment
- *    rules, plus current main, green first-attempt CI and no earlier production
- *    deployment. Read through `gh api`.
+ *    rules, plus current main, green first-attempt CI and no
+ *    earlier production deployment. Read through `gh api`.
  */
 import { execFileSync } from "node:child_process";
-import { realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const REPO = "xantic21/hevy2garmin";
@@ -50,7 +51,40 @@ function requireGo(comment, pull, commit) {
   need(comment.body === `GO Deploy ${commit}`, "the text is not exactly the GO");
 }
 
-/** The build gate: some comment on the pull request merged as `commit` is the owner's GO. */
+/**
+ * Green first-attempt CI of this commit: exactly one run of ci.yml for the push to
+ * main, every job green, and each job the portfolio policy requires there once.
+ * Returns all push runs of the commit on main.
+ */
+async function requireGreenCI(commit, get) {
+  const runs = await get(`repos/${REPO}/actions/runs?head_sha=${commit}&branch=main&event=push&per_page=100`);
+  need(runs.total_count === runs.workflow_runs.length, "not all CI runs were returned");
+  const ci = runs.workflow_runs.filter((r) => r.path === ".github/workflows/ci.yml");
+  need(ci.length === 1, "there is not exactly one CI run of this commit on main");
+  const [run] = ci;
+  need(run.event === "push" && run.head_branch === "main", "the CI run is not of a push to main");
+  requireGreenRun(run, commit);
+  const list = await get(`repos/${REPO}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
+  need(list.total_count === list.jobs.length, "not all CI jobs were returned");
+  for (const job of list.jobs) {
+    need(job.run_id === run.id, "a job of another run was returned");
+    need(job.status === "completed" && job.conclusion === "success", "a CI job did not succeed");
+  }
+  const policy = JSON.parse(readFileSync(new URL("../../tools/portfolio/policy.json", import.meta.url), "utf8"));
+  const required = policy.run_profiles["ci.yml"]["push main"].full;
+  need(required.length > 0, "the policy names no required job");
+  for (const name of required) need(list.jobs.filter((j) => j.name === name).length === 1, `required CI job missing or doubled: ${name}`);
+  return runs.workflow_runs;
+}
+
+function requireGreenRun(run, commit) {
+  need(run.head_sha === commit, "a CI run of another commit was returned");
+  need(run.status === "completed", "a CI run on main is not finished");
+  need(run.conclusion === "success", "a CI run on main did not succeed");
+  need(run.run_attempt === 1, "a CI run on main is not a first attempt");
+}
+
+/** The build gate: green CI of the commit, and some comment on the pull request merged as `commit` is the owner's GO. */
 export async function checkBuild(commit, get) {
   fullSha(commit);
   const pulls = await get(`repos/${REPO}/commits/${commit}/pulls?per_page=100`);
@@ -58,6 +92,8 @@ export async function checkBuild(commit, get) {
   need(merged.length === 1, "no pull request was merged into main as this commit");
   const pull = merged[0];
   requireMergedToMain(pull, commit);
+  // Not "current main": a redeploy of an approved commit (emergency stop) must pass after main moved.
+  await requireGreenCI(commit, get);
   for (let page = 1; page <= 20; page++) {
     const comments = await get(`repos/${REPO}/issues/${pull.number}/comments?per_page=100&page=${page}`);
     need(Array.isArray(comments), "the comments are unreadable");
@@ -86,15 +122,7 @@ export async function checkCall(pr, commentId, commit, get) {
   requireGo(comment, pull, commit);
   const head = await get(`repos/${REPO}/git/ref/heads/main`);
   need(head.object?.sha === commit, "the commit is not the current main");
-  const runs = await get(`repos/${REPO}/actions/runs?head_sha=${commit}&branch=main&event=push&per_page=100`);
-  need(runs.total_count === runs.workflow_runs.length, "not all CI runs were returned");
-  need(runs.workflow_runs.length > 0, "no CI run of this commit on main");
-  for (const run of runs.workflow_runs) {
-    need(run.head_sha === commit, "a CI run of another commit was returned");
-    need(run.status === "completed", "a CI run on main is not finished");
-    need(run.conclusion === "success", "a CI run on main did not succeed");
-    need(run.run_attempt === 1, "a CI run on main is not a first attempt");
-  }
+  for (const run of await requireGreenCI(commit, get)) requireGreenRun(run, commit);
   const deployments = await get(`repos/${REPO}/deployments?sha=${commit}&environment=Production&per_page=100`);
   need(Array.isArray(deployments) && deployments.length === 0, "a production deployment of this commit already exists");
 }

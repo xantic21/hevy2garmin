@@ -1,4 +1,6 @@
 /** The owner's GO Deploy gate (scripts/go-deploy.mjs): one planted fault per condition. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkBuild, main, REPO } from "./scripts/go-deploy.mjs";
 
@@ -10,6 +12,8 @@ const LIST = `${R}/issues/7/comments?per_page=100&page=1`;
 const OF_COMMIT = `${R}/commits/${SHA}/pulls?per_page=100`;
 const HEAD = `${R}/git/ref/heads/main`;
 const RUNS = `${R}/actions/runs?head_sha=${SHA}&branch=main&event=push&per_page=100`;
+const JOBS = `${R}/actions/runs/5/jobs?filter=latest&per_page=100`;
+const REQUIRED: string[] = JSON.parse(readFileSync(join(__dirname, "..", "tools", "portfolio", "policy.json"), "utf8")).run_profiles["ci.yml"]["push main"].full;
 const DEPLOYMENTS = `${R}/deployments?sha=${SHA}&environment=Production&per_page=100`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,7 +37,8 @@ function good(): Answers {
     [COMMENT]: comment,
     [LIST]: [comment],
     [HEAD]: { object: { sha: SHA } },
-    [RUNS]: { total_count: 1, workflow_runs: [{ head_sha: SHA, status: "completed", conclusion: "success", run_attempt: 1 }] },
+    [RUNS]: { total_count: 1, workflow_runs: [{ id: 5, path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: SHA, status: "completed", conclusion: "success", run_attempt: 1 }] },
+    [JOBS]: { total_count: REQUIRED.length, jobs: REQUIRED.map((name) => ({ name, status: "completed", conclusion: "success", run_id: 5 })) },
     [DEPLOYMENTS]: [],
   });
 }
@@ -125,29 +130,56 @@ describe("the owner's GO", () => {
     expect((await build(good(), { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: commit })).code).toBe(1);
   });
 
-  it.each([OF_COMMIT, LIST])("a build refuses when %s cannot be read", async (path) => {
+  it.each([OF_COMMIT, LIST, RUNS, JOBS])("a build refuses when %s cannot be read", async (path) => {
     quiet();
     const answers = good();
     delete answers[path];
     expect(await build(answers)).toEqual({ code: 1, stamped: [] });
   });
 
-  it.each([PULL, COMMENT, HEAD, RUNS, DEPLOYMENTS])("the call refuses when %s cannot be read", async (path) => {
+  it.each([PULL, COMMENT, HEAD, RUNS, JOBS, DEPLOYMENTS])("the call refuses when %s cannot be read", async (path) => {
     quiet();
     const answers = good();
     delete answers[path];
     expect(await call(answers)).toBe(1);
   });
 
-  const callFaults: Array<[string, (a: Answers) => void]> = [
-    ["main moved on", (a) => void (a[HEAD].object.sha = "b".repeat(40))],
+  const ciFaults: Array<[string, (a: Answers) => void]> = [
     ["no CI run", (a) => void (a[RUNS] = { total_count: 0, workflow_runs: [] })],
     ["runs left out", (a) => void (a[RUNS].total_count = 2)],
     ["CI running", (a) => void (a[RUNS].workflow_runs[0].status = "in_progress")],
     ["CI red", (a) => void (a[RUNS].workflow_runs[0].conclusion = "failure")],
     ["a re-run", (a) => void (a[RUNS].workflow_runs[0].run_attempt = 2)],
+    ["only another workflow", (a) => void (a[RUNS].workflow_runs[0].path = ".github/workflows/other.yml")],
+    ["a run of a pull request", (a) => void (a[RUNS].workflow_runs[0].event = "pull_request")],
+    ["a run of another branch", (a) => void (a[RUNS].workflow_runs[0].head_branch = "other")],
+    ["a run of another commit", (a) => void (a[RUNS].workflow_runs[0].head_sha = "b".repeat(40))],
+    ["two CI runs", (a) => void (a[RUNS] = { total_count: 2, workflow_runs: [a[RUNS].workflow_runs[0], { ...a[RUNS].workflow_runs[0], id: 6 }] })],
+    ["a skipped job", (a) => void (a[JOBS].jobs[0].conclusion = "skipped")],
+    ["a job still running", (a) => void (a[JOBS].jobs[0].status = "in_progress")],
+    ["a required job missing", (a) => void (a[JOBS] = { total_count: REQUIRED.length - 1, jobs: a[JOBS].jobs.slice(1) })],
+    ["a required job twice", (a) => void (a[JOBS] = { total_count: REQUIRED.length + 1, jobs: [...a[JOBS].jobs, a[JOBS].jobs[0]] })],
+    ["jobs left out", (a) => void (a[JOBS].total_count += 1)],
+    ["a job of another run", (a) => void (a[JOBS].jobs[0].run_id = 6)],
+  ];
+  const callFaults: Array<[string, (a: Answers) => void]> = [
+    ...ciFaults,
+    ["main moved on", (a) => void (a[HEAD].object.sha = "b".repeat(40))],
     ["already deployed", (a) => void (a[DEPLOYMENTS] = [{ id: 1 }])],
   ];
+  it.each(ciFaults)("a build refuses: %s", async (_name, plant) => {
+    quiet();
+    const answers = good();
+    plant(answers);
+    expect(await build(answers)).toEqual({ code: 1, stamped: [] });
+  });
+
+  it("a build of an approved commit still passes after main moved on (emergency stop)", async () => {
+    quiet();
+    const answers = good();
+    answers[HEAD].object.sha = "b".repeat(40);
+    expect((await build(answers)).code).toBe(0);
+  });
   it.each(callFaults)("the call refuses: %s", async (_name, plant) => {
     quiet();
     const answers = good();
