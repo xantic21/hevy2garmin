@@ -164,7 +164,7 @@ export default async function RoutinesPage() {
       <header className="mb-4">
         <h1 className="oui-title">{t.routinesTitle}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          {t.routinesIntro}
+          {strictModeActive() ? t.routinesStrictIntro : t.routinesIntro}
         </p>
       </header>
 

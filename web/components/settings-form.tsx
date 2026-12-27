@@ -13,6 +13,8 @@ import { serverMessage } from "@/lib/i18n/server-messages";
 interface Props {
   /** Strict in-place mode: the strategy is fixed and GitHub Actions sync is off. */
   strict?: boolean;
+  /** Strict mode: what the server observes about automatic sync, as one sentence. */
+  automaticSentence?: string;
   /** A GitHub token is saved (platform_credentials 'github'); the value itself is never sent to the browser. */
   githubTokenSet?: boolean;
   /** A self-hosted server's own sync schedule (lib/server-schedule.ts). When set, the
@@ -213,6 +215,9 @@ export function SettingsForm(p: Props) {
           <div className={cardCls}>
             <span className="text-sm font-semibold text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
+              {withIdentifiers(p.automaticSentence ?? "")}
+            </p>
+            <p className="mt-1 text-xs text-text-muted">
               {t.strictAutoBefore}
               {withIdentifiers("H2G_STRICT_AUTOMATIC")}
               {t.strictAutoAfter}
@@ -238,7 +243,7 @@ export function SettingsForm(p: Props) {
           </select>
         </div>
         )}
-        <Toggle label={t.hrFusion} checked={hrFusion} onChange={setHrFusion} hint={t.hrFusionHint} />
+        <Toggle label={t.hrFusion} checked={hrFusion} onChange={setHrFusion} hint={p.strict ? t.hrFusionStrictHint : t.hrFusionHint} />
       </div>
 
       {/* Profile */}
@@ -286,9 +291,13 @@ export function SettingsForm(p: Props) {
             {t.syncFromHint}
           </p>
         </div>
-        <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-3">
-          {showCalc ? t.hide : t.howCalories}
-        </button>
+        {p.strict ? (
+          <p className="mt-3 text-xs text-text-muted">{t.strictCalories}</p>
+        ) : (
+          <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-3">
+            {showCalc ? t.hide : t.howCalories}
+          </button>
+        )}
         {showCalc && (
           <div className="mt-2 rounded-lg border border-border bg-surface p-3 text-xs text-text-secondary">
             <p>{t.caloriesIntro}</p>
@@ -337,6 +346,7 @@ export function SettingsForm(p: Props) {
           <div className="mt-3 space-y-4">
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">{t.matching}</p>
+              {p.strict && <p className="mb-2 text-xs text-text-muted">{t.strictMatching}</p>}
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-overlap">{t.minOverlap}</label>
@@ -354,7 +364,7 @@ export function SettingsForm(p: Props) {
               </div>
             </div>
             <div>
-              <p className="mb-2 text-xs font-medium text-text-muted">{t.fitTiming}</p>
+              <p className="mb-2 text-xs font-medium text-text-muted">{p.strict ? t.strictTiming : t.fitTiming}</p>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-4">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-working">{t.workingSet}</label>

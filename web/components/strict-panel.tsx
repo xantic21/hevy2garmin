@@ -9,6 +9,7 @@
  * signed-in /api/strict/* routes; the two that can change Garmin (restore) or
  * re-enable writes (lift the stop) need an explicit typed confirmation.
  */
+import { goLiveSteps } from "@/lib/go-live-steps";
 import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
@@ -37,15 +38,7 @@ export interface StrictStatusView {
   recentMerges?: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean }>;
 }
 
-/** What still holds "Sync all" and automatic runs back, in go-live order. Pure; exported for tests. */
-export function goLiveSteps(s: Pick<StrictStatusView, "firstSyncVerified" | "syncStartDate" | "automaticEnabled">, language: Language = DEFAULT_LANGUAGE): string[] {
-  const t = strict[language];
-  const steps: string[] = [];
-  if (!s.firstSyncVerified) steps.push(t.stepFirstSync);
-  if (!s.syncStartDate) steps.push(t.stepStartDate);
-  if (!s.automaticEnabled) steps.push(t.stepAutomaticFlag);
-  return steps;
-}
+export { goLiveSteps };
 
 interface AuditReport {
   window: { start: string; end: string };

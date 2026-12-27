@@ -65,10 +65,6 @@ test("database-down pages keep whole text", async ({ browser, baseURL }, info) =
   expect(found).toEqual([]);
 });
 
-/**
- * A low window (a phone held sideways): the bar stands in the page instead of
- * holding the edge, and even there takes at most a third of the height.
- */
 test("on a phone the search field ends where the cards end", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "the run sets its own window size");
   await page.setViewportSize({ width: 384, height: 832 });
@@ -79,6 +75,10 @@ test("on a phone the search field ends where the cards end", async ({ page }, in
   expect(Math.round(field.x + field.width)).toBe(Math.round(card.x + card.width));
 });
 
+/**
+ * A low window (a phone held sideways): the bar stands in the page instead of
+ * holding the edge, and even there takes at most a third of the height.
+ */
 test("a low window keeps the navigation out of the way", async ({ browser, baseURL, playwright }, info) => {
   test.skip(info.project.name !== "desktop", "the runs set their own window sizes");
   test.setTimeout(120_000);

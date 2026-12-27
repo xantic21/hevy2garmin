@@ -5,6 +5,7 @@ import { germanSchedule } from "./schedule";
 const en = {
   title: "Sync status",
   intro: "Your Hevy workouts flowing into Garmin Connect.",
+  introStrict: "Merge your Hevy workouts into your Garmin watch activities.",
   noDatabase: `${common.en.noDatabase} Showing empty state.`,
   connected: "Connected",
   notConnected: "Not connected",
@@ -29,6 +30,8 @@ const en = {
     "Off. Scheduled and webhook runs stay locked until a first manual sync is verified, a sync start date is set and the owner enables them deliberately.",
   recentWorkouts: "Recent workouts",
   all: "All\u00a0→",
+  automaticLocked: (steps: string) => `Enabled by the owner, still locked: scheduled and webhook runs write nothing until ${steps}.`,
+  automaticUnknown: "The state of automatic sync could not be read just now.",
   noWorkouts: "No synced workouts yet.",
   untitled: "Untitled workout",
   kcal: (n: string) => `${n}\u00a0kcal`,
@@ -177,6 +180,7 @@ const en = {
 const de: typeof en = {
   title: "Sync-Status",
   intro: "Deine Hevy-Workouts auf dem Weg zu Garmin Connect.",
+  introStrict: "Führe deine Hevy-Workouts in die Aktivitäten deiner Garmin-Uhr zusammen.",
   noDatabase: `${common.de.noDatabase} Es wird der leere Zustand angezeigt.`,
   connected: "Verbunden",
   notConnected: "Nicht verbunden",
@@ -201,6 +205,8 @@ const de: typeof en = {
     "Aus. Geplante Läufe und Webhook-Läufe bleiben gesperrt, bis ein erster manueller Sync geprüft wurde, ein Startdatum für den Sync gesetzt ist und der Eigentümer sie bewusst aktiviert.",
   recentWorkouts: "Letzte Workouts",
   all: "Alle\u00a0→",
+  automaticLocked: (steps) => `Vom Eigentümer aktiviert, noch gesperrt: Geplante Läufe und Webhook-Läufe schreiben nichts, bis Folgendes erfüllt ist: ${steps}.`,
+  automaticUnknown: "Der Zustand des automatischen Syncs konnte gerade nicht gelesen werden.",
   noWorkouts: "Noch keine synchronisierten Workouts.",
   untitled: "Workout ohne Titel",
   kcal: (n) => `${n}\u00a0kcal`,

@@ -15,6 +15,7 @@ const en = {
   workoutsIntro: "Terminal and in-flight workouts recorded in the database.",
   workoutsHelp:
     "Sync an unsynced workout from the To sync list, resolve an in-flight one with Mark as synced\u00a0/ Skip\u00a0/ Abandon, and expand a Garmin-matched workout to see its cached heart-rate.",
+  workoutsStrictHelp: "Sync an unsynced workout from the To sync list and expand a Garmin-matched workout to see its cached heart-rate. An upload still in flight from before strict mode is kept as evidence.",
   noWorkoutsRecorded: "No workouts recorded yet.",
   workoutsWillAppear: "Synced and pending workouts will appear here.",
 
@@ -58,6 +59,7 @@ const en = {
   // Routines page
   routinesTitle: common.en.routines,
   routinesIntro: "Hevy routines synced to Garmin as planned workouts.",
+  routinesStrictIntro: "Your Hevy routines, to look at. Routines synced to Garmin before strict mode are listed below.",
   routinesStrictNote:
     "Strict in-place mode: routines are listed, but nothing is created, scheduled or removed on Garmin from here. Routine writes are a separate path that is not qualified for this deployment.",
   routinesHelp: "Sync a Hevy routine to Garmin as a planned workout and add it to a calendar date. Synced routines are listed below.",
@@ -190,6 +192,7 @@ const de: typeof en = {
   workoutsIntro: "Abgeschlossene und noch laufende Workouts, die in der Datenbank erfasst sind.",
   workoutsHelp:
     "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“, kläre ein laufendes mit „Als synchronisiert markieren“, „Überspringen“ oder „Verwerfen“ und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen.",
+  workoutsStrictHelp: "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“ und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen. Ein aus der Zeit vor dem strikten Modus noch laufender Upload bleibt als Nachweis erhalten.",
   noWorkoutsRecorded: "Noch keine Workouts erfasst.",
   workoutsWillAppear: "Synchronisierte und ausstehende Workouts erscheinen hier.",
 
@@ -233,6 +236,7 @@ const de: typeof en = {
 
   routinesTitle: common.de.routines,
   routinesIntro: "Hevy-Routinen, die als geplante Workouts mit Garmin synchronisiert werden.",
+  routinesStrictIntro: "Deine Hevy-Routinen zum Ansehen. Darunter stehen Routinen, die vor dem strikten Modus mit Garmin synchronisiert wurden.",
   routinesStrictNote:
     "Strikter Modus: Routinen werden aufgelistet, aber von hier aus wird bei Garmin nichts angelegt, geplant oder entfernt. Das Schreiben von Routinen ist ein eigener Weg, der für dieses Deployment nicht qualifiziert ist.",
   routinesHelp:

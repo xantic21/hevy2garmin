@@ -18,6 +18,8 @@ import { UpdateBanner } from "@/components/update-banner";
 import { StrictPanel, type StrictStatusView } from "@/components/strict-panel";
 import { strictModeActive } from "@/lib/strict-mode";
 import { strictStatus } from "@/lib/strict-sync";
+import { automaticSyncSentence } from "@/lib/automatic-sync-state";
+import { withIdentifiers } from "@/components/identifiers";
 import { formatDate } from "@/lib/format-date";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { ledgerStatusClass, ledgerStatusLabel, syncTriggerLabel } from "@/lib/status-labels";
@@ -261,7 +263,7 @@ export default async function DashboardPage() {
       <header className="mb-6">
         <h1 className="oui-title">{t.title}</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          {t.intro}
+          {strict ? t.introStrict : t.intro}
         </p>
       </header>
 
@@ -338,9 +340,7 @@ export default async function DashboardPage() {
           <div className="oui-card flex flex-col gap-1">
             <span className="t-eyebrow">{t.automaticSync}</span>
             <p className="text-sm text-text">
-              {data.strict?.automaticEnabled
-                ? t.automaticOn
-                : t.automaticOff}
+              {withIdentifiers(automaticSyncSentence(data.strict ?? null, language))}
             </p>
           </div>
         ) : serverSyncSchedule() ? (

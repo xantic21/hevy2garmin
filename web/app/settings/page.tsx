@@ -7,6 +7,9 @@ import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
 import { SettingsForm } from "@/components/settings-form";
 import { strictModeActive } from "@/lib/strict-mode";
+import { strictStatus } from "@/lib/strict-sync";
+import { automaticSyncSentence } from "@/lib/automatic-sync-state";
+import type { GoLiveState } from "@/lib/go-live-steps";
 import { DangerZone } from "@/components/danger-zone";
 import { WeightConverter } from "@/components/weight-converter";
 import { SessionsCard } from "@/components/sessions-card";
@@ -57,6 +60,8 @@ interface SettingsData {
   syncedCount: number;
   /** The kept exercises and sets (#918). */
   keptSets: Kept;
+  /** Strict mode's live status, or null when it could not be read. */
+  strict?: GoLiveState | null;
 }
 
 const EMPTY: SettingsData = { dbConfigured: false, platforms: [], config: [], syncedCount: 0, keptSets: { enabled: true, complete: true, count: 0 } };
@@ -94,6 +99,7 @@ async function loadSettings(): Promise<SettingsData> {
       dbConfigured: true,
       syncedCount: Number(counts[0]?.n ?? 0),
       keptSets,
+      strict: strictModeActive() ? await strictStatus(sql).catch(() => null) : null,
       platforms: platforms.map((p) => ({
         platform: p.platform,
         auth_type: p.auth_type ?? "",
@@ -266,6 +272,7 @@ export default async function SettingsPage() {
         <h2 className="mb-3 text-lg font-semibold text-text">{t.configuration}</h2>
         <SettingsForm
           strict={strictModeActive()}
+          automaticSentence={automaticSyncSentence(data.strict ?? null, language)}
           githubTokenSet={data.platforms.some((r) => r.platform === "github" && r.status === "active")}
           serverSchedule={serverSyncSchedule()}
           autoSyncEnabled={Boolean(autoSync.enabled)}

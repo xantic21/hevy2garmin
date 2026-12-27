@@ -156,7 +156,7 @@ export default async function WorkoutsPage() {
       </header>
 
       <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm text-text-muted">
-        {t.workoutsHelp}
+        {strictModeActive() ? t.workoutsStrictHelp : t.workoutsHelp}
       </div>
 
       {data.dbConfigured && <CandidatesList timeZone={data.timeZone ?? null} />}
