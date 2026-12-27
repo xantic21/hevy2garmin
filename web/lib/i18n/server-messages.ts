@@ -295,6 +295,7 @@ const EXACT: Record<string, string> = {
   "write body is not inspectable JSON": "der Inhalt des Schreibzugriffs ist kein prüfbares JSON",
   "request headers are not inspectable": "die Kopfzeilen der Anfrage lassen sich nicht prüfen",
   "encoded path separator": "kodiertes Trennzeichen im Pfad",
+  "Set and rest times cannot be negative.": "Satz- und Pausenzeiten dürfen nicht negativ sein.",
   "body activityId does not match the path": "die activityId im Inhalt passt nicht zum Pfad",
 
   // engine: duplicate audit
