@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DB_DOWN_PORT } from "../playwright.config";
-import { checkText, matrix, setText, STATE_RUNS } from "../scripts/ui-text/check.mjs";
+import { baseMatrix, checkText, setText, STATE_RUNS } from "../scripts/ui-text/check.mjs";
 
 /**
  * The text rules on the states the synthetic staging scan never shows: no
@@ -18,7 +18,7 @@ test("empty states keep whole, growing text across the matrix", async ({ browser
 
   const found: string[] = [];
   const reference: Record<string, unknown> = {};
-  for (const run of matrix) {
+  for (const run of baseMatrix) {
     const context = await browser.newContext({
       baseURL,
       storageState: session,

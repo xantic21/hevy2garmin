@@ -15,7 +15,7 @@ const en = {
   strictPill: "Strict in-place",
   strictShort: "Strict",
   strictTitle: "Sets are merged into the watch's own activity, verified by read-back. No uploads, no deletions.",
-  staging: "Synthetic staging: every workout and activity here is simulated. No real account is connected and nothing leaves this deployment.",
+  staging: "Synthetic staging: every workout and activity here is simulated. No real account is connected and nothing leaves this server.",
   description: "Sync your Hevy workouts to Garmin Connect",
 };
 const de: typeof en = {
@@ -34,7 +34,7 @@ const de: typeof en = {
   strictPill: "Strikter Modus",
   strictShort: "Strikt",
   strictTitle: "Sätze werden in die uhreneigene Aktivität eingefügt und durch Zurücklesen geprüft. Keine Uploads, keine Löschungen.",
-  staging: "Synthetisches Staging: Jedes Workout und jede Aktivität hier ist simuliert. Es ist kein echtes Konto verbunden, und nichts verlässt dieses Deployment.",
+  staging: "Synthetisches Staging: Jedes Workout und jede Aktivität hier ist simuliert. Es ist kein echtes Konto verbunden, und nichts verlässt diesen Server.",
   description: "Überträgt deine Hevy-Workouts zu Garmin Connect",
 };
 export const common = { en, de };

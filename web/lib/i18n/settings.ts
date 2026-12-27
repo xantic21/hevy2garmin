@@ -74,7 +74,7 @@ const en = {
   strictAutoBefore: "The owner switches automatic sync on with ",
   strictAutoAfter: " on the server. GitHub Actions sync is never used.",
   serverSchedule: (schedule: string) =>
-    `This server syncs ${schedule}, and the Hevy webhook syncs each finished workout. The schedule is part of the server's deployment.`,
+    `This server syncs ${schedule}, and the Hevy webhook syncs each finished workout. The schedule is part of the server's setup.`,
   autoSyncHint: "Poll Hevy and push new workouts on a schedule.",
   interval: "Interval",
   intervalValue: (minutes: number) => {
@@ -146,7 +146,7 @@ const en = {
 
   unsyncTitle: "Unsync all workouts",
   unsyncHint: (count: number, shown: string) =>
-    `Clears the synced ledger (${shown}\u00a0record${count === 1 ? "" : "s"}) so every workout can be synced again. Garmin activities are not deleted.`,
+    `Clears the sync records (${shown}\u00a0record${count === 1 ? "" : "s"}) so every workout can be synced again. Garmin activities are not deleted.`,
   nothingSynced: "Nothing is synced yet",
   unsyncAll: "Unsync all",
   clearing: "Clearing…",
@@ -224,7 +224,7 @@ const de: typeof en = {
   strictAutoBefore: "Der Eigentümer schaltet den automatischen Sync mit ",
   strictAutoAfter: " auf dem Server ein. Der Sync über GitHub Actions wird nie verwendet.",
   serverSchedule: (schedule) =>
-    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes abgeschlossene Workout. Der Zeitplan ist Teil des Server-Deployments.`,
+    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes abgeschlossene Workout. Der Zeitplan ist Teil der Server-Einrichtung.`,
   autoSyncHint: "Ruft Hevy nach Zeitplan ab und überträgt neue Workouts.",
   interval: "Intervall",
   intervalValue: (minutes) => {

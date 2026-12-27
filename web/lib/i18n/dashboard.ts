@@ -143,7 +143,7 @@ const en = {
   autoSyncInterval: "Automatic sync interval",
   on: "On",
   serverSchedule: (schedule: string) =>
-    `This server syncs ${schedule}, and the Hevy webhook syncs each workout shortly after you finish it. The schedule is part of the server's deployment, not a setting here.`,
+    `This server syncs ${schedule}, and the Hevy webhook syncs each workout shortly after you finish it. The schedule is part of the server's setup, not a setting here.`,
 
   // Update banner
   updateAvailable: (n: number, shown: string) => `Update available: ${shown} new ${n === 1 ? "change" : "changes"} since your version.`,
@@ -153,7 +153,7 @@ const en = {
   andFollow: " and follow ",
   updateSteps: "the update steps",
   updatingReload: "Updating… your dashboard will reload with the new version in about a minute.",
-  upToDate: "Your fork is already up to date (a new deployment may still be on its way).",
+  upToDate: "Your fork is already up to date (a new version may still be on its way).",
   cannotMerge: "GitHub can't update your fork automatically. ",
   cannotMergeOpenFork: "Open your fork",
   tokenBeforeRepo: "The saved GitHub token can't sync your fork. It needs the ",
@@ -270,7 +270,7 @@ const de: typeof en = {
   batchStrict:
     "„Vorschau für alle“ zählt, was vereint würde. „Sammel-Sync starten“ vereint jetzt jedes nicht synchronisierte Workout auf diesem Server und stoppt beim ersten Schreibvorgang, der geprüft werden muss.",
   batchUpload: (onServer) =>
-    `„Vorschau für alle“ zählt, was synchronisiert würde. „Sammel-Sync starten“ lädt jedes ausstehende Workout ${onServer ? "jetzt auf diesem Server hoch" : "hoch (im Deployment über den geplanten Job)"}.`,
+    `„Vorschau für alle“ zählt, was synchronisiert würde. „Sammel-Sync starten“ lädt jedes ausstehende Workout ${onServer ? "jetzt auf diesem Server hoch" : "hoch (auf dem Server über den geplanten Job)"}.`,
   checking: "Prüfung läuft…",
   previewAll: "Vorschau für alle",
   syncAll: "Sammel-Sync starten",
@@ -331,7 +331,7 @@ const de: typeof en = {
   autoSyncInterval: "Intervall für den automatischen Sync",
   on: "An",
   serverSchedule: (schedule) =>
-    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes Workout kurz nachdem du es beendet hast. Der Zeitplan gehört zum Deployment des Servers und ist hier keine Einstellung.`,
+    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes Workout kurz nachdem du es beendet hast. Der Zeitplan gehört zur Einrichtung des Servers und ist hier keine Einstellung.`,
 
   updateAvailable: (n, shown) => `Update verfügbar: ${shown} ${n === 1 ? "neue Änderung" : "neue Änderungen"} seit deiner Version.`,
   rewrittenIntro:
@@ -340,7 +340,7 @@ const de: typeof en = {
   andFollow: " und folge ",
   updateSteps: "den Update-Schritten",
   updatingReload: "Update läuft… deine Übersicht lädt in etwa einer Minute mit der neuen Version neu.",
-  upToDate: "Dein Fork ist bereits aktuell (ein neues Deployment ist vielleicht noch unterwegs).",
+  upToDate: "Dein Fork ist bereits aktuell (eine neue Version ist vielleicht noch unterwegs).",
   cannotMerge: "GitHub kann deinen Fork nicht automatisch aktualisieren. ",
   cannotMergeOpenFork: "Öffne deinen Fork",
   tokenBeforeRepo: "Das gespeicherte GitHub-Token kann deinen Fork nicht synchronisieren. Es braucht den Scope ",

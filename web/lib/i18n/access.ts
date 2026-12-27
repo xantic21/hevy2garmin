@@ -85,7 +85,7 @@ const en = {
   set: "Set",
   notSet: "Not set",
   passwordFirstTitle: "Set a password first",
-  passwordFirstIntro: "This deployment has no dashboard password, so it serves nothing but this page.",
+  passwordFirstIntro: "This server has no dashboard password, so it serves nothing but this page.",
   // {placeholders} are filled with marked-up names by the page.
   stepOpen: "In Vercel open your project, then {settings} then {variables}.",
   stepAdd: "Add {password} with a password of your choice. Optionally add {secret} (32 random characters) to sign the session cookie.",
@@ -170,7 +170,7 @@ const de: typeof en = {
   set: "Festgelegt",
   notSet: "Nicht festgelegt",
   passwordFirstTitle: "Lege zuerst ein Passwort fest",
-  passwordFirstIntro: "Dieses Deployment hat kein Dashboard-Passwort und liefert deshalb nur diese Seite aus.",
+  passwordFirstIntro: "Dieser Server hat kein Dashboard-Passwort und liefert deshalb nur diese Seite aus.",
   stepOpen: "Öffne in Vercel dein Projekt, dann {settings} und dann {variables}.",
   stepAdd: "Füge {password} mit einem Passwort deiner Wahl hinzu. Optional fügst du {secret} (32 zufällige Zeichen) hinzu, um das Sitzungs-Cookie zu signieren.",
   stepRedeploy: "Deploye neu, komm hierher zurück und melde dich an. Danach geht die Einrichtung weiter.",
