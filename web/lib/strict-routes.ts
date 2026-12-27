@@ -199,6 +199,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
         dryRun: true,
         mode: "preview",
         candidates: result.status === "none" ? 0 : 1 + passedOver.length,
+        passed: passedOver.length,
         preview: strictView(result),
         strict: true,
       });

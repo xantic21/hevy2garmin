@@ -38,7 +38,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
   const [loggingOut, setLoggingOut] = useState(false);
   const top = useRef<HTMLElement>(null);
   const bottom = useRef<HTMLElement>(null);
-  const topStays = useFitsAsBar(top, pathname);
+  const topStays = useFitsAsBar(top, pathname, "--top-space");
   const bottomStays = useFitsAsBar(bottom, pathname, "--nav-space");
   useEffect(() => keepThemeColor(), []);
 

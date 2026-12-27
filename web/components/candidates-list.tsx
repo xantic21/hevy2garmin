@@ -114,6 +114,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
           )}
         </div>
       </div>
+      <div role="status">
       {result && !error && (
         <div className="mt-1.5 text-xs text-text-secondary">
           {result.dryRun ? t.previewPrefix : ""}
@@ -123,6 +124,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
             : ""}
         </div>
       )}
+      </div>
       {error && (
         <div className="mt-1.5 text-xs text-danger" role="alert">
           {error}

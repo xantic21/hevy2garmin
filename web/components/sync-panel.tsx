@@ -164,6 +164,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
         </p>
       )}
 
+      <div role="status">
       {result && (
         <div className="mt-4 rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -201,11 +202,14 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
             </div>
           )}
 
-          <div className="mt-2 text-xs text-text-muted">
-            {t.leftToConsider(result.remaining, num(result.remaining))}
-          </div>
+          {!strict && (
+            <div className="mt-2 text-xs text-text-muted">
+              {t.leftToConsider(result.remaining, num(result.remaining))}
+            </div>
+          )}
         </div>
       )}
+      </div>
     </section>
   );
 }

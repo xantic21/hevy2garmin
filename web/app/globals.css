@@ -14,3 +14,13 @@
     @slot;
   }
 }
+
+/* Audit H-07: a focused control scrolls clear of the fixed bars (WCAG 2.4.11). */
+html {
+  scroll-padding-bottom: var(--nav-space, 6rem);
+
+  @variant tall-md {
+    scroll-padding-top: var(--top-space, 0px);
+    scroll-padding-bottom: 0px;
+  }
+}

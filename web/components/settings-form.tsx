@@ -392,7 +392,7 @@ export function SettingsForm(p: Props) {
         <button type="submit" disabled={busy} className="oui-button oui-button-primary">
           {busy ? t.saving : t.save}
         </button>
-        {saved && <span className="text-xs text-success">{t.saved}</span>}
+        <span role="status" className="text-xs text-success">{saved ? t.saved : ""}</span>
         {error && <span className="text-xs text-danger" role="alert">{error}</span>}
       </div>
     </form>

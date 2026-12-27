@@ -94,6 +94,8 @@ const en = {
   warnUploadAll:
     "This syncs every pending workout to Garmin Connect. Each upload runs the same duplicate-safety checks as the automatic sync.",
   nothingToSync: "Nothing to sync\u00a0— every workout is already handled.",
+  previewNext: (title: string) => `The next workout would merge: ${title}. More may follow; this preview looks at one at a time.`,
+  previewNoneNow: (n: number, shown: string) => `Nothing can be merged right now. Passed over: ${shown}\u00a0workout${n === 1 ? "" : "s"}.`,
   wouldSync: (n: number, shown: string) => `${shown}\u00a0workout${n === 1 ? "" : "s"} would sync.`,
   dispatched: "Sync triggered. Workouts will appear in a few minutes.",
   batchSummary: (synced: string, skipped: string, deferred: string | null, errors: string | null) =>
@@ -276,6 +278,8 @@ const de: typeof en = {
   warnUploadAll:
     "Dies synchronisiert jedes ausstehende Workout zu Garmin Connect. Bei jedem Upload laufen dieselben Prüfungen gegen Duplikate wie beim Auto-Sync.",
   nothingToSync: "Nichts zu synchronisieren\u00a0– alle Workouts sind bereits erledigt.",
+  previewNext: (title) => `Als Nächstes würde vereint: ${title}. Weitere können folgen; diese Vorschau prüft immer eines.`,
+  previewNoneNow: (n, shown) => `Im Moment lässt sich nichts vereinen. Übergangen: ${shown}\u00a0${n === 1 ? "Workout" : "Workouts"}.`,
   wouldSync: (n, shown) => `${shown}\u00a0${n === 1 ? "Workout würde" : "Workouts würden"} synchronisiert.`,
   dispatched: "Sync ausgelöst. Die Workouts erscheinen in ein paar Minuten.",
   batchSummary: (synced, skipped, deferred, errors) =>

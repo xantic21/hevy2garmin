@@ -143,7 +143,7 @@ function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
       done: true,
       stop: { kind, reason: why, passed: passed.length },
       errorKind: kind === "pending" || kind === "incomplete" || kind === "passed_over" ? null : "generic",
-      message: why ?? "Sync stopped.",
+      message: why,
     },
     cont: false,
   });

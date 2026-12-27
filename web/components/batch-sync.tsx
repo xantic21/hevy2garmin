@@ -5,7 +5,7 @@ import { useState } from "react";
 import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
-import { formatDisplayNumber } from "@/lib/language";
+import { formatDisplayNumber, type Language } from "@/lib/language";
 import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface BatchResult {
@@ -21,8 +21,30 @@ interface BatchResult {
   error?: string;
   /** Strict live batch: one entry per workout tried, `more` while candidates remain. */
   runs?: Array<{ status: string; error?: string | null; strict?: { reason?: string | null; garminUnavailable?: string } }>;
+  /** Strict preview: the next workout, and how many were passed over on the way to it. */
+  preview?: StrictPreview;
+  passed?: number;
   more?: boolean;
   tried?: string[];
+}
+
+interface StrictPreview {
+  workout?: { title?: string | null } | null;
+  strict?: { status?: string; reason?: string | null } | null;
+}
+
+/** Audit H-03: the strict preview looks at one workout, so it names it and gives no total. */
+export function strictPreview(p: StrictPreview, passed: number, language: Language): string {
+  const t = dashboard[language];
+  const num = (n: number) => formatDisplayNumber(n, language);
+  const reason = p.strict?.reason;
+  if (p.strict?.status === "dry_run") return t.previewNext(p.workout?.title || "—");
+  if (p.strict?.status === "none") {
+    if (reason) return t.loopStop.incomplete;
+    return passed ? t.previewNoneNow(passed, num(passed)) : t.nothingToSync;
+  }
+  const why = reason ? ` ${serverMessage(reason, language)}` : "";
+  return `${t.previewNoneNow(passed + 1, num(passed + 1))}${why}`;
 }
 
 /** Strict: why a batch stopped (a go-live gate, a freeze, an open write, Garmin unreadable). */
@@ -165,13 +187,16 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
         </p>
       )}
 
+      <div role="status">
       {result && (
         <div className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm">
           {result.mode === "preview" && (
             <span className="text-text">
-              {result.candidates === 0
-                ? t.nothingToSync
-                : t.wouldSync(result.candidates ?? 0, num(result.candidates ?? 0))}
+              {result.preview?.strict
+                ? strictPreview(result.preview, result.passed ?? 0, language)
+                : result.candidates === 0
+                  ? t.nothingToSync
+                  : t.wouldSync(result.candidates ?? 0, num(result.candidates ?? 0))}
             </span>
           )}
           {result.mode === "dispatch" && (
@@ -192,6 +217,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
           )}
         </div>
       )}
+      </div>
     </section>
   );
 }
