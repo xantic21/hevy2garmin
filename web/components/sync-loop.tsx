@@ -10,6 +10,7 @@ import {
   type LoopState,
   type SyncOneLike,
 } from "@/lib/sync-loop";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
@@ -106,7 +107,8 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
       // panel with dozens of one-line entries instead, so the totals go once,
       // here, where the run actually ends.
       await recordRun(cur);
-      if (cur.synced > 0) router.refresh();
+      // Also after a run that stopped itself: the open entries and the held buttons are news then.
+      router.refresh();
     }
   }
 
@@ -182,8 +184,11 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
             <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
               {t.loopStop[state.stop.kind]}
               {state.stop.passed > 0 && ` ${t.loopPassedOver(state.stop.passed, num(state.stop.passed))}`}
-              {state.stop.reason && state.stop.kind !== "incomplete" && ` ${serverMessage(state.stop.reason, language)}`}
+              {!!state.stop.needPerson && ` ${t.needPerson(state.stop.needPerson, num(state.stop.needPerson))}`}
             </p>
+          )}
+          {state.done && state.stop?.reason && state.stop.kind !== "incomplete" && (
+            <EngineReason label={t.technicalDetails} text={serverMessage(state.stop.reason, language)} />
           )}
           {state.done && !state.stop && state.message && (
             <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>

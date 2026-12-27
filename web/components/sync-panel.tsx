@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
-import { previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
+import { outcomeLine, previewLine, type PreviewLike } from "@/lib/strict-preview";
 import { syncResultLabel } from "@/lib/status-labels";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
@@ -70,7 +71,10 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
   // Strict mode: "Sync now" confirms the previewed workout and plan, nothing else.
   const previewed = strict && result?.status === "dry_run" && result.workout?.hevy_id && result.planSha256 ? { hevyId: result.workout.hevy_id, planSha256: result.planSha256 } : null;
 
-  const line = result ? (result.dryRun ? previewSummary(result) : strictOutcome(result)) : null;
+  const needPerson = result?.strict?.status === "none" ? result.strict.needPerson ?? 0 : 0;
+  const line = needPerson
+    ? { text: `${t.loopStop.passed_over} ${t.needPerson(needPerson, num(needPerson))}`, detail: null }
+    : result ? (result.dryRun ? previewLine(result) : outcomeLine(result)) : null;
 
   async function run(live: boolean) {
     setBusy(live ? "live" : "preview");
@@ -89,11 +93,11 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       }
       setResult(d);
       setConfirmLive(false);
-      if (live && d.status === "synced") router.refresh();
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
+      if (live) router.refresh();
     }
   }
 
@@ -178,9 +182,11 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language)}
             </span>
             <span className="text-sm text-text">
-              {line !== null ? serverMessage(line, language) : (t.decisions[result.dedupDecision] ?? result.dedupDecision)}
+              {line !== null ? serverMessage(line.text, language) : (t.decisions[result.dedupDecision] ?? result.dedupDecision)}
             </span>
           </div>
+
+          {line?.detail && <EngineReason label={t.technicalDetails} text={serverMessage(line.detail, language)} />}
 
           {result.workout && (
             <div className="mt-3 text-sm">

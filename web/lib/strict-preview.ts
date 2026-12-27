@@ -23,7 +23,7 @@ export interface StrictPlanView {
 export interface PreviewLike {
   planSha256?: unknown;
   error?: unknown;
-  strict?: { status?: unknown; reason?: unknown; activityId?: unknown; plan?: StrictPlanView | null } | null;
+  strict?: { status?: unknown; reason?: unknown; garminUnavailable?: unknown; activityId?: unknown; needPerson?: number; plan?: StrictPlanView | null } | null;
 }
 
 export type Confirmable = { planSha256: string } | { refusal: string } | { legacy: true };
@@ -32,10 +32,12 @@ const PLAN_SHA256 = /^[0-9a-f]{64}$/;
 
 const STATUS_TEXT: Record<string, string> = {
   pending: "the watch activity is not there yet",
-  needs_review: "this workout needs a person (see the strict panel)",
+  needs_review: "this workout needs a person",
   already_synced: "already merged and verified",
   none: "nothing to merge",
   blocked: "live writes are blocked right now",
+  failed: "the merge failed",
+  uncertain: "the result of the write is unknown",
 };
 
 const errorOf = (p: PreviewLike | null | undefined): string | null => (typeof p?.error === "string" && p.error.trim() ? p.error.trim() : null);
@@ -52,11 +54,21 @@ export function confirmablePlan(p: PreviewLike | null | undefined, opts: { stric
   return { refusal: `Nothing to confirm: ${reason}.` };
 }
 
-/** One line for a strict preview: the target activity and what would be written. Null outside strict mode. */
-export function previewSummary(p: PreviewLike | null | undefined): string | null {
+/** What a strict answer says on the main line, and the engine's own reason, which is shown folded (audit H-09). */
+export interface StrictLine {
+  text: string;
+  detail: string | null;
+}
+
+function notDone(strict: NonNullable<PreviewLike["strict"]>, say: (why: string) => string): StrictLine {
+  const why = strict.garminUnavailable ? "Garmin could not be read" : STATUS_TEXT[String(strict.status)] ?? "nothing to merge";
+  return { text: say(why), detail: typeof strict.reason === "string" && strict.reason.trim() ? strict.reason : null };
+}
+
+/** A strict preview: the target activity and what would be written, or why not. Null outside strict mode. */
+export function previewLine(p: PreviewLike | null | undefined): StrictLine | null {
   if (!p || !p.strict) return null;
-  const c = confirmablePlan(p);
-  if ("refusal" in c) return c.refusal;
+  if ("refusal" in confirmablePlan(p)) return notDone(p.strict, (why) => `Nothing to confirm: ${why}.`);
   const plan = p.strict.plan ?? {};
   const parts = [
     plan.setsAlreadyApplied ? "sets already on Garmin" : `${Number(plan.activeSets ?? 0)} sets`,
@@ -65,13 +77,12 @@ export function previewSummary(p: PreviewLike | null | undefined): string | null
     typeof plan.rename === "string" && plan.rename ? `rename to “${plan.rename}”` : null,
     plan.descriptionChange ? "description updated" : null,
   ].filter(Boolean);
-  return `Would merge ${parts.join("\u00a0· ")}.`;
+  return { text: `Would merge ${parts.join("\u00a0· ")}.`, detail: null };
 }
 
-/** One line for a strict LIVE answer: merged, or why not. Null outside strict mode. */
-export function strictOutcome(p: PreviewLike | null | undefined): string | null {
+/** A strict LIVE answer: merged, or why not. Null outside strict mode. */
+export function outcomeLine(p: PreviewLike | null | undefined): StrictLine | null {
   if (!p || !p.strict) return null;
-  if (p.strict.status === "synced") return `Merged and verified into Garmin activity ${String(p.strict.activityId ?? "?")}.`;
-  const reason = typeof p.strict.reason === "string" && p.strict.reason.trim() ? p.strict.reason : STATUS_TEXT[String(p.strict.status)] ?? String(p.strict.status ?? "no answer");
-  return `Not merged: ${reason}.`;
+  if (p.strict.status === "synced") return { text: `Merged and verified into Garmin activity ${String(p.strict.activityId ?? "?")}.`, detail: null };
+  return notDone(p.strict, (why) => `Not merged: ${why}.`);
 }

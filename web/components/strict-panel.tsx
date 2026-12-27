@@ -12,9 +12,10 @@
 import { goLiveSteps } from "@/lib/go-live-steps";
 import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
+import { EngineReason, TechnicalDetails } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { useRouter } from "next/navigation";
-import { keepDates, useDialog } from "@/components/use-dialog";
+import { useDialog } from "@/components/use-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { formatDate } from "@/lib/format-date";
 import { strict } from "@/lib/i18n/strict";
@@ -50,19 +51,6 @@ interface AuditReport {
   truncatedDays: string[];
   reportSha256: string;
   deleted: 0;
-}
-
-/** The technical ids of one entry, folded away (audit H-09). */
-function Ids({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <details className="group/ids t-caption text-text-muted">
-      <summary className="flex min-h-12 cursor-pointer items-center gap-1">
-        <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/ids:rotate-90">▸</span>
-        {label}
-      </summary>
-      <p className="break-words">{children}</p>
-    </details>
-  );
 }
 
 function GarminLink({ id }: { id: number }) {
@@ -136,13 +124,6 @@ export function RestoreChoice({
   );
 }
 
-/** A reason from a route or the engine as a sentence of its own: capital first, full stop last. */
-export function sentence(text: string): string {
-  // A short journal number stays with its word; a long one may take the next line.
-  const s = (text.charAt(0).toUpperCase() + text.slice(1)).replace(/\b([Jj]ournal) (?=\d{1,4}\b)/g, "$1\u00a0");
-  return /[.!?…]$/.test(s) ? s : `${s}.`;
-}
-
 async function send(path: string, body: unknown, language: Language) {
   const res = await fetch(withBasePath(path), {
     method: "POST",
@@ -171,6 +152,12 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
   const router = useRouter();
   const post = (path: string, body: unknown) => send(path, body, language);
   const [status, setStatus] = useState<StrictStatusView | null>(initial);
+  // The page read again (after a sync elsewhere on it) brings a newer state: take it over.
+  const [seen, setSeen] = useState(initial);
+  if (initial !== seen) {
+    setSeen(initial);
+    setStatus(initial);
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [audit, setAudit] = useState<AuditReport | null>(null);
@@ -312,7 +299,12 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
   const open = status.openJournal;
   const verified = status.bindings.verified ?? 0;
   const review = (status.bindings.needs_review ?? 0) + (status.bindings.claimed ?? 0);
-  const day = (iso: string) => (language === "de" ? formatDate(iso, "UTC", "date", iso, language) : iso);
+  // A calendar day has no time zone of its own; an instant is shown in the page's.
+  // Plain text: the formatted date breaks only where a line may break.
+  const withDates = (text: string) =>
+    text.replace(/\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z)?/g, (iso) =>
+      iso.includes("T") ? formatDate(iso, timeZone, "dateTimeYear", iso, language) : formatDate(iso, "UTC", "date", iso, language),
+    );
   // Audit H-04: "Ready" only when a write could really happen.
   const notReady = !status.schema.ready || vault.tone === "bad" || !status.firewall.installed || !connected;
   const allWell = !stopped && !status.writeBlock.blocked && !notReady && open.length === 0 && review === 0;
@@ -345,9 +337,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
           {status.writeBlock.reason && (
             <>
               <p>{status.control.frozen ? t.blockedStopped : t.blockedOpen}</p>
-              <Ids label={t.details}>
-                <span data-outside-text>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</span>
-              </Ids>
+              <EngineReason label={t.details} text={serverMessage(status.writeBlock.reason, language)} />
             </>
           )}
           {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
@@ -368,9 +358,9 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
                   <p className="t-caption text-text-muted">
                     {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}
                   </p>
-                  <Ids label={t.details}>
+                  <TechnicalDetails label={t.details}>
                     <span className="inline-block max-w-full">{t.journal} {e.id}</span>&nbsp;· {t.activityLower}{" "}<GarminLink id={e.activityId} />&nbsp;· {t.workoutLower} {e.hevyId}
-                  </Ids>
+                  </TechnicalDetails>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {e.phase !== "needs_review" && (
@@ -414,10 +404,10 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
                 <p className="text-sm font-semibold text-text">
                   {heading(b)}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
                 </p>
-                <Ids label={t.details}>
+                <TechnicalDetails label={t.details}>
                   {t.workoutLabel} {b.hevyId}&nbsp;· {t.activityLower} <GarminLink id={b.activityId} />
-                  {b.lastError && <span className="mt-0.5 block" data-outside-text>{keepDates(serverMessage(b.lastError, language))}</span>}
-                </Ids>
+                  {b.lastError && <span className="mt-0.5 block" data-outside-text>{withDates(serverMessage(b.lastError, language))}</span>}
+                </TechnicalDetails>
               </li>
             ))}
           </ul>
@@ -446,18 +436,18 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
 
       {message && (
         <p ref={messageRef} role={message.kind === "error" ? "alert" : "status"} className={`text-sm ${message.kind === "error" ? "text-danger" : "text-success"}`}>
-          {keepDates(message.text)}
+          {withDates(message.text)}
         </p>
       )}
 
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{day(audit.window.start)}&nbsp;–</span> <span className="whitespace-nowrap">{day(audit.window.end)}</span>
+            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{withDates(audit.window.start)}&nbsp;–</span> <span className="whitespace-nowrap">{withDates(audit.window.end)}</span>
           </h3>
           <p className="t-caption text-text-muted">
             {t.auditMeta(audit.deleted, audit.reportSha256.slice(0, 12))}
-            {audit.truncatedDays.length > 0 && keepDates(t.truncatedDays(audit.truncatedDays.map(day).join(", ")))}
+            {audit.truncatedDays.length > 0 && withDates(t.truncatedDays(audit.truncatedDays.join(", ")))}
           </p>
           {audit.findings.length === 0 ? (
             <p className="text-sm text-success">{t.noFindings}</p>
@@ -468,8 +458,8 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
                   <p className="text-sm font-semibold text-text">
                     {f.severity === "duplicate" ? t.duplicate : f.severity === "conflict" ? t.conflict : t.note}&nbsp;· {findingKind(f.kind, language)}
                   </p>
-                  <p className="t-caption mt-0.5 text-text-secondary">{keepDates(serverMessage(f.evidence, language).replace(/(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(?::\d\d(?:\.\d+)?)?Z/g, "$1 $2\u00a0UTC"))}</p>
-                  <p className="t-caption mt-0.5 text-text-muted">{keepDates(serverMessage(f.recommendation, language))}</p>
+                  <p className="t-caption mt-0.5 text-text-secondary">{withDates(serverMessage(f.evidence, language))}</p>
+                  <p className="t-caption mt-0.5 text-text-muted">{withDates(serverMessage(f.recommendation, language))}</p>
                 </li>
               ))}
             </ul>
@@ -514,9 +504,9 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
                       <p className="text-sm font-semibold text-text">
                         {heading(m)}&nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
                       </p>
-                      <Ids label={t.details}>
+                      <TechnicalDetails label={t.details}>
                         {t.activity}{" "}<GarminLink id={m.activityId} />&nbsp;· {t.workoutLower} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
-                      </Ids>
+                      </TechnicalDetails>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>

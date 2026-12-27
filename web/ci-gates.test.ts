@@ -76,7 +76,9 @@ describe("ci.yml", () => {
   it("starts the preview build and asks it for the sign-in page", () => {
     const step = jobsOf(workflow).flatMap(stepsOf).find((s) => s.includes("Start that preview build"))!;
     expect(step).toMatch(/VERCEL_ENV: preview/);
-    expect(step).toMatch(/next start[\s\S]*\/login[\s\S]*exit 1/);
+    expect(step).toMatch(/next start[\s\S]*\/login/);
+    // The whole line: with "true ||" before it the step would pass without an answer.
+    expect(step.split("\n").map((line) => line.trim())).toContain('[ "$code" = "200" ] || { echo "GET /login -> $code"; cat preview.log; exit 1; }');
     // The whole server ends with the step, not only npx.
     expect(step).toMatch(/setsid npx next start[\s\S]*kill -- -"\$server"/);
   });

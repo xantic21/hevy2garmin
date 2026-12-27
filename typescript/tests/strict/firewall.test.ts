@@ -323,3 +323,57 @@ describe("classifyGarminRequest: the sign-in requests that pass", () => {
     expect(classifyGarminRequest(`${API}/activity-service/activity/5?_method=DELETE`).kind).toBe("forbidden");
   });
 });
+
+// The two writes pass only as the engine sends them.
+describe("classifyGarminRequest: the two writes, exactly", () => {
+  const sets = "/activity-service/activity/5/exerciseSets";
+  const meta = "/activity-service/activity/5";
+  const kind = (url: string, body: unknown) => classifyGarminRequest(url, put(body)).kind;
+
+  it.each(["https://connectapi.garmin.com", "https://connectapi.garmin.cn"])("pass to %s", (host) => {
+    expect(kind(`${host}${sets}`, { activityId: 5, exerciseSets: [] })).toBe("write");
+    expect(kind(`${host}${meta}`, { activityId: "5", description: "x" })).toBe("write");
+  });
+
+  it.each(["https://connect.garmin.com", "https://sso.garmin.com", "https://connectapi.garmin.com.", "https://connectapi.garmin.com:8443", "http://connectapi.garmin.com"])(
+    "are refused to %s",
+    (host) => {
+      expect(kind(`${host}${sets}`, { activityId: 5, exerciseSets: [] })).toBe("forbidden");
+      expect(kind(`${host}${meta}`, { activityId: 5, description: "x" })).toBe("forbidden");
+    },
+  );
+
+  it.each([[[5]], ["5.0"], [" 5 "], ["0x5"], ["05"], [true], [null], [undefined]])("are refused with the activityId %j", (activityId) => {
+    expect(kind(`${API}${sets}`, { activityId, exerciseSets: [] })).toBe("forbidden");
+    expect(kind(`${API}${meta}`, { activityId, description: "x" })).toBe("forbidden");
+  });
+
+  it("are refused when the body names another activity further down", () => {
+    const body = (inner: unknown) => ({ activityId: 5, exerciseSets: [{ setType: "ACTIVE", exercises: [inner] }] });
+    expect(kind(`${API}${sets}`, body({ activityId: 6 }))).toBe("forbidden");
+    expect(kind(`${API}${sets}`, body({ activityID: "6" }))).toBe("forbidden");
+    // What a backup may hold: the same id, or an empty one.
+    expect(kind(`${API}${sets}`, body({ activityId: 5 }))).toBe("write");
+    expect(kind(`${API}${sets}`, body({ activityId: null }))).toBe("write");
+  });
+
+  it("follow no redirect; a read may", async () => {
+    const seen: Array<RequestInit | undefined> = [];
+    const f = createStrictFetch((async (_u: unknown, init?: RequestInit) => {
+      seen.push(init);
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch);
+    const init = put({ activityId: 5, exerciseSets: [] });
+    await withGarminWriteCapability({ activityId: 5, allow: new Set(["exercise_sets"]) }, () => f(`${API}${sets}`, init));
+    await f(`${API}${sets}`);
+    expect(seen).toEqual([{ ...init, redirect: "error" }, undefined]);
+  });
+});
+
+describe("classifyGarminRequest: a sign-in request with another method in its header", () => {
+  it.each(["DELETE", "PUT"])("is refused: %s", (method) => {
+    const init = { method: "POST", headers: { "X-HTTP-Method-Override": method }, body: "{}" };
+    expect(classifyGarminRequest("https://sso.garmin.com/mobile/api/login", init).kind).toBe("forbidden");
+    expect(classifyGarminRequest("https://diauth.garmin.com/di-oauth2-service/oauth/token", init).kind).toBe("forbidden");
+  });
+});

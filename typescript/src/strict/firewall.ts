@@ -19,6 +19,7 @@
  *       PUT /activity-service/activity/{id}/exerciseSets  body.activityId == id
  *       PUT /activity-service/activity/{id}               body keys ⊆
  *           {activityId, activityName, description}, body.activityId == id
+ *     Both only over https to Garmin's API host, and they follow no redirect.
  *   - Everything else is refused with StrictModeViolation, the network is never
  *     touched: FIT uploads, every DELETE, workout/calendar writes, gear, any
  *     other activity field, and any write outside its scope.
@@ -90,6 +91,8 @@ const AUTH_ENDPOINTS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^diauth\.garmin\.(com|cn)$/, "/di-oauth2-service/oauth/token"],
   [/^connectapi\.garmin\.(com|cn)$/, "/oauth-service/oauth/exchange/user/2.0"],
 ];
+/** The one host the engine writes to. Compared as sent: no port, no trailing dot. */
+const WRITE_HOST = /^connectapi\.garmin\.(com|cn)$/;
 const SETS_PATH = /^\/activity-service\/activity\/(\d+)\/exerciseSets\/?$/;
 const ACTIVITY_PATH = /^\/activity-service\/activity\/(\d+)\/?$/;
 const METADATA_KEYS = new Set(["activityId", "activityName", "description"]);
@@ -132,6 +135,15 @@ function jsonBody(init: RequestInit | undefined): Record<string, unknown> | null
   } catch {
     return null;
   }
+}
+
+/** `value` names exactly this activity: the number itself, or its digits. */
+const isActivityId = (value: unknown, id: number) => value === id || value === String(id);
+
+/** An activity id anywhere inside `value` that is not `id`. An empty one names no activity. */
+function namesOtherActivity(value: unknown, id: number): boolean {
+  if (!value || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, v]) => (/^activity_?id$/i.test(key) && v != null && !isActivityId(v, id)) || namesOtherActivity(v, id));
 }
 
 /**
@@ -178,11 +190,13 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
     if (match) {
       const id = Number(match[1]);
       if (!Number.isSafeInteger(id) || id <= 0) return { kind: "forbidden", reason: "invalid activity id" };
+      if (url.protocol !== "https:" || !WRITE_HOST.test(url.host)) return { kind: "forbidden", reason: "writes go only to Garmin's API host over https" };
       const body = jsonBody(init);
       if (!body) return { kind: "forbidden", reason: "write body is not inspectable JSON" };
-      if (Number(body.activityId) !== id) {
+      if (!isActivityId(body.activityId, id)) {
         return { kind: "forbidden", reason: "body activityId does not match the path" };
       }
+      if (namesOtherActivity(body, id)) return { kind: "forbidden", reason: "the body names another activity" };
       if (sets) return { kind: "write", write: "exercise_sets", activityId: id };
       const extra = Object.keys(body).filter((k) => !METADATA_KEYS.has(k));
       if (extra.length) return { kind: "forbidden", reason: `activity fields not allowed: ${extra.join(", ")}` };
@@ -278,7 +292,8 @@ export function createStrictFetch(base: typeof fetch): typeof fetch {
           return block(input, init, `capability is for activity ${scope.activityId}, not ${verdict.activityId}`);
         }
         if (!scope.allow.has(verdict.write)) return block(input, init, `${verdict.write} not granted by capability`);
-        return (shared.transport ?? base)(input, init);
+        // A redirect would send the write on to a target nobody judged.
+        return (shared.transport ?? base)(input, { ...init, redirect: "error" });
       }
     }
   }) as typeof fetch;

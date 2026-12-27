@@ -167,6 +167,11 @@ describe("stepLoop: strict answers", () => {
     expect(Boolean(s.errorKind)).toBe(kind !== "pending");
   });
 
+  it("a workout left out for a person is named, not passed off as caught up", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no unsynced finished workout", writes: 0, needPerson: 2 } })]);
+    expect([s.stop, s.errorKind, s.message]).toEqual([{ kind: "passed_over", reason: null, passed: 0, needPerson: 2 }, null, null]);
+  });
+
   it("an incomplete pass (time budget, candidate limit) is not caught up", () => {
     const s = drive([strict("none", "none", { strict: { status: "none", reason: "no actionable workout among the next 10", writes: 0, incomplete: true } })]);
     expect(s.stop?.kind).toBe("incomplete");

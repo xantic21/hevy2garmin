@@ -144,9 +144,11 @@ must report `firewall.installed: true`, `schema.ready: true`,
   stop switch on. Never roll back to an upstream image or set legacy mode: that
   re-enables uploads and deletes. The strict tables are additive; older code
   ignores them, and the migration test proves no legacy column is lost.
-- **Undo a verified merge**: open the journal entry → "Restore backup…" →
-  choose original or pre-write → type `RESTORE <id>`. One sets PUT and, if
-  needed, one name/description PUT, both read back.
+- **Undo a verified merge**: dashboard → "Protection details" → "Recent merges" →
+  "Restore original…" at the workout → type `RESTORE <id>`. One sets PUT and, if
+  needed, one name/description PUT, both read back. A write that is still open and
+  needs review has "Restore backup…" in its own entry instead, with the choice
+  between the original and the state before that write.
   If Garmin's answer to the sets PUT is lost, the restore reads the activity
   back and writes the name and description only when it shows the restored sets.
 

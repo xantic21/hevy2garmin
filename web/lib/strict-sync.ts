@@ -275,6 +275,11 @@ export async function strictCandidates(sql: Sql, o: Pick<StrictRouteOptions, "fe
   return listStrictCandidates(deps(sql, { ...o, dryRun: true }));
 }
 
+/** How many workouts wait for a person: the entries the dashboard lists under that heading. */
+export async function strictNeedPerson(sql: Sql): Promise<number> {
+  return (await postgresStrictLedger(sql).listBindings()).filter((b) => b.state !== "verified").length;
+}
+
 export const RECENT_MERGES = 10;
 
 /**

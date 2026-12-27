@@ -141,6 +141,8 @@ function fmtValue(value: unknown, language: Language): string {
   if (typeof value === "number" && language !== "en") return formatDisplayNumber(value, language, { useGrouping: false, maximumFractionDigits: 10 });
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
   if (typeof value === "object") return JSON.stringify(value);
+  // A stored calendar day reads like every other date here.
+  if (typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value)) return formatDate(value, "UTC", "date", value, language);
   return String(value);
 }
 

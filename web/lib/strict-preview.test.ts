@@ -1,6 +1,7 @@
 /** The dashboard confirms only a strict preview that has a plan (audit R4). */
 import { describe, expect, it } from "vitest";
-import { confirmablePlan, previewSummary, strictOutcome } from "./strict-preview";
+import { confirmablePlan, outcomeLine, previewLine } from "./strict-preview";
+import { serverMessage } from "./i18n/server-messages";
 
 const PLAN = "b".repeat(64);
 const dry = { planSha256: PLAN, strict: { status: "dry_run", reason: null, activityId: 9100001, plan: { activityId: 9100001, activeSets: 5, setsAlreadyApplied: false, rename: "Legs", descriptionChange: true, timingSource: "native" } } };
@@ -39,22 +40,33 @@ describe("confirmablePlan", () => {
   });
 });
 
-describe("previewSummary", () => {
+describe("previewLine", () => {
   it("names the target activity and what would be written", () => {
-    expect(previewSummary(dry)).toBe("Would merge 5 sets\u00a0· into Garmin activity 9100001\u00a0· rename to “Legs”\u00a0· description updated.");
+    expect(previewLine(dry)).toEqual({ text: "Would merge 5 sets\u00a0· into Garmin activity 9100001\u00a0· rename to “Legs”\u00a0· description updated.", detail: null });
   });
-  it("shows the preview's own reason when there is nothing to confirm", () => {
-    expect(previewSummary({ strict: { status: "pending", reason: "no qualifying original activity" } })).toBe("Nothing to confirm: no qualifying original activity.");
+  it("says plainly why there is nothing to confirm and keeps the engine's reason apart", () => {
+    expect(previewLine({ strict: { status: "pending", reason: "no qualifying original activity" } })).toEqual({
+      text: "Nothing to confirm: the watch activity is not there yet.",
+      detail: "no qualifying original activity",
+    });
+    expect(previewLine({ strict: { status: "pending", reason: "x", garminUnavailable: "listing" } })?.text).toBe("Nothing to confirm: Garmin could not be read.");
   });
   it("is null outside strict mode", () => {
-    expect(previewSummary({})).toBeNull();
+    expect(previewLine({})).toBeNull();
   });
 });
 
-describe("strictOutcome", () => {
-  it("a merge names its activity; anything else gives its reason", () => {
-    expect(strictOutcome({ strict: { status: "synced", activityId: 9100001 } })).toBe("Merged and verified into Garmin activity 9100001.");
-    expect(strictOutcome({ strict: { status: "blocked", reason: "strict writes are frozen" } })).toBe("Not merged: strict writes are frozen.");
-    expect(strictOutcome({})).toBeNull();
+describe("outcomeLine", () => {
+  it("a merge names its activity", () => {
+    expect(outcomeLine({ strict: { status: "synced", activityId: 9100001 } })).toEqual({ text: "Merged and verified into Garmin activity 9100001.", detail: null });
+    expect(outcomeLine({})).toBeNull();
+  });
+  it.each(["pending", "needs_review", "blocked", "failed", "uncertain"])("%s has a plain sentence in both languages, the reason apart", (status) => {
+    const line = outcomeLine({ strict: { status, reason: "PUT exerciseSets 1 → 400" } })!;
+    expect(line.text).toMatch(/^Not merged: [a-z]/i);
+    expect(line.text).not.toMatch(/PUT|nothing to merge/);
+    expect(line.detail).toBe("PUT exerciseSets 1 → 400");
+    expect(serverMessage(line.text, "de")).toMatch(/^Nicht vereint: /);
+    expect(serverMessage(line.text, "de")).not.toMatch(/\b(the|this|could|unknown)\b/);
   });
 });

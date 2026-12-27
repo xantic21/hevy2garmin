@@ -64,8 +64,15 @@ async function loadHistory(): Promise<HistoryData> {
   }
 
   try {
-    const [counts, rows, timeZone, restored] = await Promise.all([
-      sql`SELECT count(*)::int AS total FROM synced_workouts`.catch(ifNoTable([] as Array<{ total: number }>)),
+    const restored = await restoredWorkoutIds(sql);
+    const undone = [...restored];
+    const [counts, rows, timeZone] = await Promise.all([
+      // Counted from the rows themselves: a restore can exist for a workout that has none.
+      sql`
+        SELECT count(*) FILTER (WHERE NOT (hevy_id = ANY(${undone}::text[])))::int AS total,
+               count(*) FILTER (WHERE hevy_id = ANY(${undone}::text[]))::int AS restored
+        FROM synced_workouts
+      `.catch(ifNoTable([] as Array<{ total: number; restored: number }>)),
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, calories, avg_hr,
                garmin_activity_id, COALESCE(status, 'success') AS status, sync_method
@@ -74,14 +81,13 @@ async function loadHistory(): Promise<HistoryData> {
         LIMIT ${LIMIT}
       `.catch(ifNoTable([] as HistoryRow[])),
       loadUserTimeZone(sql),
-      restoredWorkoutIds(sql),
     ]);
 
     return {
       dbConfigured: true,
       timeZone,
-      total: Math.max(0, (counts[0]?.total ?? 0) - restored.size),
-      restored: restored.size,
+      total: counts[0]?.total ?? 0,
+      restored: counts[0]?.restored ?? 0,
       rows: rows.map((r) => ({
         hevy_id: r.hevy_id,
         title: r.title ?? "",
