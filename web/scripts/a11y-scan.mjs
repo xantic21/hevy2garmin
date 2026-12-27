@@ -27,6 +27,7 @@ import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
+import { writesWaiting } from "./writes-waiting.mjs";
 import { selectsCentred, tablesReachable } from "./layout-checks.mjs";
 import { checkFixtures, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
 
@@ -341,6 +342,7 @@ try {
   failures += apart.length;
   console.log(apart.length ? `FAIL  routines search  ${apart.join("; ")}` : "PASS  routines search");
   await context.close();
+  failures += await writesWaiting(browser, base, password);
   for (const locale of ["en-US", "de-DE"]) failures += await textMatrix(browser, locale);
 } finally {
   await browser.close();

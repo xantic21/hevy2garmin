@@ -16,6 +16,18 @@ export async function checkDialogs(page, base, inDialog) {
 
   /** Opens with `opener`, leaves by Escape, then by Cancel. */
   async function leaves(opener, label) {
+    // Audit H-23: opened at twice the text size on a phone, the title is in view.
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 384, height: 640 });
+    await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+    await opener.click();
+    await dialog.waitFor();
+    const title = await dialog.locator("h2").boundingBox();
+    expect(title && title.y >= 0 && title.y + title.height <= 640, `${label}: the dialog opened with its title out of view`);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    await page.setViewportSize(size);
     for (const way of ["Escape", "Cancel"]) {
       const before = sent.length;
       await opener.click();

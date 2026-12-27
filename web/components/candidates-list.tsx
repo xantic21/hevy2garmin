@@ -30,7 +30,7 @@ interface SyncResult {
 
 const btn = "oui-button oui-button-tonal";
 
-function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
+export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
   const language = useLanguage();
   const t = strict[language];
   const router = useRouter();
