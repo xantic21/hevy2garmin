@@ -126,7 +126,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal" />
-              {t.strictShort}<span className="sr-only">{t.strictRest}</span>
+              <span aria-hidden="true">{t.strictShort}</span>
+              {/* Audit H-22: a screen reader gets the whole words, never a split one. */}
+              <span className="sr-only">{t.strictPill}</span>
             </span>
           )}
         </div>

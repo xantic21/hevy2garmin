@@ -19,6 +19,7 @@ import { UpdateBanner } from "@/components/update-banner";
 import { StrictPanel, type StrictStatusView } from "@/components/strict-panel";
 import { strictModeActive } from "@/lib/strict-mode";
 import { strictStatus } from "@/lib/strict-sync";
+import { goLiveSteps } from "@/lib/go-live-steps";
 import { automaticSyncSentence } from "@/lib/automatic-sync-state";
 import { withIdentifiers } from "@/components/identifiers";
 import { formatDate } from "@/lib/format-date";
@@ -205,6 +206,15 @@ async function loadDashboard(): Promise<DashboardData> {
   }
 }
 
+/** Audit H-25: why "Start live sync" and "Sync all" would be refused right now. */
+function heldReason(s: StrictStatusView, language: Language): string | null {
+  const t = dashboard[language];
+  if (s.control.frozen || s.envStop) return t.heldStopped;
+  if (s.writeBlock.blocked) return t.heldBlocked;
+  const steps = goLiveSteps(s, language);
+  return steps.length ? t.heldRelease(steps.join(", ")) : null;
+}
+
 function ConnectionBadge({ label, connected, language }: { label: string; connected: boolean; language: Language }) {
   const t = dashboard[language];
   return (
@@ -259,6 +269,7 @@ export default async function DashboardPage() {
   const date = (value: string | null) => formatDate(value, data.timeZone, "dateTime", "—", language);
   if (data.dbDown) return <DatabaseDownPage title={t.title} />;
   const strict = strictModeActive();
+  const held = strict && data.strict ? heldReason(data.strict, language) : null;
 
   return (
     <main className="oui-page max-w-5xl">
@@ -333,8 +344,8 @@ export default async function DashboardPage() {
       {/* Sync controls (preview is dry-run; live upload is gated) */}
       <div className="mb-8 flex flex-col gap-4">
         <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
-        <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} />
-        <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} />
+        <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} held={held} />
+        <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} held={held} />
       </div>
 
       <div className="mb-8">

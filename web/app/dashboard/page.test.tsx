@@ -20,6 +20,13 @@ vi.mock("next/server", async (importOriginal) => ({
   connection: async () => {},
 }));
 
+vi.mock("@/lib/strict-sync", () => ({
+  strictStatus: async () => ({
+    mode: "strict_inplace", automaticEnabled: false, firewall: { installed: true, blocked: 0, recent: [] }, schema: { ready: true, missing: [] },
+    writeBlock: { blocked: false, reason: null }, control: { frozen: false, reason: null, updatedAt: null }, openJournal: [], bindings: {}, reviewBindings: [],
+  }),
+}));
+
 import DashboardPage from "./page";
 
 describe("Dashboard connection badges", () => {
@@ -36,5 +43,16 @@ describe("Dashboard connection badges", () => {
     const text = renderToStaticMarkup(await DashboardPage()).replace(/<[^>]+>/g, " ");
     expect(text).toContain("Restored");
     expect(text).not.toContain("Uploaded");
+  });
+});
+
+describe("Dashboard batch buttons (audit H-25)", () => {
+  it("are off, with the reason, while the go-live steps are open", async () => {
+    const html = renderToStaticMarkup(await DashboardPage());
+    expect(html).toContain("Not possible yet. Still open:");
+    for (const label of ["Sync all", "Sync all now"]) {
+      const button = new RegExp(`<button[^>]*>${label}</button>`).exec(html)?.[0] ?? "";
+      if (button) expect(button).toContain("disabled");
+    }
   });
 });

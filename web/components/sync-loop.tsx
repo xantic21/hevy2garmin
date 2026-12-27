@@ -50,7 +50,7 @@ async function recordRun(state: LoopState): Promise<void> {
   }
 }
 
-export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: boolean }) {
+export function SyncLoop({ ready, strict = false, held = null }: { ready: boolean; strict?: boolean; held?: string | null }) {
   const router = useRouter();
   const language = useLanguage();
   const t = dashboard[language];
@@ -135,7 +135,7 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            disabled={!ready}
+            disabled={!ready || held !== null}
             title={!ready ? t.connectFirst : undefined}
             className="oui-button oui-button-primary"
           >
@@ -155,6 +155,8 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           </div>
         )}
       </div>
+
+      {held && <p className="mt-3 text-sm text-warning">{held}</p>}
 
       {(running || state.started || state.done) && (
         <div className="mt-3" aria-live="polite">

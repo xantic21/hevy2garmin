@@ -63,7 +63,7 @@ export function stopReason(runs: BatchResult["runs"]): string | null {
  * behind an inline confirmation, and the server independently requires
  * authorization.
  */
-export function BatchSync({ ready, onServer = false, strict = false }: { ready: boolean; onServer?: boolean; strict?: boolean }) {
+export function BatchSync({ ready, onServer = false, strict = false, held = null }: { ready: boolean; onServer?: boolean; strict?: boolean; held?: string | null }) {
   const router = useRouter();
   const language = useLanguage();
   const t = dashboard[language];
@@ -144,7 +144,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
             <button
               type="button"
               onClick={() => setConfirm(true)}
-              disabled={busy !== null || !ready}
+              disabled={busy !== null || !ready || held !== null}
               title={ready ? undefined : t.connectFirst}
               className="oui-button oui-button-primary"
             >
@@ -172,6 +172,8 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
           )}
         </div>
       </div>
+
+      {held && <p className="mt-3 text-sm text-warning">{held}</p>}
 
       {confirm && (
         <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
