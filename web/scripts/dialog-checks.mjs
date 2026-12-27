@@ -175,6 +175,10 @@ export async function checkDialogs(page, base, inDialog) {
     const box = await confirm.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= 320, "batch sync: the confirmation is wider than the screen");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  } else expect(false, "batch sync: not offered, nothing to test");
+  } else {
+    // Audit H-25: held back (here by the missing automatic release) means visibly so, with its reason on screen.
+    const reason = await page.getByText("Not possible now:").first().boundingBox().catch(() => null);
+    expect((await syncAll.count()) === 1 && reason && reason.x >= 0 && reason.x + reason.width <= 320, "batch sync: held back without a reason on screen");
+  }
   return broken;
 }

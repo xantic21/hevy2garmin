@@ -75,7 +75,7 @@ const MANUAL_PLAN = "a live manual sync needs the plan from its preview: preview
 // The go-live path (the reasons are the dashboard's own, lib/strict-sync.ts and the engine).
 const FIRST_SYNC = "automatic and batch syncs start only after a first verified manual sync";
 const START_DATE = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
-const BATCH_FLAG = "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)";
+const BATCH_FLAG = "batch sync stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)";
 const syncAll = () => call("POST", "/api/sync", { live: true });
 const syncAllReason = (r) => r.data?.runs?.[0]?.strict?.reason ?? null;
 const startDate = (d) => call("POST", "/api/settings", { sync_window: { start_date: d } });
