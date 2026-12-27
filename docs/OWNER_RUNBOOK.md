@@ -109,7 +109,7 @@ names it. The approval covers:
 | 10 | you | Not accepted? **Restore original…** (typed `RESTORE <journal id>`), expect "restored", then **Evidence** → "verdict OK (original)". If anything is refused or not OK: **Stop all writes**, and tell Claude. A restored workout stays marked for review and is not merged again; block C then needs a verified merge of another workout |
 | 11 | you | PR #11: comment `Erste Synchronisierung: OK` (or what you saw). From then on you can sync single workouts by hand |
 
-Until block C, the code itself refuses every live "Sync all", cron and webhook
+Until block C, the code itself refuses every live batch sync, cron and webhook
 run.
 
 ## C — Automatic sync (your separate enable, after B2)
@@ -171,7 +171,7 @@ Every change that is deployed gets all five steps; there is no shortened list.
 ## Stop and roll back (any time)
 
 - **Stop writes now:** dashboard **Stop all writes**. If the dashboard is unreachable, tell Claude to set `H2G_STRICT_STOP=1` and redeploy.
-- **Stop automatic sync and "Sync all":** remove `H2G_STRICT_AUTOMATIC` and redeploy. Single manual syncs keep working.
+- **Stop automatic sync and batch sync:** remove `H2G_STRICT_AUTOMATIC` and redeploy. Single manual syncs keep working.
 - **Undo a merge:** Strict panel → Recent merges → **Restore original…**.
 - **The database:** the go-live changes no existing row. It only adds the strict tables, which older code ignores, so it needs no database rollback. Neon's own point-in-time restore (Neon console → Backup & Restore, within your plan's restore window) remains the last resort; everything written since would be lost.
 - **The code:** a later deployment can be rolled back in Vercel to an earlier strict deployment.

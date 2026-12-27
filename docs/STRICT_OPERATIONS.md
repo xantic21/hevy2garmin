@@ -36,7 +36,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | Variable | Effect |
 | --- | --- |
 | *(none)* | strict in-place merge, firewall on, automatic runs locked |
-| `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G step 2: cron, webhook and "Sync all" may run the strict merge. They still need a verified manual merge in the ledger and a sync start date (§8). Without it only single, preview-bound manual syncs write |
+| `H2G_STRICT_AUTOMATIC=enabled-by-owner` | gate G step 2: cron, webhook and batch sync may run the strict merge. They still need a verified manual merge in the ledger and a sync start date (§8). Without it only single, preview-bound manual syncs write |
 | `H2G_STRICT_STOP=1` | stop switch at deployment level: every live strict write and every restore refused; a live sync before DB, Hevy or Garmin are touched. Fail-closed: any value except empty/`0`/`false`/`no`/`off` counts as set. It stops Garmin **writes**; sign-in and token refresh (authentication, not activity data) are not writes and are not stopped |
 | `H2G_SYNC_MODE=legacy_upstream` **and** `H2G_LEGACY_UPSTREAM_ACK=uploads-and-deletes-allowed` | upstream behavior (uploads, replace = delete). Both, exactly. Never for this deployment |
 | `H2G_DIRECT_GARMIN_LOGIN=1` or `GARMIN_LOGIN_WORKER_URL=<your own Worker>` | how Garmin sign-in runs. With neither, sign-in is refused; credentials are never sent to the shared upstream Worker |
@@ -46,7 +46,7 @@ deliberately, and a missing or misspelled one keeps the safe state.
 | `H2G_BACKUP_KEY` | **not a deployment variable**: lives on the operator's machine / password manager and encrypts database backups (§5) |
 | `H2G_STAGING=synthetic` | gate E only: synthetic staging (§7). Hevy and Garmin simulated in-process, no external network, no credential accepted or stored, refuses a database with any real data; refuses to run as a Vercel production deployment or with a real-credential variable set |
 | `H2G_PRODUCTION_CUTOVER=approved-by-owner` | gate G step 1: the owner's approved cutover. Without it Vercel does not build a **production** deployment, and one built anyway refuses every request (runtime quarantine, §4) |
-| `H2G_BATCH_BUDGET_MS` | optional, default 20000: a live "Sync all" request starts no new workout after this long; the dashboard calls again for the rest |
+| `H2G_BATCH_BUDGET_MS` | optional, default 20000: a live batch sync request starts no new workout after this long; the dashboard calls again for the rest |
 
 ## 3. Gates (contract § Gates)
 
@@ -84,7 +84,7 @@ bypassed (`vercel build` without `VERCEL_ENV`, then `vercel deploy --prebuilt
 production deployment without `H2G_PRODUCTION_CUTOVER=approved-by-owner` and
 for any preview that is not synthetic staging. The owner lifts it for
 production with the cutover variable (gate G step 1, §8). Long routes declare
-`maxDuration = 60`; a live "Sync all" is split into requests that each start
+`maxDuration = 60`; a live batch sync is split into requests that each start
 no new workout after 20 s (`H2G_BATCH_BUDGET_MS`), so the platform never cuts
 a write off mid-flight.
 
@@ -287,8 +287,8 @@ Gate G has two steps, never merged into one:
 | --- | --- | --- |
 | Owner act | one commissioning approval (`H2G_PASSWORD`, `H2G_CREDENTIALS_KEY`, `GO Inbetriebnahme <commit>`), then one real manual activity and its confirmation | sync start date, `CRON_SECRET`, `GO Auto-Sync`, only after a verified read-back |
 | Switch | `H2G_PRODUCTION_CUTOVER=approved-by-owner` lifts the build gate (`web/scripts/vercel-ignore.mjs`, `web/next.config.ts`) and the runtime quarantine for the Vercel production deployment | `H2G_STRICT_AUTOMATIC=enabled-by-owner` |
-| What may write | single workouts, by hand: a live run names the workout and carries the plan hash of its preview. Without either, it is refused before any read. With a plan that no longer matches the preview, it is refused after the reads and before any write | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and "Sync all" |
-| Enforced in code | live "Sync all", cron and webhook runs are refused until the ledger holds a verified merge (engine), a sync start date is set (dashboard) and the owner flag is set; until step 2 only single workouts can be merged | same checks on every run |
+| What may write | single workouts, by hand: a live run names the workout and carries the plan hash of its preview. Without either, it is refused before any read. With a plan that no longer matches the preview, it is refused after the reads and before any write | additionally the daily Vercel Cron (`web/vercel.json`, 04:17 UTC), the webhook and batch sync |
+| Enforced in code | live batch sync, cron and webhook runs are refused until the ledger holds a verified merge (engine), a sync start date is set (dashboard) and the owner flag is set; until step 2 only single workouts can be merged | same checks on every run |
 | Check after a merge | strict panel → Recent merges → **Evidence**: original backup, journaled intent and a fresh read-back compared; verdict OK only when every comparison ran and passed | same |
 | Undo | strict panel → Recent merges → **Restore original…** (typed `RESTORE <journal id>`), read back | same |
 
@@ -325,9 +325,9 @@ in full; the deployment, authentication and security delta was qualified anew.
 | --- | --- |
 | Engine / web incl. Postgres / pytest SQLite, Postgres / ruff, tsc, eslint | 597 / 1036 / 484, 491 / clean (candidate `dbb24df`) |
 | Negative controls | 108: 107 caught, 1 documented equivalent (R1e) |
-| Synthetic rehearsal of the go-live path, CI and the Vercel staging preview | 52/52: before the first verified merge "Sync all", the `batch=1` loop and an untargeted sync are refused; cron and webhook answer 423 for the missing owner flag (staging forbids it). The manual sync is bound to its preview; Evidence OK (merged); Restore original; Evidence OK (original). Without a start date "Sync all" is refused, and with one it is still refused without the owner flag |
+| Synthetic rehearsal of the go-live path, CI and the Vercel staging preview | 52/52: before the first verified merge batch sync, the `batch=1` loop and an untargeted sync are refused; cron and webhook answer 423 for the missing owner flag (staging forbids it). The manual sync is bound to its preview; Evidence OK (merged); Restore original; Evidence OK (original). Without a start date batch sync is refused, and with one it is still refused without the owner flag |
 | Vercel build gate on the staging project | production without `H2G_PRODUCTION_CUTOVER`: build skipped by the Ignored Build Step; with it: the Ignored Build Step and `next.config.ts` let the build pass (cancelled afterwards, so no production instance remains); the variable is set to `off` again |
-| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; the final re-audit's "Sync all" gap closed (it now also needs the owner flag) and its wording findings corrected; no HIGH |
+| Independent audit (separate agent, read-only) | 4 MEDIUM and 5 LOW found and closed (legacy mode in production refused; evidence verdict computed from the latest entries; live manual runs bound to the preview's plan; missing controls added); the re-audit's 3 LOW leftovers closed; the final re-audit's batch sync gap closed (it now also needs the owner flag) and its wording findings corrected; no HIGH |
 
 Not shown on Vercel: the production runtime start itself. The runtime
 quarantine's unit tests cover it, not a running server, and it is checked
@@ -476,7 +476,7 @@ React Native 0.88.2), the trigger recorded above (F-H2G-02).
   untargeted run, after the workouts that were never tried; among several, the
   one tried longest ago goes first.
 - **Garmin unreadable:** the result says `garminUnavailable`. At a rate limit,
-  "Sync all", cron and webhook stop instead of asking for the next workout; a
+  batch sync, cron and webhook stop instead of asking for the next workout; a
   failed listing stops them the second time. The sync log says "garmin
   unavailable" for an automatic run that ends on one.
 - **Garmin reads** wait out a rate limit within 15 s per call in a route.
@@ -546,7 +546,7 @@ action only), and the flat-row normalization does not run in strict mode.
   possibly truncated and not decided on.
 - The daily automatic run (Hobby allows one cron a day) merges at most one
   workout. A day with two workouts leaves the second for the next run, or for
-  "Sync all" or a single manual sync. Each request reads the Hevy history once
+  batch sync or a single manual sync. Each request reads the Hevy history once
   and starts no further workout after 20 s; Garmin's rate-limit backoff is
   capped at 15 s per call, so a request ends inside the 60 s function limit.
 - The sync start date is the start of that day in UTC, compared with each

@@ -48,7 +48,7 @@ export async function checkDialogs(page, base, inDialog) {
   expect((await backup.count()) > 0, "restore: no write in review to test with");
   if (await backup.count()) {
     await backup.click();
-    const choice = page.getByRole("group", { name: /^Restore journal/ });
+    const choice = page.getByRole("group", { name: /^Restore write/ });
     await leaves(choice.getByRole("button", { name: "Restore original…" }), "restore from a write in review");
     await choice.getByRole("button", { name: "Cancel" }).click();
     expect((await focused()) === "Restore backup…", "restore choice: focus did not return after Cancel");

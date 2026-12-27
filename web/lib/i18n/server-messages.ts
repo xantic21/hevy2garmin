@@ -18,7 +18,7 @@ export const UNTRANSLATED_MARK = "Meldung auf Englisch: ";
 /** Feature names inside "… is disabled in strict in-place mode". */
 const FEATURE: Record<string, string> = {
   "Updating this fork from upstream": "Das Aktualisieren dieses Forks aus dem Upstream",
-  "Toggling GitHub Actions auto-sync": "Das Umschalten des Auto-Syncs über GitHub Actions",
+  "Toggling GitHub Actions auto-sync": "Das Umschalten des automatischen Syncs über GitHub Actions",
   "Setting up GitHub Actions sync": "Das Einrichten des Syncs über GitHub Actions",
   "Changing GitHub Actions sync": "Das Ändern des Syncs über GitHub Actions",
   "Dispatching a sync to GitHub Actions": "Das Auslösen eines Syncs über GitHub Actions",
@@ -145,7 +145,7 @@ const EXACT: Record<string, string> = {
   "No Hevy API key available.": "Kein Hevy-API-Schlüssel vorhanden.",
   "No Hevy API key available (arg, HEVY_API_KEY, or platform_credentials).": "Kein Hevy-API-Schlüssel vorhanden. Trage ihn unter Einrichtung ein.",
   "Auto-sync needs a GitHub token. Add one in Settings, then turn auto-sync on.":
-    "Der Auto-Sync braucht ein GitHub-Token. Trage eines in den Optionen ein und schalte ihn dann ein.",
+    "Der automatische Sync braucht ein GitHub-Token. Trage eines in den Optionen ein und schalte ihn dann ein.",
   "GitHub token not set": "Kein GitHub-Token gesetzt",
   "Not deployed via Vercel (missing repo info)": "Nicht über Vercel deployt (Angaben zum Repository fehlen)",
   "There is no fork update to check here.": "Hier gibt es kein Fork-Update zu prüfen.",
@@ -205,8 +205,8 @@ const EXACT: Record<string, string> = {
   "H2G_STRICT_STOP is set: every Garmin write is refused": "H2G_STRICT_STOP ist gesetzt: Jeder Schreibvorgang zu Garmin wird abgelehnt",
   "H2G_STRICT_STOP is set: every Garmin write is refused, restores included": "H2G_STRICT_STOP ist gesetzt: Jeder Schreibvorgang zu Garmin wird abgelehnt, auch das Zurückholen",
   "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history":
-    "setze zuerst in den Optionen ein Startdatum für den Sync: Auto-Sync und Sammel-Sync gehen nie den ganzen Verlauf durch",
-  "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)": "Der Sammel-Sync bleibt aus, bis der Eigentümer den Auto-Sync freischaltet (H2G_STRICT_AUTOMATIC)",
+    "setze zuerst in den Optionen ein Startdatum für den Sync: automatische und Sammel-Syncs gehen nie den ganzen Verlauf durch",
+  "batch sync stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)": "Der Sammel-Sync bleibt aus, bis der Eigentümer den automatischen Sync freischaltet (H2G_STRICT_AUTOMATIC)",
   "a live manual sync names its workout: preview that workout, then confirm it": "ein echter manueller Sync nennt sein Workout: Sieh dir die Vorschau dieses Workouts an und bestätige dann",
   "a live manual sync needs the plan from its preview: preview the workout, then confirm it": "ein echter manueller Sync braucht den Plan aus seiner Vorschau: Sieh dir die Vorschau des Workouts an und bestätige dann",
   "no such journal entry": "diesen Journal-Eintrag gibt es nicht",
@@ -220,8 +220,8 @@ const EXACT: Record<string, string> = {
   "journalId is required": "journalId fehlt",
 
   // engine: strict sync
-  "automatic and batch syncs start only after a first verified manual sync": "Auto-Sync und Sammel-Sync starten erst nach einem ersten geprüften manuellen Sync",
-  "automatic strict sync is off until the owner activates it": "der strikte Auto-Sync ist aus, bis der Eigentümer ihn aktiviert",
+  "automatic and batch syncs start only after a first verified manual sync": "Automatische und Sammel-Syncs starten erst nach einem ersten geprüften manuellen Sync",
+  "automatic strict sync is off until the owner activates it": "der strikte automatische Sync ist aus, bis der Eigentümer ihn aktiviert",
   "a resync needs an explicit workout id": "ein erneuter Sync braucht eine ausdrückliche Workout-ID",
   "Hevy does not list this workout": "Hevy führt dieses Workout nicht auf",
   "a legacy pending upload exists for this workout; it is quarantined and never replayed": "zu diesem Workout gibt es einen alten ausstehenden Upload; er ist in Quarantäne und wird nie wiederholt",
@@ -399,8 +399,8 @@ const RULES: Rule[] = [
   [/^Failed to get repo public key: HTTP (\d+)$/, (m) => `Der öffentliche Schlüssel des Repositorys konnte nicht gelesen werden: HTTP ${m[1]}`],
   [/^Failed to set DATABASE_URL secret: HTTP (\d+)$/, (m) => `Das Secret DATABASE_URL konnte nicht gesetzt werden: HTTP ${m[1]}`],
   [/^Auto-sync enabled! Workouts will sync every (\d+) (minutes|hour|hours)\.$/, (m) =>
-    `Auto-Sync aktiviert! Workouts werden alle ${m[1] === "1" && m[2] === "hour" ? "60 Minuten" : `${m[1]} ${m[2] === "minutes" ? "Minuten" : "Stunden"}`} synchronisiert.`],
-  [/^Failed to set up auto-sync: ([\s\S]*)$/, (m, tr) => `Der Auto-Sync konnte nicht eingerichtet werden: ${tr(m[1])}`],
+    `Automatischer Sync aktiviert! Workouts werden alle ${m[1] === "1" && m[2] === "hour" ? "60 Minuten" : `${m[1]} ${m[2] === "minutes" ? "Minuten" : "Stunden"}`} synchronisiert.`],
+  [/^Failed to set up auto-sync: ([\s\S]*)$/, (m, tr) => `Der automatische Sync konnte nicht eingerichtet werden: ${tr(m[1])}`],
 
   // lib/sync-loop.ts, lib/resync-row.ts
   [/^Sync failed \((\d+)\)\.$/, (m) => `Sync fehlgeschlagen (${m[1]}).`],

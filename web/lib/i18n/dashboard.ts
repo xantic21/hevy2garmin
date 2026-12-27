@@ -131,8 +131,8 @@ const en = {
   syncedCount: "Synced:",
   skippedCount: "Skipped:",
 
-  // Auto-sync
-  autoSync: "Auto-sync",
+  // Automatic sync
+  autoSync: "Automatic sync",
   interval: (m: number) => {
     if (m < 60) return `${m}\u00a0min`;
     const h = m / 60;
@@ -140,7 +140,7 @@ const en = {
   },
   autoSyncOn: (m: number): string => `On\u00a0— new workouts sync every ${en.interval(m)}.`,
   autoSyncOff: "Off\u00a0— sync only when you run it.",
-  autoSyncInterval: "Auto-sync interval",
+  autoSyncInterval: "Automatic sync interval",
   on: "On",
   serverSchedule: (schedule: string) =>
     `This server syncs ${schedule}, and the Hevy webhook syncs each workout shortly after you finish it. The schedule is part of the server's deployment, not a setting here.`,
@@ -214,7 +214,7 @@ const de: typeof en = {
   routines: "Routinen",
   routinesSummary: (synced, scheduled) => `${synced}\u00a0synchronisiert\u00a0· ${scheduled}\u00a0geplant`,
   manage: "Verwalten\u00a0→",
-  automaticSync: "Auto-Sync",
+  automaticSync: "Automatischer Sync",
   automaticOn: "Vom Eigentümer aktiviert: Geplante Läufe und Webhook-Läufe nutzen nur das strikte Vereinen.",
   automaticOff:
     "Aus. Geplante Läufe und Webhook-Läufe bleiben gesperrt, bis ein erster manueller Sync geprüft wurde, ein Startdatum für den Sync gesetzt ist und der Eigentümer sie bewusst aktiviert.",
@@ -251,7 +251,7 @@ const de: typeof en = {
   warnMergeOne:
     "Dies vereint die Sätze, den Namen und die Beschreibung des Workouts aus der Vorschau mit seiner Aktivität von der Uhr auf Garmin Connect: ein echter Schreibvorgang an dieser Aktivität, nach einer geprüften Sicherung und kontrolliert durch Zurücklesen. Nichts wird hochgeladen oder gelöscht.",
   warnUploadOne:
-    "Dies lädt das nächste Workout zu Garmin Connect hoch. Es laufen dieselben Prüfungen gegen Duplikate wie beim Auto-Sync, aber es ist ein echter Upload.",
+    "Dies lädt das nächste Workout zu Garmin Connect hoch. Es laufen dieselben Prüfungen gegen Duplikate wie beim automatischen Sync, aber es ist ein echter Upload.",
   decisions: {
     would_upload: "Eine neue Garmin-Aktivität würde hochgeladen",
     already_synced: "Bereits synchronisiert\u00a0– übersprungen",
@@ -279,7 +279,7 @@ const de: typeof en = {
   warnMergeAll:
     "Dies vereint nacheinander jedes nicht synchronisierte Workout mit seiner Aktivität von der Uhr auf Garmin Connect. Vor jedem Vereinen wird eine Sicherung erstellt. Danach wird das Ergebnis durch Zurücklesen geprüft. Der Lauf stoppt beim ersten Schreibvorgang, der geprüft werden muss. Nichts wird hochgeladen oder gelöscht.",
   warnUploadAll:
-    "Dies synchronisiert jedes ausstehende Workout zu Garmin Connect. Bei jedem Upload laufen dieselben Prüfungen gegen Duplikate wie beim Auto-Sync.",
+    "Dies synchronisiert jedes ausstehende Workout zu Garmin Connect. Bei jedem Upload laufen dieselben Prüfungen gegen Duplikate wie beim automatischen Sync.",
   nothingToSync: "Nichts zu synchronisieren\u00a0– alle Workouts sind bereits erledigt.",
   previewNext: (title) => `Als Nächstes würde vereint: ${title}. Weitere können folgen; diese Vorschau prüft immer eines.`,
   previewNoneNow: (n, shown) => `Im Moment lässt sich nichts vereinen. Übergangen: ${shown}\u00a0${n === 1 ? "Workout" : "Workouts"}.`,
@@ -317,7 +317,7 @@ const de: typeof en = {
   syncedCount: "Synchronisiert:",
   skippedCount: "Übersprungen:",
 
-  autoSync: "Auto-Sync",
+  autoSync: "Automatischer Sync",
   interval: (m) => {
     if (m < 60) return `${m}\u00a0Min.`;
     const h = m / 60;
@@ -328,7 +328,7 @@ const de: typeof en = {
     return `An\u00a0– neue Workouts werden ${every} synchronisiert.`;
   },
   autoSyncOff: "Aus\u00a0– synchronisiert wird nur, wenn du es startest.",
-  autoSyncInterval: "Intervall für den Auto-Sync",
+  autoSyncInterval: "Intervall für den automatischen Sync",
   on: "An",
   serverSchedule: (schedule) =>
     `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes Workout kurz nachdem du es beendet hast. Der Zeitplan gehört zum Deployment des Servers und ist hier keine Einstellung.`,
