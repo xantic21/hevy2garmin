@@ -227,6 +227,28 @@ jobs:
           H2G_STAGING: synthetic
         run: npm run build
 
+      - name: Start that preview build and answer on /login
+        # The same variables as at runtime there: a build alone does not show that
+        # the quarantine lets the preview serve.
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          VERCEL: "1"
+          VERCEL_ENV: preview
+          H2G_STAGING: synthetic
+          H2G_PASSWORD: ci-test-password
+          HEVY2GARMIN_SECRET: ci-test-secret-32-chars-abcdefgh
+        run: |
+          npx next start --port 8098 --hostname 127.0.0.1 > preview.log 2>&1 &
+          server=$!
+          code=
+          for i in $(seq 1 30); do
+            sleep 1
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8098/login || true)
+            [ "$code" = "200" ] && break
+          done
+          kill "$server"
+          [ "$code" = "200" ] || { echo "GET /login -> $code"; cat preview.log; exit 1; }
+
       - name: Build
         # Routes are force-dynamic, so no real DB is touched at build time.
         env:

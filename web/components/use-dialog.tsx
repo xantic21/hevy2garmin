@@ -57,6 +57,8 @@ export function Dialog({ request, onClose }: { request: DialogRequest; onClose: 
     const dialog = ref.current;
     const opener = document.activeElement as HTMLElement | null;
     dialog?.showModal();
+    // Audit H-23: at large text the focused field sits below; the title stays in view.
+    if (dialog) dialog.scrollTop = 0;
     return () => {
       dialog?.close();
       // No scroll: what the answer caused (a message) may just have been brought into view.

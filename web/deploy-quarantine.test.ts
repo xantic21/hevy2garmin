@@ -204,3 +204,14 @@ describe("on Vercel without a clear VERCEL_ENV (audit H-12)", () => {
     expect(quarantineViolation({ VERCEL: "" })).toBeNull();
   });
 });
+
+describe("what counts as running on Vercel", () => {
+  it("is what Vercel sets, not any variable with that prefix (a self-hosted server may hold a token)", async () => {
+    const { quarantineViolation } = await import("./lib/deploy-quarantine");
+    expect(quarantineViolation({ VERCEL_TOKEN: "x" }, null)).toBeNull();
+    expect(quarantineViolation({ VERCEL_PROJECT_ID: "x", VERCEL_ORG_ID: "y" }, null)).toBeNull();
+    for (const marker of ["VERCEL", "VERCEL_URL", "VERCEL_REGION", "VERCEL_DEPLOYMENT_ID", "VERCEL_GIT_COMMIT_SHA"]) {
+      expect(quarantineViolation({ [marker]: "1" }, null), marker).toMatch(/neither production nor preview/);
+    }
+  });
+});

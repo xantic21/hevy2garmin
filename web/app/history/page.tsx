@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DatabaseDownPage } from "@/components/database-down";
+import { restoredWorkoutIds } from "@/lib/restored";
 import { ifNoTable } from "@/lib/missing-table";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
@@ -43,6 +44,8 @@ interface HistoryData {
   dbDown?: boolean;
   dbConfigured: boolean;
   total: number;
+  /** Merges that were undone: listed, but not counted as done. */
+  restored?: number;
   rows: HistoryRow[];
   /** The saved profile timezone every date is shown in (null: UTC). */
   timeZone?: string | null;
@@ -61,7 +64,7 @@ async function loadHistory(): Promise<HistoryData> {
   }
 
   try {
-    const [counts, rows, timeZone] = await Promise.all([
+    const [counts, rows, timeZone, restored] = await Promise.all([
       sql`SELECT count(*)::int AS total FROM synced_workouts`.catch(ifNoTable([] as Array<{ total: number }>)),
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, calories, avg_hr,
@@ -71,12 +74,14 @@ async function loadHistory(): Promise<HistoryData> {
         LIMIT ${LIMIT}
       `.catch(ifNoTable([] as HistoryRow[])),
       loadUserTimeZone(sql),
+      restoredWorkoutIds(sql),
     ]);
 
     return {
       dbConfigured: true,
       timeZone,
-      total: counts[0]?.total ?? 0,
+      total: Math.max(0, (counts[0]?.total ?? 0) - restored.size),
+      restored: restored.size,
       rows: rows.map((r) => ({
         hevy_id: r.hevy_id,
         title: r.title ?? "",
@@ -85,7 +90,7 @@ async function loadHistory(): Promise<HistoryData> {
         calories: r.calories != null ? Number(r.calories) : null,
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
-        status: r.status,
+        status: restored.has(r.hevy_id) ? "restored" : r.status,
         sync_method: r.sync_method ?? null,
       })),
     };
@@ -116,7 +121,7 @@ function StatusPill({ status, syncMethod, language }: { status: string; syncMeth
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <polyline points="20 6 9 17 4 12" />
+        {status === "restored" ? <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5" /> : <polyline points="20 6 9 17 4 12" />}
       </svg>
       {ledgerStatusLabel(status, syncMethod, language)}
     </span>
@@ -136,7 +141,8 @@ export default async function HistoryPage() {
         <h1 className="oui-title">{t.historyTitle}</h1>
         <p className="mt-1 text-sm text-text-secondary">
           {t.resolved(data.total)}
-          {data.total > LIMIT && <span>&nbsp;· {t.showingRecent(LIMIT)}</span>}
+          {!!data.restored && <span>&nbsp;· {t.restoredCount(data.restored)}</span>}
+          {data.total + (data.restored ?? 0) > LIMIT && <span>&nbsp;· {t.showingRecent(LIMIT)}</span>}
         </p>
       </header>
 
@@ -190,7 +196,7 @@ export default async function HistoryPage() {
               <dl className="mt-1 flex flex-wrap gap-x-4">
                 {([[t.colCalories, r.calories], [t.colAvgHr, r.avg_hr], [t.colGarminId, r.garmin_activity_id]] as const).map(([name, value]) => (
                   <div key={name} className="flex flex-wrap gap-x-[0.3em]">
-                    <dt className="text-text-muted">{name}</dt>
+                    <dt className="whitespace-nowrap text-text-muted">{name}</dt>
                     <dd className="tabular-nums text-text-secondary">{value ?? "—"}</dd>
                   </div>
                 ))}

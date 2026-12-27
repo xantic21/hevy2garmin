@@ -7,6 +7,7 @@ import { strictModeActive } from "@/lib/strict-mode";
 import { CandidatesList } from "@/components/candidates-list";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { DatabaseDownPage } from "@/components/database-down";
+import { restoredWorkoutIds } from "@/lib/restored";
 import { ifNoTable } from "@/lib/missing-table";
 
 import { requestLanguage } from "@/lib/i18n/server";
@@ -37,6 +38,8 @@ interface WorkoutItem {
   kind: "terminal" | "pending";
   /** A terminal row's sync_method: 'strict_inplace' reads "Merged", not "Uploaded". */
   sync_method?: string | null;
+  /** A cached heart rate exists (strict mode stores none of its own). */
+  hasHr?: boolean;
 }
 
 interface WorkoutsData {
@@ -82,10 +85,11 @@ async function loadWorkouts(): Promise<WorkoutsData> {
   let terminal: TerminalRow[];
   let pending: PendingRow[];
   let timeZone: string | null;
+  let restored: Set<string>;
   try {
     // A missing table is a fresh install and reads as empty. Anything else means the database did
     // not answer, and the page says so instead of showing "No workouts recorded yet" (#765).
-    [terminal, pending, timeZone] = await Promise.all([
+    [terminal, pending, timeZone, restored] = await Promise.all([
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, garmin_activity_id,
                COALESCE(status, 'success') AS status, sync_method
@@ -102,6 +106,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
         LIMIT 100
       `.catch(ifNoTable([] as PendingRow[])),
       loadUserTimeZone(sql),
+      restoredWorkoutIds(sql),
     ]);
   } catch (error) {
     console.error("[loadWorkouts] the database did not answer:", (error as Error)?.message ?? error);
@@ -128,7 +133,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
       hevy_id: t.hevy_id,
       title: t.title ?? "",
       when: t.synced_at ?? null,
-      state: t.status,
+      state: restored.has(t.hevy_id) ? "restored" : t.status,
       detail: null,
       garmin_activity_id: t.garmin_activity_id ?? null,
       resynced_at: t.resynced_at ?? null,
@@ -137,7 +142,13 @@ async function loadWorkouts(): Promise<WorkoutsData> {
     }));
 
   // Pending first (they need attention), then terminal, each newest-first.
-  return { dbConfigured: true, items: [...pendingItems, ...terminalItems], timeZone };
+  const items = [...pendingItems, ...terminalItems];
+  // Only a convenience: without the table or an answer, no row offers heart rate in strict mode.
+  const cached = items.length
+    ? await Promise.resolve(sql`SELECT hevy_id FROM hr_cache WHERE hevy_id = ANY(${items.map((i) => i.hevy_id)}::text[])`).catch(() => [])
+    : [];
+  const withHr = new Set((cached as Array<{ hevy_id: string }>).map((r) => r.hevy_id));
+  return { dbConfigured: true, items: items.map((i) => ({ ...i, hasHr: withHr.has(i.hevy_id) })), timeZone };
 }
 
 export default async function WorkoutsPage() {
@@ -177,7 +188,10 @@ export default async function WorkoutsPage() {
           </p>
         </div>
       ) : (
-        <WorkoutList items={data.items} strict={strictModeActive()} timeZone={data.timeZone ?? null} />
+        <section>
+          <h2 className="mb-3 text-lg font-semibold text-text">{t.recordedWorkouts}</h2>
+          <WorkoutList items={data.items} strict={strictModeActive()} timeZone={data.timeZone ?? null} />
+        </section>
       )}
     </main>
   );

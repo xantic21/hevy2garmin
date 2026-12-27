@@ -42,7 +42,7 @@ describe("NavBar on a phone", () => {
   });
 
   it("shows the strict mode in the mobile top bar, named in full for screen readers", () => {
-    expect(mobileHeader(render(true))).toContain('Strict<span class="sr-only"> in-place</span>');
+    expect(mobileHeader(render(true))).toContain('<span aria-hidden="true">Strict</span><span class="sr-only">Strict in-place</span>');
     expect(mobileHeader(render(true, false))).not.toContain("Strict");
   });
 

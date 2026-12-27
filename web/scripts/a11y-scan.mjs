@@ -27,6 +27,7 @@ import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
+import { writesWaiting } from "./writes-waiting.mjs";
 import { selectsCentred, tablesReachable } from "./layout-checks.mjs";
 import { checkFixtures, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
 
@@ -328,7 +329,20 @@ try {
   report.results.dialogs = broken;
   failures += broken.length;
   console.log(broken.length ? `FAIL  dialogs  ${broken.join("; ")}` : "PASS  dialogs");
+  // The Routines search field ends where the list below it ends (audit H-06).
+  const apart = [];
+  for (const width of [360, 412, 600]) {
+    await page.setViewportSize({ width, height: 832 });
+    await open(page, base, "/routines", { waitUntil: "networkidle" });
+    const field = await page.getByRole("searchbox").first().boundingBox();
+    const main = await page.locator("main").evaluate((m) => m.getBoundingClientRect().right - parseFloat(getComputedStyle(m).paddingRight));
+    if (!field) apart.push(`${width}: no search field`);
+    else if (Math.abs(field.x + field.width - main) > 1) apart.push(`${width}: the field ends at ${Math.round(field.x + field.width)}, the list at ${Math.round(main)}`);
+  }
+  failures += apart.length;
+  console.log(apart.length ? `FAIL  routines search  ${apart.join("; ")}` : "PASS  routines search");
   await context.close();
+  failures += await writesWaiting(browser, base, password);
   for (const locale of ["en-US", "de-DE"]) failures += await textMatrix(browser, locale);
 } finally {
   await browser.close();

@@ -16,12 +16,29 @@ const WIDTHS = [320, 360, 390, 412, 600, 840, 1280];
  * One run per line: the first text size of a size group is the 100 % reference for growth.
  * @type {{ width: number, height: number, text: number, wide?: boolean, dark?: boolean }[]}
  */
-export const matrix = [
+/**
+ * What every page without data is measured in (the browser test, inside its CI job's time).
+ * @type {{ width: number, height: number, text: number, wide?: boolean, dark?: boolean }[]}
+ */
+export const baseMatrix = [
   ...WIDTHS.flatMap((width) => [100, 150, 200].map((text) => ({ width, height: 900, text }))),
   ...[100, 200].map((text) => ({ width: 640, height: 360, text })),
   // The CI runner's face, wider than most: every phone width.
   ...[320, 360, 390, 412].flatMap((width) => [100, 200].map((text) => ({ width, height: 900, text, wide: true }))),
   ...[100, 200].map((text) => ({ width: 360, height: 900, text, dark: true })),
+];
+
+/**
+ * The rehearsed pages also get the combinations the audit found missing. Dark
+ * changes no size, so one run carries it together with the wide face. Each
+ * window and face starts at 100 %, which the larger sizes are measured against.
+ */
+export const matrix = [
+  ...baseMatrix,
+  ...[412, 600, 840, 1280].flatMap((width) => [100, 200].map((text) => ({ width, height: 900, text, wide: true, dark: true }))),
+  ...[100, 200].map((text) => ({ width: 640, height: 360, text, wide: true, dark: true })),
+  ...[[360, 740], [600, 740]].flatMap(([width, height]) => [100, 200].map((text) => ({ width, height, text, wide: true }))),
+  { width: 360, height: 900, text: 130 },
 ];
 
 /** Every probe rule must turn red on its deliberate error, and stay quiet on the sound page. */

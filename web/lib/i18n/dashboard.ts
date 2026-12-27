@@ -81,7 +81,7 @@ const en = {
   // Batch
   syncEverything: "Batch sync",
   batchStrict:
-    "Preview all counts what would merge. Start batch sync merges every unsynced workout now, on this server, and stops at the first write that needs review.",
+    "Preview all names the next workout that would merge. Start batch sync merges every unsynced workout now, on this server, and stops at the first write that needs review.",
   batchUpload: (onServer: boolean) =>
     `Preview all counts what would sync. Start batch sync uploads every pending workout${onServer ? " now, on this server" : " (via the scheduled job when deployed)"}.`,
   checking: "Checking…",
@@ -94,6 +94,11 @@ const en = {
   warnUploadAll:
     "This syncs every pending workout to Garmin Connect. Each upload runs the same duplicate-safety checks as the automatic sync.",
   nothingToSync: "Nothing to sync\u00a0— every workout is already handled.",
+  previewNext: (title: string) => `The next workout would merge: ${title}. More may follow; this preview looks at one at a time.`,
+  previewNoneNow: (n: number, shown: string) => `Nothing can be merged right now. Passed over: ${shown}\u00a0workout${n === 1 ? "" : "s"}.`,
+  heldStopped: "Not possible now: all writes are stopped.",
+  heldBlocked: "Not possible now: writes are blocked until the open items are checked.",
+  heldRelease: (steps: string) => `Not possible yet. Still open: ${steps}.`,
   wouldSync: (n: number, shown: string) => `${shown}\u00a0workout${n === 1 ? "" : "s"} would sync.`,
   dispatched: "Sync triggered. Workouts will appear in a few minutes.",
   batchSummary: (synced: string, skipped: string, deferred: string | null, errors: string | null) =>
@@ -112,12 +117,22 @@ const en = {
   networkError: "Network error.",
   progress: "Sync progress",
   onGarminCount: "On Garmin:",
+  loopStop: {
+    failed: "Stopped: the last workout failed.",
+    uncertain: "Stopped: the result of the last write is unknown. Check the items waiting for review.",
+    needs_review: "Stopped: a workout needs review. Check the items waiting for review.",
+    blocked: "Stopped: writes are refused right now.",
+    pending: "Stopped: the watch activity is not there yet, or Garmin could not be read.",
+    incomplete: "Not every open workout was checked. Start again to continue.",
+    passed_over: "Nothing more to merge now.",
+  },
+  loopPassedOver: (n: number, shown: string) => `Passed over: ${shown}\u00a0workout${n === 1 ? "" : "s"} (no watch activity yet, or needing review).`,
   pendingCount: "Pending:",
   syncedCount: "Synced:",
   skippedCount: "Skipped:",
 
-  // Auto-sync
-  autoSync: "Auto-sync",
+  // Automatic sync
+  autoSync: "Automatic sync",
   interval: (m: number) => {
     if (m < 60) return `${m}\u00a0min`;
     const h = m / 60;
@@ -125,10 +140,10 @@ const en = {
   },
   autoSyncOn: (m: number): string => `On\u00a0— new workouts sync every ${en.interval(m)}.`,
   autoSyncOff: "Off\u00a0— sync only when you run it.",
-  autoSyncInterval: "Auto-sync interval",
+  autoSyncInterval: "Automatic sync interval",
   on: "On",
   serverSchedule: (schedule: string) =>
-    `This server syncs ${schedule}, and the Hevy webhook syncs each workout shortly after you finish it. The schedule is part of the server's deployment, not a setting here.`,
+    `This server syncs ${schedule}, and the Hevy webhook syncs each workout shortly after you finish it. The schedule is part of the server's setup, not a setting here.`,
 
   // Update banner
   updateAvailable: (n: number, shown: string) => `Update available: ${shown} new ${n === 1 ? "change" : "changes"} since your version.`,
@@ -138,7 +153,7 @@ const en = {
   andFollow: " and follow ",
   updateSteps: "the update steps",
   updatingReload: "Updating… your dashboard will reload with the new version in about a minute.",
-  upToDate: "Your fork is already up to date (a new deployment may still be on its way).",
+  upToDate: "Your fork is already up to date (a new version may still be on its way).",
   cannotMerge: "GitHub can't update your fork automatically. ",
   cannotMergeOpenFork: "Open your fork",
   tokenBeforeRepo: "The saved GitHub token can't sync your fork. It needs the ",
@@ -199,7 +214,7 @@ const de: typeof en = {
   routines: "Routinen",
   routinesSummary: (synced, scheduled) => `${synced}\u00a0synchronisiert\u00a0· ${scheduled}\u00a0geplant`,
   manage: "Verwalten\u00a0→",
-  automaticSync: "Auto-Sync",
+  automaticSync: "Automatischer Sync",
   automaticOn: "Vom Eigentümer aktiviert: Geplante Läufe und Webhook-Läufe nutzen nur das strikte Vereinen.",
   automaticOff:
     "Aus. Geplante Läufe und Webhook-Läufe bleiben gesperrt, bis ein erster manueller Sync geprüft wurde, ein Startdatum für den Sync gesetzt ist und der Eigentümer sie bewusst aktiviert.",
@@ -236,7 +251,7 @@ const de: typeof en = {
   warnMergeOne:
     "Dies vereint die Sätze, den Namen und die Beschreibung des Workouts aus der Vorschau mit seiner Aktivität von der Uhr auf Garmin Connect: ein echter Schreibvorgang an dieser Aktivität, nach einer geprüften Sicherung und kontrolliert durch Zurücklesen. Nichts wird hochgeladen oder gelöscht.",
   warnUploadOne:
-    "Dies lädt das nächste Workout zu Garmin Connect hoch. Es laufen dieselben Prüfungen gegen Duplikate wie beim Auto-Sync, aber es ist ein echter Upload.",
+    "Dies lädt das nächste Workout zu Garmin Connect hoch. Es laufen dieselben Prüfungen gegen Duplikate wie beim automatischen Sync, aber es ist ein echter Upload.",
   decisions: {
     would_upload: "Eine neue Garmin-Aktivität würde hochgeladen",
     already_synced: "Bereits synchronisiert\u00a0– übersprungen",
@@ -253,9 +268,9 @@ const de: typeof en = {
 
   syncEverything: "Sammel-Sync",
   batchStrict:
-    "„Vorschau für alle“ zählt, was vereint würde. „Sammel-Sync starten“ vereint jetzt jedes nicht synchronisierte Workout auf diesem Server und stoppt beim ersten Schreibvorgang, der geprüft werden muss.",
+    "„Vorschau für alle“ nennt das nächste Workout, das vereint würde. „Sammel-Sync starten“ vereint jetzt jedes nicht synchronisierte Workout auf diesem Server und stoppt beim ersten Schreibvorgang, der geprüft werden muss.",
   batchUpload: (onServer) =>
-    `„Vorschau für alle“ zählt, was synchronisiert würde. „Sammel-Sync starten“ lädt jedes ausstehende Workout ${onServer ? "jetzt auf diesem Server hoch" : "hoch (im Deployment über den geplanten Job)"}.`,
+    `„Vorschau für alle“ zählt, was synchronisiert würde. „Sammel-Sync starten“ lädt jedes ausstehende Workout ${onServer ? "jetzt auf diesem Server hoch" : "hoch (auf dem Server über den geplanten Job)"}.`,
   checking: "Prüfung läuft…",
   previewAll: "Vorschau für alle",
   syncAll: "Sammel-Sync starten",
@@ -264,8 +279,13 @@ const de: typeof en = {
   warnMergeAll:
     "Dies vereint nacheinander jedes nicht synchronisierte Workout mit seiner Aktivität von der Uhr auf Garmin Connect. Vor jedem Vereinen wird eine Sicherung erstellt. Danach wird das Ergebnis durch Zurücklesen geprüft. Der Lauf stoppt beim ersten Schreibvorgang, der geprüft werden muss. Nichts wird hochgeladen oder gelöscht.",
   warnUploadAll:
-    "Dies synchronisiert jedes ausstehende Workout zu Garmin Connect. Bei jedem Upload laufen dieselben Prüfungen gegen Duplikate wie beim Auto-Sync.",
+    "Dies synchronisiert jedes ausstehende Workout zu Garmin Connect. Bei jedem Upload laufen dieselben Prüfungen gegen Duplikate wie beim automatischen Sync.",
   nothingToSync: "Nichts zu synchronisieren\u00a0– alle Workouts sind bereits erledigt.",
+  previewNext: (title) => `Als Nächstes würde vereint: ${title}. Weitere können folgen; diese Vorschau prüft immer eines.`,
+  previewNoneNow: (n, shown) => `Im Moment lässt sich nichts vereinen. Übergangen: ${shown}\u00a0${n === 1 ? "Workout" : "Workouts"}.`,
+  heldStopped: "Gerade nicht möglich: Alle Schreibvorgänge sind angehalten.",
+  heldBlocked: "Gerade nicht möglich: Schreiben ist blockiert, bis die offenen Einträge geprüft sind.",
+  heldRelease: (steps) => `Noch nicht möglich. Offen ist: ${steps}.`,
   wouldSync: (n, shown) => `${shown}\u00a0${n === 1 ? "Workout würde" : "Workouts würden"} synchronisiert.`,
   dispatched: "Sync ausgelöst. Die Workouts erscheinen in ein paar Minuten.",
   batchSummary: (synced, skipped, deferred, errors) =>
@@ -283,11 +303,21 @@ const de: typeof en = {
   networkError: "Netzwerkfehler.",
   progress: "Fortschritt des Syncs",
   onGarminCount: "Auf Garmin:",
+  loopStop: {
+    failed: "Angehalten: Das letzte Workout ist fehlgeschlagen.",
+    uncertain: "Angehalten: Das Ergebnis des letzten Schreibvorgangs ist unbekannt. Prüfe die offenen Einträge.",
+    needs_review: "Angehalten: Ein Workout muss geprüft werden. Sieh dir die offenen Einträge an.",
+    blocked: "Angehalten: Schreibvorgänge werden gerade abgelehnt.",
+    pending: "Angehalten: Die Aktivität von der Uhr ist noch nicht da, oder Garmin war nicht lesbar.",
+    incomplete: "Nicht alle offenen Workouts wurden geprüft. Starte erneut, um weiterzumachen.",
+    passed_over: "Im Moment gibt es nichts weiter zu vereinen.",
+  },
+  loopPassedOver: (n, shown) => `Übergangen: ${shown}\u00a0${n === 1 ? "Workout" : "Workouts"} (noch keine Aktivität von der Uhr, oder Prüfung nötig).`,
   pendingCount: "Ausstehend:",
   syncedCount: "Synchronisiert:",
   skippedCount: "Übersprungen:",
 
-  autoSync: "Auto-Sync",
+  autoSync: "Automatischer Sync",
   interval: (m) => {
     if (m < 60) return `${m}\u00a0Min.`;
     const h = m / 60;
@@ -298,10 +328,10 @@ const de: typeof en = {
     return `An\u00a0– neue Workouts werden ${every} synchronisiert.`;
   },
   autoSyncOff: "Aus\u00a0– synchronisiert wird nur, wenn du es startest.",
-  autoSyncInterval: "Intervall für den Auto-Sync",
+  autoSyncInterval: "Intervall für den automatischen Sync",
   on: "An",
   serverSchedule: (schedule) =>
-    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes Workout kurz nachdem du es beendet hast. Der Zeitplan gehört zum Deployment des Servers und ist hier keine Einstellung.`,
+    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes Workout kurz nachdem du es beendet hast. Der Zeitplan gehört zur Einrichtung des Servers und ist hier keine Einstellung.`,
 
   updateAvailable: (n, shown) => `Update verfügbar: ${shown} ${n === 1 ? "neue Änderung" : "neue Änderungen"} seit deiner Version.`,
   rewrittenIntro:
@@ -310,7 +340,7 @@ const de: typeof en = {
   andFollow: " und folge ",
   updateSteps: "den Update-Schritten",
   updatingReload: "Update läuft… deine Übersicht lädt in etwa einer Minute mit der neuen Version neu.",
-  upToDate: "Dein Fork ist bereits aktuell (ein neues Deployment ist vielleicht noch unterwegs).",
+  upToDate: "Dein Fork ist bereits aktuell (eine neue Version ist vielleicht noch unterwegs).",
   cannotMerge: "GitHub kann deinen Fork nicht automatisch aktualisieren. ",
   cannotMergeOpenFork: "Öffne deinen Fork",
   tokenBeforeRepo: "Das gespeicherte GitHub-Token kann deinen Fork nicht synchronisieren. Es braucht den Scope ",

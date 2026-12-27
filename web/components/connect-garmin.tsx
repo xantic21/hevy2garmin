@@ -278,6 +278,8 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
       <p className={`text-xs ${loginService === "none" ? "text-warning" : "text-text-muted"}`} role={loginService === "none" ? "note" : undefined}>
         {withIdentifiers(loginServiceText(loginService, language))}
       </p>
+      {/* Audit H-24: without a sign-in service this form cannot work. */}
+      <fieldset disabled={loginService === "none"} className="space-y-3 disabled:opacity-50">
       <label className="block text-sm font-semibold text-text">{t.garminEmail}<input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} mt-1 font-normal`} /></label>
       <label className="block text-sm font-semibold text-text">{t.garminPassword}<input type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputCls} mt-1 font-normal`} /></label>
       <div className="flex flex-wrap items-center gap-3">
@@ -294,6 +296,7 @@ export function ConnectGarmin({ connected, loginService }: { connected: boolean;
           {t.signInOnSite}
         </button>
       </p>
+      </fieldset>
     </form>
   );
 }

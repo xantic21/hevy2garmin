@@ -36,7 +36,7 @@ describe("formatDate", () => {
   it("falls back to UTC, and says so, when no valid zone is saved", () => {
     for (const zone of [null, undefined, "", "  ", "Not/AZone"]) {
       expect(displayTimeZone(zone)).toBe("UTC");
-      expect(formatDate(LATE, zone)).toBe("Oct\u00a07, 23:30 UTC");
+      expect(formatDate(LATE, zone)).toBe("Oct\u00a07, 23:30\u00a0UTC");
     }
     expect(formatDate(LATE, null, "date")).toBe("Oct\u00a07, 2026");
   });
@@ -47,7 +47,7 @@ describe("formatDate", () => {
   });
 
   it("uses a 24-hour clock, so midnight is 00, not 24 or 12 AM", () => {
-    expect(formatDate("2026-10-07T00:05:00Z", "UTC")).toBe("Oct\u00a07, 00:05 UTC");
+    expect(formatDate("2026-10-07T00:05:00Z", "UTC")).toBe("Oct\u00a07, 00:05\u00a0UTC");
   });
 
   it("answers the placeholder for a missing or invalid date", () => {

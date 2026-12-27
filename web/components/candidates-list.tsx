@@ -30,7 +30,7 @@ interface SyncResult {
 
 const btn = "oui-button oui-button-tonal";
 
-function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
+export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
   const language = useLanguage();
   const t = strict[language];
   const router = useRouter();
@@ -79,7 +79,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
           <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
           <div className="mt-0.5 whitespace-nowrap text-xs text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => run(false)} disabled={busy !== null} className={btn}>
             {busy === "preview" ? t.previewing : t.preview}
           </button>
@@ -114,6 +114,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
           )}
         </div>
       </div>
+      <div role="status">
       {result && !error && (
         <div className="mt-1.5 text-xs text-text-secondary">
           {result.dryRun ? t.previewPrefix : ""}
@@ -123,6 +124,7 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
             : ""}
         </div>
       )}
+      </div>
       {error && (
         <div className="mt-1.5 text-xs text-danger" role="alert">
           {error}

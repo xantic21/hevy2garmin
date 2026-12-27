@@ -292,7 +292,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
             <p className="mt-0.5 text-xs text-text-muted">{t.readOnly}</p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {routines.length > 0 && (
             <input
               type="search"

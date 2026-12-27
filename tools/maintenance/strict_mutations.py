@@ -709,14 +709,21 @@ M = [
     (
         "C02 firewall lets a DELETE through",
         "typescript/src/strict/firewall.ts",
-        '  if (isRead) return { kind: "read" };',
+        '  if (isRead) return AUTH_HOSTS.test(host) ? { kind: "auth" } : { kind: "read" };',
         '  if (isRead || method === "DELETE") return { kind: "read" };',
+        ENG,
+    ),
+    (
+        "H19a a header given twice or in a container is read past",
+        "typescript/src/strict/firewall.ts",
+        "    return new Headers(headers as ConstructorParameters<typeof Headers>[0]).get(name);",
+        "    return (headers as Record<string, string>)[name] ?? null;",
         ENG,
     ),
     (
         "C03 firewall lets a FIT upload through",
         "typescript/src/strict/firewall.ts",
-        '  if (isRead) return { kind: "read" };',
+        '  if (isRead) return AUTH_HOSTS.test(host) ? { kind: "auth" } : { kind: "read" };',
         '  if (isRead || url.pathname.startsWith("/upload-service/")) return { kind: "read" };',
         ENG,
     ),
@@ -1058,6 +1065,41 @@ M = [
         "  await requireGreenCI(commit, get);",
         ("web", ["npx", "vitest", "run", "go-deploy.test.ts"]),
     ),
+    (
+        "N22a any POST on a sign-in host counts as signing in",
+        "typescript/src/strict/firewall.ts",
+        '  if (method === "POST" && override == null && AUTH_ENDPOINTS.some(([h, path]) => h.test(host) && url.pathname === path)) {',
+        '  if (method === "POST" && override == null && AUTH_ENDPOINTS.some(([h]) => h.test(host))) {',
+        ENG,
+    ),
+    (
+        "N22b a second way of naming the method is let through",
+        "typescript/src/strict/firewall.ts",
+        '  if (headerOf(headers, "X-HTTP-Method") != null || headerOf(headers, "X-Method-Override") != null || url.searchParams.has("_method")) {\n',
+        '  if (false && (headerOf(headers, "X-HTTP-Method") != null || headerOf(headers, "X-Method-Override") != null || url.searchParams.has("_method"))) {\n',
+        ENG,
+    ),
+    (
+        "H19b an encoded separator in the path is let through",
+        "typescript/src/strict/firewall.ts",
+        '  if (/%2f|%5c|%25|;/i.test(url.pathname)) return { kind: "forbidden", reason: "encoded path separator or path parameter" };\n',
+        "",
+        ENG,
+    ),
+    (
+        "H23 the sign-in setting drops the frame rule",
+        "web/proxy.ts",
+        "`frame-ancestors 'self'; ${DIRECT_LOGIN_CSP}`",
+        "DIRECT_LOGIN_CSP",
+        web("lib/worker-block.test.ts", project="upstream"),
+    ),
+    (
+        "G2 an unrelated VERCEL_ variable counts as running on Vercel",
+        "web/lib/deploy-quarantine.ts",
+        'vercelMarkers.some((k) => (env[k] ?? "").trim() !== "")',
+        'Object.keys(env).some((k) => k.startsWith("VERCEL") && (env[k] ?? "").trim() !== "")',
+        ("web", ["npx", "vitest", "run", "deploy-quarantine.test.ts"]),
+    ),
 ]
 
 
@@ -1065,7 +1107,11 @@ def missing_targets() -> list[str]:
     """Controls whose target text no longer stands exactly once: they would test nothing."""
     out = []
     for name, f, old, _new, _cmd in M:
-        with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
+        path = os.path.join(ROOT, f)
+        if not os.path.isfile(path):
+            out.append(f"{name}: {f} (no such file)")
+            continue
+        with open(path, encoding="utf-8") as fh:
             if fh.read().count(old) != 1:
                 out.append(f"{name}: {f}")
     return out
@@ -1085,6 +1131,10 @@ def main() -> int:
         if only and not any(name.startswith(o) for o in only):
             continue
         p = os.path.join(ROOT, f)
+        if not os.path.isfile(p):
+            out.append((name, "TARGET NOT FOUND", ""))
+            print(name, "TARGET NOT FOUND (no such file)", flush=True)
+            continue
         with open(p, encoding="utf-8") as fh:
             src = fh.read()
         if src.count(old) != 1:

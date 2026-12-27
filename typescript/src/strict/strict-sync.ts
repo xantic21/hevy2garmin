@@ -171,6 +171,8 @@ export interface StrictSyncResult {
    *  stop. `listing`: the date range could not be listed, which may concern only
    *  this workout; a second one in the same run means Garmin is down. */
   garminUnavailable?: "rate_limited" | "listing";
+  /** A run that tries several workouts ended before it looked at every one. */
+  incomplete?: boolean;
   mismatches?: { sets: SetMismatch[]; metrics: MetricMismatch[]; metadata: string[] };
 }
 

@@ -17,6 +17,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+/** The variables Vercel itself sets; any of them means the build runs there. */
+const VERCEL_MARKERS = JSON.parse(readFileSync(new URL("../lib/vercel-markers.json", import.meta.url), "utf8"));
+
 export const REPO = "xantic21/hevy2garmin";
 const OWNER = REPO.split("/")[0];
 
@@ -150,7 +153,7 @@ export async function main(args, { env = process.env, get, stamp } = {}) {
       // Previews and builds outside Vercel are decided by the deployment quarantine.
       const vercelEnv = (env.VERCEL_ENV ?? "").trim();
       // Audit H-12: a build that looks like Vercel must say which of the two it is.
-      const onVercel = Object.keys(env).some((k) => k.startsWith("VERCEL") && (env[k] ?? "").trim() !== "");
+      const onVercel = VERCEL_MARKERS.some((k) => (env[k] ?? "").trim() !== "");
       need(!onVercel || vercelEnv === "production" || vercelEnv === "preview", "a Vercel build whose VERCEL_ENV is neither production nor preview");
       if (vercelEnv !== "production") return 0;
       const commit = env.VERCEL_GIT_COMMIT_SHA ?? "";

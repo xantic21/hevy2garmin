@@ -264,7 +264,7 @@ h3 {
 .oui-page {
   margin-inline: auto;
   width: 100%;
-  padding: 1.5rem min(1rem, 5vw) 3rem;
+  padding: 1rem min(1rem, 5vw) 3rem;
 }
 @media (min-width: 768px) {
   .oui-page {

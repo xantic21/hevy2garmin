@@ -16,6 +16,7 @@ import type { Sql } from "./pending-store";
 import { createScratchDatabase } from "./test-scratch-db";
 import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_MANUAL_PLAN_REQUIRED, STRICT_MANUAL_TARGET_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
 import { strictEvidence } from "./strict-evidence";
+import { restoredWorkoutIds } from "./restored";
 import { syncOneWorkout } from "./sync-one";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -348,6 +349,8 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(puts()).toBe(writesBefore); // evidence reads only
 
       const r = await strictRestore(sql, { journalId: m.journalId, source: "original", confirm: true }, async () => client, { verifyDelayMs: 0, rateLimit: FAST });
+      // Audit H-05: the lists no longer call this workout merged.
+      expect([...(await restoredWorkoutIds(sql))]).toEqual([m.hevyId]);
       expect(r.status).toBe("restored");
       const e2 = await strictEvidence(sql, m.journalId, async () => client);
       expect((e2 as Evidence).bundle.verdict).toMatchObject({ ok: true, expected: "original" });
@@ -398,6 +401,13 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(st.recentMerges).toEqual([]);
       expect(st.reviewBindings.map((b) => b.hevyId)).toContain(workout.id);
       expect(st.firstSyncVerified).toBe(false);
+      // Undone either way: the lists call it restored (audit H-05).
+      expect([...(await restoredWorkoutIds(sql))]).toEqual([workout.id]);
+      // The panel names the workout and its start, also without a ledger row (audit H-09).
+      await db`DELETE FROM synced_workouts WHERE hevy_id = ${workout.id}`;
+      await db`UPDATE strict_journal SET intended = intended - 'activityName'`;
+      const [review] = (await strictStatus(sql)).reviewBindings;
+      expect([review.title, review.startTime]).toEqual([workout.title, workout.start_time]);
     });
 
     it("a live manual sync names its workout and confirms its preview's plan, or nothing happens", async () => {

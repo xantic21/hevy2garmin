@@ -63,3 +63,13 @@ describe("the settings page", () => {
     expect(settings).toMatch(/<Link href="\/setup"[^>]*>\s*\{common\[language\]\.setup\}\s*<\/Link>/);
   });
 });
+
+// Audit H-24: no sign-in service, no active login form.
+describe("Garmin login form without a sign-in service", () => {
+  const html = (loginService: GarminLoginService) => renderToStaticMarkup(createElement(ConnectGarmin, { connected: false, loginService }));
+
+  it("is off, and on where a service exists", () => {
+    expect(html("none")).toContain("<fieldset disabled");
+    expect(html("direct")).not.toContain("<fieldset disabled");
+  });
+});

@@ -38,7 +38,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
   const [loggingOut, setLoggingOut] = useState(false);
   const top = useRef<HTMLElement>(null);
   const bottom = useRef<HTMLElement>(null);
-  const topStays = useFitsAsBar(top, pathname);
+  const topStays = useFitsAsBar(top, pathname, "--top-space");
   const bottomStays = useFitsAsBar(bottom, pathname, "--nav-space");
   useEffect(() => keepThemeColor(), []);
 
@@ -126,7 +126,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal" />
-              {t.strictShort}<span className="sr-only">{t.strictRest}</span>
+              <span aria-hidden="true">{t.strictShort}</span>
+              {/* Audit H-22: a screen reader gets the whole words, never a split one. */}
+              <span className="sr-only">{t.strictPill}</span>
             </span>
           )}
         </div>
@@ -149,7 +151,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       <nav
         ref={bottom}
         aria-label={t.navMain}
-        className={`tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pt-[1px] low:pb-[max(1px,env(safe-area-inset-bottom))]`}
+        className={`group tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pt-[1px] low:pb-[max(1px,env(safe-area-inset-bottom))]`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
           <IntentLink
@@ -158,11 +160,11 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
             // A short label that differs from the page's name ("Mehr") keeps the name for screen readers.
             aria-label={label === "settings" && t.settingsPhone !== t.settings ? `${t.settingsPhone}: ${t.settings}` : undefined}
-            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:justify-center low:py-0 low:min-[480px]:flex-row low:min-[480px]:gap-1 low:min-[480px]:px-1 ${
+            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:justify-center low:py-0 low:min-[480px]:flex-row low:min-[480px]:gap-1 low:min-[480px]:px-1 group-data-compact:min-h-[48px] group-data-compact:justify-center group-data-compact:py-0 group-data-compact:min-[480px]:flex-row group-data-compact:min-[480px]:gap-1 group-data-compact:min-[480px]:px-1 ${
               isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
             }`}
           >
-            <span className={`flex h-8 w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] low:max-[479px]:hidden ${isActiveOnPhone(href) ? "bg-teal-bg text-on-teal-bg" : ""}`}>
+            <span className={`flex h-8 w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] low:max-[479px]:hidden group-data-compact:h-[32px] group-data-compact:w-[32px] group-data-compact:max-[479px]:hidden ${isActiveOnPhone(href) ? "bg-teal-bg text-on-teal-bg" : ""}`}>
               <NavIcon d={icon} />
             </span>
             <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{t[label === "settings" ? "settingsPhone" : label]}</span>

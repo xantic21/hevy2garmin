@@ -13,7 +13,7 @@
 | From Hevy | Into Garmin Connect |
 | --- | --- |
 | Workouts, exercises, sets, weights and repetitions. | Structured activities with mapped exercise names. |
-| Optional wearable heart-rate context. | Better continuity across training records. |
+| Optional wearable heart-rate context (not in strict mode). | Better continuity across training records. |
 
 ## Project and attribution
 
@@ -58,6 +58,8 @@ The mint portfolio icon follows the xantform [Design System 2.0](https://github.
 ## License
 
 The upstream project is licensed under the [MIT License](LICENSE) (copyright Konstantinos Georgiou). This fork keeps the license, attribution and upstream authorship unchanged; the xantform presentation files in `docs/brand/` are original portfolio artwork.
+
+On 27 December 2026 upstream changed its license: from commit `bbc6ce9` (engine 0.26.0) on, its code is AGPL-3.0-only. Everything before that commit, including all upstream code in this fork, stays MIT. Code from that commit on is not ported into this fork without a decision on the license.
 
 ---
 

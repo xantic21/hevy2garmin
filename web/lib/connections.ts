@@ -1,6 +1,7 @@
 import type { getDb } from "./db";
 import { ifNoTable } from "./missing-table";
 import { peekStored } from "./credential-vault";
+import { stagingMode } from "./staging-mode";
 
 type Sql = ReturnType<typeof getDb>;
 
@@ -10,6 +11,7 @@ export interface Connection {
 }
 
 const DISCONNECTED: Connection = { connected: false, connectedAt: null };
+const SIMULATED: Connection = { connected: true, connectedAt: null };
 
 /**
  * Which platform_credentials row means what:
@@ -31,6 +33,8 @@ const DISCONNECTED: Connection = { connected: false, connectedAt: null };
  * wrote it flat. healGarminTokenRow migrates a flat row, but only during a sync.
  */
 export async function loadGarminConnection(sql: Sql): Promise<Connection> {
+  // Synthetic staging holds no login: its simulated accounts are the connected ones.
+  if (stagingMode()) return SIMULATED;
   const rows = await sql`
     SELECT connected_at,
            (jsonb_exists(credentials -> 'garmin_tokens', 'di_token')
@@ -69,6 +73,7 @@ function usable(platform: string, row: { credentials?: unknown; [k: string]: unk
  * writes status='active', so testing for the literal 'connected' never matches.
  */
 export async function loadHevyConnection(sql: Sql): Promise<Connection> {
+  if (stagingMode()) return SIMULATED;
   const fromEnv = Boolean(process.env.HEVY_API_KEY?.trim());
   const rows = await sql`
     SELECT status, connected_at, jsonb_exists(credentials, 'api_key') AS has_key, credentials

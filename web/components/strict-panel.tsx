@@ -13,8 +13,10 @@ import { goLiveSteps } from "@/lib/go-live-steps";
 import { withIdentifiers } from "@/components/identifiers";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { withBasePath } from "@/lib/base-path";
+import { useRouter } from "next/navigation";
 import { keepDates, useDialog } from "@/components/use-dialog";
 import { useLanguage } from "@/components/language-provider";
+import { formatDate } from "@/lib/format-date";
 import { strict } from "@/lib/i18n/strict";
 import { DEFAULT_LANGUAGE, formatDisplayNumber, type Language } from "@/lib/language";
 import { expectedWord, findingKind, serverMessage, statusWord } from "@/lib/i18n/server-messages";
@@ -27,15 +29,15 @@ export interface StrictStatusView {
   schema: { ready: boolean; missing: string[] };
   writeBlock: { blocked: boolean; reason: string | null };
   control: { frozen: boolean; reason: string | null; updatedAt: string | null };
-  openJournal: Array<{ id: string; hevyId: string; activityId: number; step: string; phase: string; updatedAt: string }>;
+  openJournal: Array<{ id: string; hevyId: string; activityId: number; step: string; phase: string; updatedAt: string; title?: string | null; startTime?: string | null }>;
   bindings: Record<string, number>;
-  reviewBindings: Array<{ hevyId: string; activityId: number; state: string; lastError: string | null }>;
+  reviewBindings: Array<{ hevyId: string; activityId: number; state: string; lastError: string | null; title?: string | null; startTime?: string | null; updatedAt?: string }>;
   credentials?: { configured: boolean; currentKid: string | null; rows: number; encryptedCurrent: number; encryptedPrevious: number; plaintext: number; unreadable: string[] };
   /** Go-live state: "Sync all" and automatic runs need a verified manual sync and a start date. */
   firstSyncVerified?: boolean;
   syncStartDate?: string | null;
   /** The latest verified merges; each can be undone (original backup) and evidenced. */
-  recentMerges?: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean }>;
+  recentMerges?: Array<{ hevyId: string; activityId: number; journalId: string; updatedAt: string; restoredToOriginal: boolean; title?: string | null; startTime?: string | null }>;
 }
 
 export { goLiveSteps };
@@ -48,6 +50,27 @@ interface AuditReport {
   truncatedDays: string[];
   reportSha256: string;
   deleted: 0;
+}
+
+/** The technical ids of one entry, folded away (audit H-09). */
+function Ids({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="group/ids t-caption text-text-muted">
+      <summary className="flex min-h-12 cursor-pointer items-center gap-1">
+        <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/ids:rotate-90">▸</span>
+        {label}
+      </summary>
+      <p className="break-words">{children}</p>
+    </details>
+  );
+}
+
+function GarminLink({ id }: { id: number }) {
+  return (
+    <a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${id}`} target="_blank" rel="noreferrer">
+      {id}
+    </a>
+  );
 }
 
 export type RestoreSource = "original" | "pre_write";
@@ -142,9 +165,10 @@ function Fact({ label, value, tone }: { label: string; value: string; tone: "ok"
   );
 }
 
-export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
+export function StrictPanel({ initial, connected = true, timeZone = null }: { initial: StrictStatusView | null; connected?: boolean; timeZone?: string | null }) {
   const language = useLanguage();
   const t = strict[language];
+  const router = useRouter();
   const post = (path: string, body: unknown) => send(path, body, language);
   const [status, setStatus] = useState<StrictStatusView | null>(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -165,6 +189,7 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
     try {
       setMessage({ kind: "ok", text: await fn() });
       await refresh();
+      router.refresh();
     } catch (e) {
       setMessage({ kind: "error", text: serverMessage((e as Error).message, language) });
     } finally {
@@ -287,6 +312,15 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
   const open = status.openJournal;
   const verified = status.bindings.verified ?? 0;
   const review = (status.bindings.needs_review ?? 0) + (status.bindings.claimed ?? 0);
+  const day = (iso: string) => (language === "de" ? formatDate(iso, "UTC", "date", iso, language) : iso);
+  // Audit H-04: "Ready" only when a write could really happen.
+  const notReady = !status.schema.ready || vault.tone === "bad" || !status.firewall.installed || !connected;
+  const allWell = !stopped && !status.writeBlock.blocked && !notReady && open.length === 0 && review === 0;
+  // The workout's own name and start; without a name its ID, so no two entries read alike.
+  const heading = (entry: { hevyId: string; title?: string | null; startTime?: string | null; updatedAt?: string }) => {
+    const at = entry.startTime ? formatDate(entry.startTime, timeZone, "dateTime", "—", language) : entry.updatedAt ? formatDate(entry.updatedAt, timeZone, "date", "—", language) : "";
+    return `${entry.title || `${t.workoutLabel} ${entry.hevyId}`}${at ? `\u00a0· ${at}` : ""}`;
+  };
 
   return (
     <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5">
@@ -299,72 +333,25 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
         </div>
         <span
           role="status"
-          className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked ? "bg-warm-bg text-warning" : "bg-teal-bg text-on-teal-bg"}`}
+          className={`oui-pill ${stopped ? "bg-danger-bg text-danger" : status.writeBlock.blocked || notReady ? "bg-warm-bg text-warning" : "bg-teal-bg text-on-teal-bg"}`}
         >
-          {stopped ? t.writesStopped : status.writeBlock.blocked ? t.writesBlocked : t.ready}
+          {stopped ? t.writesStopped : status.writeBlock.blocked ? t.writesBlocked : notReady ? t.notReady : t.ready}
         </span>
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
-        <Fact label={t.firewall} value={status.firewall.installed ? t.firewallOn(status.firewall.blocked) : t.firewallOff} tone={status.firewall.installed ? "ok" : "bad"} />
-        <Fact label={t.ledger} value={status.schema.ready ? t.verified : t.incomplete} tone={status.schema.ready ? "ok" : "bad"} />
-        <Fact
-          label={t.automaticSync}
-          value={status.automaticEnabled ? (goLiveSteps(status).length ? t.enabledLocked : t.ownerEnabled) : t.offUntilApproved}
-          tone={status.automaticEnabled ? "warn" : "neutral"}
-        />
-        <Fact label={t.mergedVerified} value={formatDisplayNumber(verified, language)} tone="neutral" />
-        <Fact label={t.storedCredentials} value={vault.label} tone={vault.tone} />
       </div>
 
       {(status.writeBlock.blocked || status.envStop || !status.schema.ready || vault.problem) && (
         <div className="rounded-2xl border border-warm-dim/60 bg-warm-bg px-4 py-3 text-sm text-text">
           {status.envStop && <p><strong>{withIdentifiers("H2G_STRICT_STOP")}</strong>{t.envStopRest}</p>}
-          {status.writeBlock.reason && <p>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</p>}
+          {status.writeBlock.reason && (
+            <>
+              <p>{status.control.frozen ? t.blockedStopped : t.blockedOpen}</p>
+              <Ids label={t.details}>
+                <span data-outside-text>{withIdentifiers(sentence(serverMessage(status.writeBlock.reason, language)))}</span>
+              </Ids>
+            </>
+          )}
           {!status.schema.ready && <p>{t.schemaIncomplete(status.schema.missing.join(", "))}</p>}
           {vault.problem && <p>{withIdentifiers(vault.problem)}</p>}
-        </div>
-      )}
-
-      {goLiveSteps(status).length > 0 && (
-        <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
-          <p className="font-semibold">{t.manualOnly}</p>
-          <p className="mt-1 text-text-secondary">
-            {withIdentifiers(t.lockedUntil(goLiveSteps(status, language).join("; ")))}
-          </p>
-        </div>
-      )}
-
-      {(status.recentMerges ?? []).length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="t-title text-text">{t.recentMerges}</h3>
-          <ul className="oui-group">
-            {(status.recentMerges ?? []).map((m) => (
-              <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-text">
-                    {t.activity}{" "}<a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${m.activityId}`} target="_blank" rel="noreferrer">
-                      {m.activityId}
-                    </a>
-                   &nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
-                  </p>
-                  <p className="t-caption text-text-muted">
-                    {t.workoutLabel} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>
-                    {busy === `evidence-${m.journalId}` ? t.reading : t.evidence}
-                  </button>
-                  {!m.restoredToOriginal && (
-                    <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(m.journalId, "original")}>
-                      {t.restoreOriginal}
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
 
@@ -376,14 +363,14 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-text">
-                    <span className="inline-block max-w-full">{t.journal} {e.id}&nbsp;·</span> {t.phase[e.phase] ?? e.phase}
+                    {heading(e)}&nbsp;· {t.phase[e.phase] ?? e.phase}
                   </p>
                   <p className="t-caption text-text-muted">
-                    {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}&nbsp;· {t.activityLower}{" "}<a className="text-teal underline" href={`https://connect.garmin.com/modern/activity/${e.activityId}`} target="_blank" rel="noreferrer">
-                      {e.activityId}
-                    </a>
-                   &nbsp;· {t.workoutLower} {e.hevyId}
+                    {e.step === "exercise_sets" ? t.stepSets : e.step === "metadata" ? t.stepMetadata : t.stepRestore}
                   </p>
+                  <Ids label={t.details}>
+                    <span className="inline-block max-w-full">{t.journal} {e.id}</span>&nbsp;· {t.activityLower}{" "}<GarminLink id={e.activityId} />&nbsp;· {t.workoutLower} {e.hevyId}
+                  </Ids>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {e.phase !== "needs_review" && (
@@ -425,9 +412,12 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
             {status.reviewBindings.map((b) => (
               <li key={b.hevyId} className="px-4 py-3">
                 <p className="text-sm font-semibold text-text">
-                  {t.workoutLabel} {b.hevyId}&nbsp;→ {t.activityLower} {b.activityId}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
+                  {heading(b)}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
                 </p>
-                {b.lastError && <p className="t-caption mt-0.5 text-text-muted" data-outside-text>{keepDates(serverMessage(b.lastError, language))}</p>}
+                <Ids label={t.details}>
+                  {t.workoutLabel} {b.hevyId}&nbsp;· {t.activityLower} <GarminLink id={b.activityId} />
+                  {b.lastError && <span className="mt-0.5 block" data-outside-text>{keepDates(serverMessage(b.lastError, language))}</span>}
+                </Ids>
               </li>
             ))}
           </ul>
@@ -463,11 +453,11 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
       {audit && (
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">
-            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{audit.window.start}&nbsp;–</span> <span className="whitespace-nowrap">{audit.window.end}</span>
+            {t.auditTitle}&nbsp;· <span className="whitespace-nowrap">{day(audit.window.start)}&nbsp;–</span> <span className="whitespace-nowrap">{day(audit.window.end)}</span>
           </h3>
           <p className="t-caption text-text-muted">
             {t.auditMeta(audit.deleted, audit.reportSha256.slice(0, 12))}
-            {audit.truncatedDays.length > 0 && keepDates(t.truncatedDays(audit.truncatedDays.join(", ")))}
+            {audit.truncatedDays.length > 0 && keepDates(t.truncatedDays(audit.truncatedDays.map(day).join(", ")))}
           </p>
           {audit.findings.length === 0 ? (
             <p className="text-sm text-success">{t.noFindings}</p>
@@ -486,6 +476,65 @@ export function StrictPanel({ initial }: { initial: StrictStatusView | null }) {
           )}
         </div>
       )}
+      {/* Audit H-17: the protection details fold away while nothing needs a person. */}
+      <details open={!allWell} className="group/protection">
+        <summary className="flex min-h-12 cursor-pointer items-center gap-1 text-sm font-semibold text-text">
+          <span aria-hidden="true" className="inline-block size-[1.5em] shrink-0 text-center leading-[1.5em] group-open/protection:rotate-90">▸</span>
+          {t.protectionDetails}
+        </summary>
+        <div className="flex flex-col gap-5 pt-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2">
+            <Fact label={t.firewall} value={status.firewall.installed ? t.firewallOn(status.firewall.blocked) : t.firewallOff} tone={status.firewall.installed ? "ok" : "bad"} />
+            <Fact label={t.ledger} value={status.schema.ready ? t.verified : t.incomplete} tone={status.schema.ready ? "ok" : "bad"} />
+            <Fact
+              label={t.automaticSync}
+              value={status.automaticEnabled ? (goLiveSteps(status).length ? t.enabledLocked : t.ownerEnabled) : t.offUntilApproved}
+              tone={status.automaticEnabled ? "warn" : "neutral"}
+            />
+            <Fact label={t.mergedVerified} value={formatDisplayNumber(verified, language)} tone="neutral" />
+            <Fact label={t.storedCredentials} value={vault.label} tone={vault.tone} />
+          </div>
+
+          {goLiveSteps(status).length > 0 && (
+            <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
+              <p className="font-semibold">{t.manualOnly}</p>
+              <p className="mt-1 text-text-secondary">
+                {withIdentifiers(t.lockedUntil(goLiveSteps(status, language).join("; ")))}
+              </p>
+            </div>
+          )}
+
+          {(status.recentMerges ?? []).length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="t-title text-text">{t.recentMerges}</h3>
+              <ul className="oui-group">
+                {(status.recentMerges ?? []).map((m) => (
+                  <li key={m.journalId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-text">
+                        {heading(m)}&nbsp;· {m.restoredToOriginal ? t.restoredToOriginal : t.mergedAndVerified}
+                      </p>
+                      <Ids label={t.details}>
+                        {t.activity}{" "}<GarminLink id={m.activityId} />&nbsp;· {t.workoutLower} {m.hevyId}&nbsp;· <span className="inline-block max-w-full">{t.journalLower} {m.journalId}</span>
+                      </Ids>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="oui-button oui-button-tonal" disabled={busy !== null} onClick={() => void evidence(m.journalId, m.activityId)}>
+                        {busy === `evidence-${m.journalId}` ? t.reading : t.evidence}
+                      </button>
+                      {!m.restoredToOriginal && (
+                        <button type="button" className="oui-button oui-button-danger" disabled={busy !== null} onClick={() => restore(m.journalId, "original")}>
+                          {t.restoreOriginal}
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </details>
     </section>
   );
 }

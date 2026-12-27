@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DB_DOWN_PORT } from "../playwright.config";
-import { checkText, matrix, setText, STATE_RUNS } from "../scripts/ui-text/check.mjs";
+import { baseMatrix, checkText, setText, STATE_RUNS } from "../scripts/ui-text/check.mjs";
 
 /**
  * The text rules on the states the synthetic staging scan never shows: no
@@ -18,7 +18,7 @@ test("empty states keep whole, growing text across the matrix", async ({ browser
 
   const found: string[] = [];
   const reference: Record<string, unknown> = {};
-  for (const run of matrix) {
+  for (const run of baseMatrix) {
     const context = await browser.newContext({
       baseURL,
       storageState: session,
@@ -128,6 +128,21 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
         navs.map((nav) => Math.round(nav.getBoundingClientRect().height)).filter((h) => h > 0),
       );
       for (const h of tall) if (h > height / 3) found.push(`${locale} ${width}x${height}@200 real: the bar is ${h}px of ${height}`);
+      await context.close();
+    }
+  }
+  // Audit H-18: a wide font at real 200 % on an upright phone; the bar takes at most a quarter.
+  for (const locale of ["de-DE", "en-US"]) {
+    for (const [width, height] of [[360, 740], [600, 740]]) {
+      const context = await large.newContext({ baseURL, locale, viewport: { width, height } });
+      expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+      await context.addInitScript(setText, { percent: 100, wide: true });
+      const page = await context.newPage();
+      await page.goto("/dashboard", { waitUntil: "networkidle" });
+      const tall = await page.locator("nav").evaluateAll((navs) =>
+        navs.map((nav) => Math.round(nav.getBoundingClientRect().height)).filter((h) => h > 0),
+      );
+      for (const h of tall) if (h > height / 4) found.push(`${locale} ${width}x${height}@200 wide: the bar is ${h}px of ${height}`);
       await context.close();
     }
   }

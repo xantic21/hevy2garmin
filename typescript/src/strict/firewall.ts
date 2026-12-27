@@ -12,8 +12,8 @@
  * Policy, decided per request BEFORE any byte leaves the process:
  *   - Non-Garmin hosts pass through untouched (Hevy, the database, GitHub).
  *   - Garmin reads (GET/HEAD, no method override) pass.
- *   - Authentication (SSO, DI token exchange/refresh, OAuth service) passes:
- *     it changes no activity.
+ *   - The listed sign-in requests (SSO login and code check, DI token, OAuth
+ *     exchange) pass: they change no activity. Nothing else on those hosts does.
  *   - Exactly two writes can pass, and only inside a capability scope opened
  *     for that one activity id (`withGarminWriteCapability`):
  *       PUT /activity-service/activity/{id}/exerciseSets  body.activityId == id
@@ -81,6 +81,15 @@ const GARMIN_HOST = /(^|\.)garmin\.(com|cn)$/i;
  */
 export const FIREWALL_SELFTEST_HOST = "h2g-firewall-selftest.invalid";
 const AUTH_HOSTS = /^(sso|diauth)\.garmin\.(com|cn)$/i;
+/** Every request the sign-in code sends that is not a read: exact host and path. */
+const AUTH_ENDPOINTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^sso\.garmin\.(com|cn)$/, "/mobile/api/login"],
+  [/^sso\.garmin\.(com|cn)$/, "/mobile/api/mfa/verifyCode"],
+  [/^sso\.garmin\.(com|cn)$/, "/portal/api/login"],
+  [/^sso\.garmin\.(com|cn)$/, "/portal/api/mfa/verifyCode"],
+  [/^diauth\.garmin\.(com|cn)$/, "/di-oauth2-service/oauth/token"],
+  [/^connectapi\.garmin\.(com|cn)$/, "/oauth-service/oauth/exchange/user/2.0"],
+];
 const SETS_PATH = /^\/activity-service\/activity\/(\d+)\/exerciseSets\/?$/;
 const ACTIVITY_PATH = /^\/activity-service\/activity\/(\d+)\/?$/;
 const METADATA_KEYS = new Set(["activityId", "activityName", "description"]);
@@ -101,22 +110,17 @@ function urlOf(input: unknown): URL | null {
 /** Lower-case, trailing dots removed: `connectapi.garmin.com.` is the same host. */
 const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/\.+$/, "");
 
-function headerOf(headers: unknown, name: string): string | null {
+/**
+ * One header as fetch would send it (a Map, pairs, any casing, a name given
+ * twice); undefined when the container cannot be read at all.
+ */
+function headerOf(headers: unknown, name: string): string | null | undefined {
   if (!headers) return null;
-  const wanted = name.toLowerCase();
-  if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
-  if (Array.isArray(headers)) {
-    for (const pair of headers) {
-      if (Array.isArray(pair) && String(pair[0]).toLowerCase() === wanted) return String(pair[1]);
-    }
-    return null;
+  try {
+    return new Headers(headers as ConstructorParameters<typeof Headers>[0]).get(name);
+  } catch {
+    return undefined;
   }
-  if (typeof headers === "object") {
-    for (const [k, v] of Object.entries(headers as Record<string, unknown>)) {
-      if (k.toLowerCase() === wanted) return v == null ? null : String(v);
-    }
-  }
-  return null;
 }
 
 function jsonBody(init: RequestInit | undefined): Record<string, unknown> | null {
@@ -145,7 +149,16 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
 
   const req = input && typeof input === "object" && "method" in (input as object) ? (input as Request) : null;
   const method = String(init?.method ?? req?.method ?? "GET").toUpperCase();
-  const overrideRaw = headerOf(init?.headers ?? req?.headers, "X-HTTP-Method-Override");
+  const headers = init?.headers ?? req?.headers;
+  const overrideRaw = headerOf(headers, "X-HTTP-Method-Override");
+  if (overrideRaw === undefined) return { kind: "forbidden", reason: "request headers are not inspectable" };
+  // Other ways to name a method than the one judged here: nothing sends them.
+  if (headerOf(headers, "X-HTTP-Method") != null || headerOf(headers, "X-Method-Override") != null || url.searchParams.has("_method")) {
+    return { kind: "forbidden", reason: "a second way of naming the method" };
+  }
+  // An encoded separator, a doubly encoded one or a path parameter may be read
+  // further on as another path than the one judged here.
+  if (/%2f|%5c|%25|;/i.test(url.pathname)) return { kind: "forbidden", reason: "encoded path separator or path parameter" };
   const override = overrideRaw == null ? null : overrideRaw.trim().toUpperCase();
   const isRead = (method === "GET" || method === "HEAD") && (override == null || override === "GET" || override === "HEAD");
   // A write is a PUT only when what goes on the wire is PUT, or POST tunnelling
@@ -153,11 +166,10 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   const isPut = (method === "PUT" && (override == null || override === "PUT")) || (method === "POST" && override === "PUT");
   const effective = isPut ? "PUT" : (override ?? method);
 
-  if (AUTH_HOSTS.test(host)) return { kind: "auth" };
-  if (url.pathname.startsWith("/oauth-service/oauth/") || url.pathname.startsWith("/di-oauth2-service/oauth/")) {
+  if (isRead) return AUTH_HOSTS.test(host) ? { kind: "auth" } : { kind: "read" };
+  if (method === "POST" && override == null && AUTH_ENDPOINTS.some(([h, path]) => h.test(host) && url.pathname === path)) {
     return { kind: "auth" };
   }
-  if (isRead) return { kind: "read" };
 
   if (isPut) {
     const sets = SETS_PATH.exec(url.pathname);
