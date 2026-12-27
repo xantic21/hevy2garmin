@@ -291,6 +291,14 @@ export async function strictStatus(sql: Sql) {
   ]);
   const counts = { claimed: 0, verified: 0, needs_review: 0 } as Record<string, number>;
   for (const b of bindings) counts[b.state] = (counts[b.state] ?? 0) + 1;
+  const merges = await recentMerges(ledger, bindings).catch(() => []);
+  // Audit H-09: the lists name a workout by its title; the ids stay in the details.
+  const named = [...new Set([...open.map((e) => e.hevyId), ...bindings.filter((b) => b.state !== "verified").map((b) => b.hevyId), ...merges.map((m) => m.hevyId)])];
+  const rows = named.length
+    ? await Promise.resolve(sql`SELECT hevy_id, title FROM synced_workouts WHERE hevy_id = ANY(${named}::text[])`).catch(() => [])
+    : [];
+  const titles = new Map((rows as Array<{ hevy_id: string; title: string | null }>).map((r) => [r.hevy_id, r.title]));
+  const titleOf = (hevyId: string, intended?: unknown) => titles.get(hevyId) || (intended as { activityName?: string } | null)?.activityName || null;
   return {
     mode: "strict_inplace" as const,
     automaticEnabled: strictAutomaticEnabled(),
@@ -306,6 +314,7 @@ export async function strictStatus(sql: Sql) {
     openJournal: open.map((e) => ({
       id: e.id,
       hevyId: e.hevyId,
+      title: titleOf(e.hevyId, e.intended),
       activityId: e.garminActivityId,
       step: e.step,
       phase: e.phase,
@@ -317,10 +326,10 @@ export async function strictStatus(sql: Sql) {
     firstSyncVerified,
     syncStartDate: parseStartDate(startDate) ? startDate : null,
     // The latest verified merges, each undoable from the dashboard (restore of its original backup).
-    recentMerges: await recentMerges(ledger, bindings).catch(() => []),
+    recentMerges: merges.map((m) => ({ ...m, title: titleOf(m.hevyId) })),
     reviewBindings: bindings
       .filter((b) => b.state !== "verified")
-      .map((b) => ({ hevyId: b.hevyId, activityId: b.garminActivityId, state: b.state, lastError: b.lastError })),
+      .map((b) => ({ hevyId: b.hevyId, title: titleOf(b.hevyId), updatedAt: b.updatedAt, activityId: b.garminActivityId, state: b.state, lastError: b.lastError })),
   };
 }
 

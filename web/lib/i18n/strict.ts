@@ -68,6 +68,8 @@ const en = {
   intro: "Hevy sets are written into the one activity your watch recorded, with a verified backup first and a full read-back after. Nothing is uploaded and nothing is deleted.",
   writesStopped: "Writes stopped",
   writesBlocked: "Writes blocked",
+  notReady: "Not ready",
+  details: "Technical details",
   ready: "Ready",
   firewall: "Network firewall",
   firewallOn: (blocked: number) => `On\u00a0· ${num("en", blocked)}\u00a0blocked`,
@@ -227,6 +229,8 @@ const de: typeof en = {
   intro: "Hevy-Sätze werden in die eine Aktivität geschrieben, die deine Uhr aufgezeichnet hat, mit einer geprüften Sicherung davor und vollständigem Zurücklesen danach. Nichts wird hochgeladen und nichts gelöscht.",
   writesStopped: "Schreiben gestoppt",
   writesBlocked: "Schreiben blockiert",
+  notReady: "Nicht bereit",
+  details: "Technische Angaben",
   ready: "Bereit",
   firewall: "Netzwerk-Firewall",
   firewallOn: (blocked) => `An\u00a0· ${num("de", blocked)}\u00a0blockiert`,
@@ -252,7 +256,7 @@ const de: typeof en = {
   reading: "Wird gelesen…",
   evidence: "Nachweis",
 
-  openWrites: "Schreibvorgänge, die auf Prüfung warten",
+  openWrites: "Offen: bitte prüfen",
   journal: "Journal",
   phase: {
     intent: "Erfasst, nicht gesendet",

@@ -143,7 +143,7 @@ const EXACT: Record<string, string> = {
   "A Hevy API key is required.": "Ein Hevy-API-Schlüssel fehlt.",
   "That Hevy API key was rejected by Hevy.": "Hevy hat diesen API-Schlüssel abgelehnt.",
   "No Hevy API key available.": "Kein Hevy-API-Schlüssel vorhanden.",
-  "No Hevy API key available (arg, HEVY_API_KEY, or platform_credentials).": "Kein Hevy-API-Schlüssel vorhanden (Argument, HEVY_API_KEY oder platform_credentials).",
+  "No Hevy API key available (arg, HEVY_API_KEY, or platform_credentials).": "Kein Hevy-API-Schlüssel vorhanden. Trage ihn unter Einrichtung ein.",
   "Auto-sync needs a GitHub token. Add one in Settings, then turn auto-sync on.":
     "Der Auto-Sync braucht ein GitHub-Token. Trage eines in den Optionen ein und schalte ihn dann ein.",
   "GitHub token not set": "Kein GitHub-Token gesetzt",

@@ -284,7 +284,7 @@ export default async function DashboardPage() {
         <ConnectionBadge label="Garmin Connect" connected={data.garminConnected} language={language} />
       </section>
 
-      {strict && <StrictPanel initial={data.strict ?? null} />}
+      {strict && <StrictPanel initial={data.strict ?? null} connected={data.hevyConnected && data.garminConnected} timeZone={data.timeZone ?? null} />}
 
       {data.dbConfigured && (!data.hevyConnected || !data.garminConnected) && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm/10 p-4">
