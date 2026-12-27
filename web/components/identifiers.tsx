@@ -12,7 +12,7 @@ const PIECES = /(?<=[_/.?=])(?![_/.?=).,;:!?]|$)/;
  */
 export function Identifier({ value, className }: { value: string; className?: string }) {
   return (
-    <code className={className}>
+    <code className={className ? `inline-block max-w-full ${className}` : "inline-block max-w-full"}>
       {value.split(PIECES).map((piece, i) => (
         <span key={i} className="inline-block max-w-full">
           {piece}

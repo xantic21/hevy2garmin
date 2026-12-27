@@ -74,7 +74,7 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
   test.setTimeout(120_000);
   const found: string[] = [];
   for (const locale of ["de-DE", "en-US"]) {
-    for (const [width, height] of [[640, 360], [915, 412]]) {
+    for (const [width, height] of [[568, 320], [640, 360], [768, 480], [768, 600], [839, 480], [840, 480], [915, 412]]) {
       for (const percent of [100, 200]) {
         const context = await browser.newContext({ baseURL, locale, viewport: { width, height } });
         expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
@@ -89,8 +89,9 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
         const at = `${locale} ${width}x${height}@${percent}`;
         if (bars.length !== 1) found.push(`${at}: ${bars.length} bars`);
         for (const bar of bars) {
-          if (bar.position === "fixed" || bar.position === "sticky") found.push(`${at}: the bar holds the edge`);
-          if (bar.height > height / 3) found.push(`${at}: the bar is ${bar.height}px of ${height}`);
+          const holds = bar.position === "fixed" || bar.position === "sticky";
+          if (holds && height < 480) found.push(`${at}: the bar holds the edge`);
+          if (bar.height > height / (holds ? 4 : 3)) found.push(`${at}: the bar is ${bar.height}px of ${height}`);
         }
         await context.close();
       }

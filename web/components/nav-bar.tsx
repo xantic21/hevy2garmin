@@ -149,7 +149,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       <nav
         ref={bottom}
         aria-label={t.navMain}
-        className={`tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pb-1`}
+        className={`tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pt-[1px] low:pb-[max(1px,env(safe-area-inset-bottom))]`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
           <IntentLink

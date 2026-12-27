@@ -70,7 +70,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         )}
         <NavBar authEnabled={authEnabled()} strictMode={strictModeActive()} />
-        <div className="pb-[var(--nav-space,6rem)] md:pb-0">{children}</div>
+        <div className="pb-[var(--nav-space,6rem)] tall-md:pb-0">{children}</div>
         </LanguageProvider>
       </body>
     </html>
