@@ -300,7 +300,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.search}
               aria-label={t.searchRoutines}
-              className="w-full max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+              className="w-full sm:max-w-xs rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
             />
           )}
           {routines.length > 0 && !readOnly &&

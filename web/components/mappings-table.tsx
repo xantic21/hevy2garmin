@@ -119,14 +119,14 @@ export function MappingsTable({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <label className="block text-sm font-semibold text-text">
+        <label className="block w-full text-sm font-semibold text-text sm:w-auto">
         {t.search}
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t.searchPlaceholder}
-          className="mt-1 w-full max-w-xs font-normal rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
+          className="mt-1 w-full sm:max-w-xs font-normal rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none"
         />
         </label>
         <span className="text-xs text-text-muted tabular-nums">
