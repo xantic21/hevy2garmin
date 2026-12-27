@@ -11,7 +11,7 @@ import { DEFAULT_LANGUAGE, type Language } from "./language";
 
 const DE_LABELS = {
   Merged: "Vereint", Matched: "Zugeordnet", Uploaded: "Hochgeladen",
-  "Marked as synced": "Als synchronisiert markiert", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
+  "Marked as synced": "Als synchronisiert markiert", Restored: "Zurückgesetzt", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
   Manual: "Manuell", Scheduled: "Geplant", Webhook: "Webhook", "Batch sync": "Sammel-Sync",
   Synced: "Synchronisiert", Preview: "Vorschau", Deferred: "Zurückgestellt",
   "Waiting for the watch activity": "Wartet auf die Uhrenaktivität", "Needs review": "Prüfung erforderlich",
@@ -36,6 +36,8 @@ export function ledgerStatusLabel(status: string, syncMethod?: string | null, la
       if (syncMethod === "strict_inplace" || syncMethod === "merge") return localized("Merged", language);
       if (syncMethod === "match") return localized("Matched", language);
       return localized("Uploaded", language);
+    case "restored":
+      return localized("Restored", language);
     case "manual":
       return localized("Marked as synced", language);
     case "skipped":
@@ -56,6 +58,7 @@ const LEDGER_STATUS_CLASS: Record<string, string> = {
   success: "bg-success/15 text-success",
   manual: "bg-warm/15 text-warm",
   skipped: "bg-surface-active text-text-muted",
+  restored: "bg-warm/15 text-warm",
   failed: "bg-danger/15 text-danger",
 };
 

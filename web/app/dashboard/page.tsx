@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoDashboard } from "@/lib/demo-data";
 import { DatabaseDownPage } from "@/components/database-down";
+import { restoredWorkoutIds } from "@/lib/restored";
 import { ifNoTable } from "@/lib/missing-table";
 import { loadGarminConnection, loadHevyConnection } from "@/lib/connections";
 import { SyncPanel } from "@/components/sync-panel";
@@ -113,14 +114,17 @@ async function loadDashboard(): Promise<DashboardData> {
   try {
     // A missing table degrades to a sane default. Any other failure means the database did not
     // answer, and the catch below says so rather than showing an empty account (#765).
+    // A merge that was undone counts and reads as restored, not merged.
+    const restored = await restoredWorkoutIds(sql);
+    const undone = [...restored];
     const [hevyConn, garminConn, counts, recent, syncLog, autoSync, pendingRow, routinesRow, timeZone] = await Promise.all([
       loadHevyConnection(sql),
       loadGarminConnection(sql),
       sql`
         SELECT
-          count(*) FILTER (WHERE COALESCE(status, 'success') = 'success')::int AS total,
+          count(*) FILTER (WHERE COALESCE(status, 'success') = 'success' AND NOT (hevy_id = ANY(${undone}::text[])))::int AS total,
           count(*) FILTER (
-            WHERE COALESCE(status, 'success') = 'success'
+            WHERE COALESCE(status, 'success') = 'success' AND NOT (hevy_id = ANY(${undone}::text[]))
               AND synced_at >= (now() - interval '7 days')
           )::int AS week,
           count(*) FILTER (WHERE status = 'manual')::int AS marked,
@@ -179,7 +183,7 @@ async function loadDashboard(): Promise<DashboardData> {
         calories: Number(r.calories) || 0,
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
-        status: r.status,
+        status: restored.has(r.hevy_id) ? "restored" : r.status,
         sync_method: r.sync_method ?? null,
       })),
       syncLog: syncLog.map((r) => ({

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DatabaseDownPage } from "@/components/database-down";
+import { restoredWorkoutIds } from "@/lib/restored";
 import { ifNoTable } from "@/lib/missing-table";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
@@ -61,7 +62,7 @@ async function loadHistory(): Promise<HistoryData> {
   }
 
   try {
-    const [counts, rows, timeZone] = await Promise.all([
+    const [counts, rows, timeZone, restored] = await Promise.all([
       sql`SELECT count(*)::int AS total FROM synced_workouts`.catch(ifNoTable([] as Array<{ total: number }>)),
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, calories, avg_hr,
@@ -71,6 +72,7 @@ async function loadHistory(): Promise<HistoryData> {
         LIMIT ${LIMIT}
       `.catch(ifNoTable([] as HistoryRow[])),
       loadUserTimeZone(sql),
+      restoredWorkoutIds(sql),
     ]);
 
     return {
@@ -85,7 +87,7 @@ async function loadHistory(): Promise<HistoryData> {
         calories: r.calories != null ? Number(r.calories) : null,
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
-        status: r.status,
+        status: restored.has(r.hevy_id) ? "restored" : r.status,
         sync_method: r.sync_method ?? null,
       })),
     };

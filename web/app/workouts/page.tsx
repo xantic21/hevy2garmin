@@ -7,6 +7,7 @@ import { strictModeActive } from "@/lib/strict-mode";
 import { CandidatesList } from "@/components/candidates-list";
 import { loadUserTimeZone } from "@/lib/sync-settings";
 import { DatabaseDownPage } from "@/components/database-down";
+import { restoredWorkoutIds } from "@/lib/restored";
 import { ifNoTable } from "@/lib/missing-table";
 
 import { requestLanguage } from "@/lib/i18n/server";
@@ -82,10 +83,11 @@ async function loadWorkouts(): Promise<WorkoutsData> {
   let terminal: TerminalRow[];
   let pending: PendingRow[];
   let timeZone: string | null;
+  let restored: Set<string>;
   try {
     // A missing table is a fresh install and reads as empty. Anything else means the database did
     // not answer, and the page says so instead of showing "No workouts recorded yet" (#765).
-    [terminal, pending, timeZone] = await Promise.all([
+    [terminal, pending, timeZone, restored] = await Promise.all([
       sql`
         SELECT hevy_id, title, synced_at, resynced_at, garmin_activity_id,
                COALESCE(status, 'success') AS status, sync_method
@@ -102,6 +104,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
         LIMIT 100
       `.catch(ifNoTable([] as PendingRow[])),
       loadUserTimeZone(sql),
+      restoredWorkoutIds(sql),
     ]);
   } catch (error) {
     console.error("[loadWorkouts] the database did not answer:", (error as Error)?.message ?? error);
@@ -128,7 +131,7 @@ async function loadWorkouts(): Promise<WorkoutsData> {
       hevy_id: t.hevy_id,
       title: t.title ?? "",
       when: t.synced_at ?? null,
-      state: t.status,
+      state: restored.has(t.hevy_id) ? "restored" : t.status,
       detail: null,
       garmin_activity_id: t.garmin_activity_id ?? null,
       resynced_at: t.resynced_at ?? null,

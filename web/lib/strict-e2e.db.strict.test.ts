@@ -16,6 +16,7 @@ import type { Sql } from "./pending-store";
 import { createScratchDatabase } from "./test-scratch-db";
 import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_MANUAL_PLAN_REQUIRED, STRICT_MANUAL_TARGET_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
 import { strictEvidence } from "./strict-evidence";
+import { restoredWorkoutIds } from "./restored";
 import { syncOneWorkout } from "./sync-one";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -348,6 +349,8 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(puts()).toBe(writesBefore); // evidence reads only
 
       const r = await strictRestore(sql, { journalId: m.journalId, source: "original", confirm: true }, async () => client, { verifyDelayMs: 0, rateLimit: FAST });
+      // Audit H-05: the lists no longer call this workout merged.
+      expect([...(await restoredWorkoutIds(sql))]).toEqual([m.hevyId]);
       expect(r.status).toBe("restored");
       const e2 = await strictEvidence(sql, m.journalId, async () => client);
       expect((e2 as Evidence).bundle.verdict).toMatchObject({ ok: true, expected: "original" });

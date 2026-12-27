@@ -9,6 +9,7 @@ vi.mock("@/lib/db", () => {
     if (q.includes("ORDER BY synced_at DESC")) {
       return Promise.resolve([{ hevy_id: "w1", title: "Push", synced_at: "2026-12-01T10:00:00Z", garmin_activity_id: "77", status: "success", sync_method: "upload" }]);
     }
+    if (q.includes("DISTINCT ON (j.hevy_id)")) return Promise.resolve([{ hevy_id: "w1" }]);
     return Promise.resolve([]);
   };
   return { getDb: () => sql };
@@ -29,5 +30,11 @@ describe("Dashboard connection badges", () => {
     expect(text).toContain("Hevy Not connected");
     expect(text).toContain("Garmin Connect Not connected");
     expect(text).toContain("Connect Hevy and Garmin to start syncing.");
+  });
+
+  it("calls a restored workout restored, not uploaded (audit H-05)", async () => {
+    const text = renderToStaticMarkup(await DashboardPage()).replace(/<[^>]+>/g, " ");
+    expect(text).toContain("Restored");
+    expect(text).not.toContain("Uploaded");
   });
 });
