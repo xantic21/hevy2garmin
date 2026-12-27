@@ -12,7 +12,7 @@
 # build if the installed engine is not exactly that build (contract item 4).
 # web/Dockerfile.dockerignore limits the context to typescript/ and web/.
 
-FROM node:22-bookworm-slim AS engine
+FROM node:26-bookworm-slim AS engine
 WORKDIR /src/typescript
 COPY typescript/package.json typescript/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -20,7 +20,7 @@ COPY typescript/ ./
 RUN npm run build
 
 
-FROM node:22-bookworm-slim AS deps
+FROM node:26-bookworm-slim AS deps
 WORKDIR /src/web
 COPY --from=engine /src/typescript /src/typescript
 COPY web/package.json web/package-lock.json web/.npmrc ./
@@ -28,7 +28,7 @@ COPY web/scripts ./scripts
 RUN npm ci --no-audit --no-fund && node scripts/verify-engine.mjs
 
 
-FROM node:22-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 WORKDIR /src/web
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=engine /src/typescript /src/typescript
@@ -43,7 +43,7 @@ ARG H2G_BASE_PATH=""
 RUN H2G_BASE_PATH="$H2G_BASE_PATH" DATABASE_URL=postgres://build:build@localhost:5432/build npm run build
 
 
-FROM node:22-bookworm-slim
+FROM node:26-bookworm-slim
 
 # Kept at runtime for the health check, which has to call the prefixed path.
 ARG H2G_BASE_PATH=""
