@@ -22,7 +22,7 @@ import { serverMessage } from "@/lib/i18n/server-messages";
  * render it warns about. Writing the DOM node from the effect is the case that
  * rule is written to allow.
  */
-export function SetupTimezone({ current }: { current: string | null }) {
+export function SetupTimezone({ current, strict = false }: { current: string | null; strict?: boolean }) {
   const language = useLanguage();
   const t = access[language];
   const ref = useRef<HTMLInputElement>(null);
@@ -70,7 +70,7 @@ export function SetupTimezone({ current }: { current: string | null }) {
   return (
     <div>
       <p className="mb-3 text-sm text-text-secondary">
-        {t.timezoneHelp}
+        {strict ? t.timezoneStrictHelp : t.timezoneHelp}
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="setup-timezone" className="w-full text-sm font-semibold text-text">

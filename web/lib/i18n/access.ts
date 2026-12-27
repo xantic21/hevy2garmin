@@ -67,6 +67,7 @@ const en = {
 
   // timezone
   timezoneHelp: "Your workouts carry this as their local time. Without it a 6am session can appear at 3am once Garmin passes it to Strava. Prefilled from your browser when empty. For example: Europe/Athens.",
+  timezoneStrictHelp: "This app shows dates and times in this time zone. In strict mode it is not sent to Garmin. Prefilled from your browser when empty. For example: Europe/Athens.",
   timezoneLabel: "Timezone (IANA)",
   saving: "Saving…",
   save: "Save",
@@ -153,6 +154,7 @@ const de: typeof en = {
   signInOnSite: "Stattdessen auf der Garmin-Website anmelden",
 
   timezoneHelp: "Die Uhrzeiten deiner Workouts gelten in dieser Zeitzone. Ohne sie kann eine Einheit um 6\u00a0Uhr als 3\u00a0Uhr erscheinen, sobald Garmin sie an Strava weitergibt. Ist das Feld leer, wird es aus deinem Browser vorausgefüllt. Zum Beispiel: Europe/Athens.",
+  timezoneStrictHelp: "In dieser Zeitzone zeigt diese App Datum und Uhrzeit an. Im strikten Modus wird sie nicht an Garmin gesendet. Ist das Feld leer, wird es aus deinem Browser vorausgefüllt. Zum Beispiel: Europe/Athens.",
   timezoneLabel: "Zeitzone (IANA)",
   saving: "Wird gespeichert…",
   save: "Speichern",

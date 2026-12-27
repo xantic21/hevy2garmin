@@ -94,6 +94,7 @@ const en = {
   pull: "Pull from Garmin",
   timezone: "Timezone (IANA)",
   timezoneHint: "For example: Europe/Athens. Stamps local time into the FIT so Strava shows the correct workout time.",
+  timezoneStrictHint: "For example: Europe/Athens. This app shows dates and times in this time zone. In strict mode it is not sent to Garmin.",
   syncFrom: "Sync workouts from",
   syncFromHint:
     "Workouts that started before this day (UTC) are never offered for sync. Useful if you logged older sessions in Garmin by hand. Leave it empty to consider your whole Hevy history.",
@@ -242,6 +243,7 @@ const de: typeof en = {
   pull: "Von Garmin übernehmen",
   timezone: "Zeitzone (IANA)",
   timezoneHint: "Zum Beispiel: Europe/Athens. Schreibt die Ortszeit in die FIT-Datei, damit Strava die richtige Workout-Zeit anzeigt.",
+  timezoneStrictHint: "Zum Beispiel: Europe/Athens. In dieser Zeitzone zeigt diese App Datum und Uhrzeit an. Im strikten Modus wird sie nicht an Garmin gesendet.",
   syncFrom: "Workouts synchronisieren ab",
   syncFromHint:
     "Workouts, die vor diesem Tag (UTC) begonnen haben, werden nie zum Sync angeboten. Nützlich, wenn du ältere Einheiten von Hand in Garmin erfasst hast. Lass das Feld leer, um deinen gesamten Hevy-Verlauf zu berücksichtigen.",

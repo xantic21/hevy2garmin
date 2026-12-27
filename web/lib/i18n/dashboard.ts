@@ -30,7 +30,7 @@ const en = {
     "Off. Scheduled and webhook runs stay locked until a first manual sync is verified, a sync start date is set and the owner enables them deliberately.",
   recentWorkouts: "Recent workouts",
   all: "All\u00a0→",
-  automaticLocked: (steps: string) => `Enabled by the owner, still locked: scheduled and webhook runs write nothing until ${steps}.`,
+  automaticLocked: (steps: string) => `Enabled by the owner, still locked: scheduled and webhook runs write nothing until this is done: ${steps}.`,
   automaticUnknown: "The state of automatic sync could not be read just now.",
   noWorkouts: "No synced workouts yet.",
   untitled: "Untitled workout",

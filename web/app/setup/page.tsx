@@ -13,6 +13,7 @@ import { ConnectGarmin } from "@/components/connect-garmin";
 import { directGarminLogin } from "@/lib/direct-login-flag";
 import { configuredLoginWorker } from "@/lib/garmin-login-worker";
 import { SetupTimezone } from "@/components/setup-timezone";
+import { strictModeActive } from "@/lib/strict-mode";
 import { formatDate } from "@/lib/format-date";
 import { DatabaseDownPage } from "@/components/database-down";
 import { ifNoTable } from "@/lib/missing-table";
@@ -201,7 +202,7 @@ export default async function SetupPage() {
           <h2 className="text-lg font-semibold text-text">{t.timezone}</h2>
           <StatusDot connected={data.timezone !== null} labels={[t.set, t.notSet]} tone="bg-text-muted" />
         </div>
-        <SetupTimezone current={data.timezone} />
+        <SetupTimezone current={data.timezone} strict={strictModeActive()} />
       </section>
     </main>
   );

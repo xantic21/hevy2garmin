@@ -282,7 +282,7 @@ export function SettingsForm(p: Props) {
               <option key={zone} value={zone} />
             ))}
           </datalist>
-          <p id="sf-timezone-hint" className="mt-1.5 text-xs text-text-muted">{t.timezoneHint}</p>
+          <p id="sf-timezone-hint" className="mt-1.5 text-xs text-text-muted">{p.strict ? t.timezoneStrictHint : t.timezoneHint}</p>
         </div>
         <div className={`${cardCls} mt-4`}>
           <label className={labelCls} htmlFor="sf-start-date">{t.syncFrom}</label>

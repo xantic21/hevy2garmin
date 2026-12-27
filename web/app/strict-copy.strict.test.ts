@@ -30,6 +30,7 @@ vi.mock("next/server", async (importOriginal) => ({
 import DashboardPage from "./dashboard/page";
 import RoutinesPage from "./routines/page";
 import SettingsPage from "./settings/page";
+import SetupPage from "./setup/page";
 import WorkoutsPage from "./workouts/page";
 import { LanguageProvider } from "@/components/language-provider";
 
@@ -99,6 +100,16 @@ describe.each(["en", "de"] as const)("strict mode copy, %s", (language) => {
     expect(await text(() => DashboardPage())).not.toContain(language === "en" ? "workouts flowing into Garmin" : "auf dem Weg zu Garmin");
     const workouts = await text(() => WorkoutsPage());
     expect(workouts).not.toContain(language === "en" ? "Mark as synced" : "Als synchronisiert markieren");
+  });
+
+  it("neither time zone text says the zone goes to Garmin or Strava", async () => {
+    h.status = status({});
+    const want = language === "en" ? "In strict mode it is not sent to Garmin." : "Im strikten Modus wird sie nicht an Garmin gesendet.";
+    for (const page of [SettingsPage, SetupPage]) {
+      const shown = await text(() => page());
+      expect(shown).toContain(want);
+      expect(shown).not.toContain("Strava");
+    }
   });
 
   it("settings say which options this mode does not use", async () => {
