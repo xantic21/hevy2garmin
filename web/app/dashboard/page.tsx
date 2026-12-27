@@ -162,11 +162,9 @@ async function loadDashboard(): Promise<DashboardData> {
 
     return {
       dbConfigured: true,
-      // See lib/connections.ts for which row means what. The `recent` fallbacks keep a user who
-      // synced under an older build showing as connected even if their credential row is odd.
-      hevyConnected: hevyConn.connected || recent.length > 0,
-      garminConnected:
-        garminConn.connected || recent.some((r) => r.garmin_activity_id != null),
+      // Only the stored or configured login counts: an old sync says nothing about today's (lib/connections.ts).
+      hevyConnected: hevyConn.connected,
+      garminConnected: garminConn.connected,
       totalSynced: counts[0]?.total ?? 0,
       syncedThisWeek: counts[0]?.week ?? 0,
       markedSynced: counts[0]?.marked ?? 0,
