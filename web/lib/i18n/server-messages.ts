@@ -319,6 +319,8 @@ const EXACT: Record<string, string> = {
   // configuration
   "synthetic staging must never run as a Vercel production deployment": "synthetisches Staging darf nie als Produktions-Deployment auf Vercel laufen",
   "a preview of this migration candidate runs only as synthetic staging (H2G_STAGING=synthetic)": "eine Vorschau dieses Migrationsstands läuft nur als synthetisches Staging (H2G_STAGING=synthetic)",
+  "this deployment is quarantined: its build did not find the owner's GO Deploy comment for its commit":
+    "dieses Deployment ist in Quarantäne: Beim Bauen wurde für seinen Commit kein „GO Deploy“-Kommentar des Eigentümers gefunden",
   "this deployment is quarantined: a production deployment needs the owner's go-live cutover (H2G_PRODUCTION_CUTOVER=approved-by-owner)":
     "dieses Deployment ist in Quarantäne: Ein Produktions-Deployment braucht die Umstellung zum Go-live durch den Eigentümer (H2G_PRODUCTION_CUTOVER=approved-by-owner)",
   "synthetic staging never stores a credential": "synthetisches Staging speichert nie Zugangsdaten",
