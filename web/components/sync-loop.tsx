@@ -158,7 +158,8 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
 
       {(running || state.started || state.done) && (
         <div className="mt-3" aria-live="polite">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
+          {/* Strict mode gives no count of what is left, so no bar and no "pending". */}
+          {!strict && <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
             <div
               className="h-full rounded-full bg-teal transition-all duration-300"
               style={{ width: `${pct}%` }}
@@ -168,15 +169,22 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
               aria-valuemin={0}
               aria-valuemax={100}
             />
-          </div>
+          </div>}
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-text-secondary">
-            <span className="whitespace-nowrap">{t.onGarminCount} <span className="font-semibold text-text">{num(onGarmin)}</span></span>
-            <span className="whitespace-nowrap">{t.pendingCount} <span className="font-semibold text-text">{num(state.remaining)}</span></span>
+            {!strict && <span className="whitespace-nowrap">{t.onGarminCount} <span className="font-semibold text-text">{num(onGarmin)}</span></span>}
+            {!strict && <span className="whitespace-nowrap">{t.pendingCount} <span className="font-semibold text-text">{num(state.remaining)}</span></span>}
             <span className="whitespace-nowrap">{t.syncedCount} <span className="font-semibold text-success">{num(state.synced)}</span></span>
             {state.skipped > 0 && <span className="whitespace-nowrap">{t.skippedCount} <span className="font-semibold text-text-muted">{num(state.skipped)}</span></span>}
             {running && state.currentTitle && <span className="text-text-muted">· {state.currentTitle}…</span>}
           </div>
-          {state.done && state.message && (
+          {state.done && state.stop && (
+            <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
+              {t.loopStop[state.stop.kind]}
+              {state.stop.passed > 0 && ` ${t.loopPassedOver(state.stop.passed, num(state.stop.passed))}`}
+              {state.stop.reason && state.stop.kind !== "incomplete" && ` ${serverMessage(state.stop.reason, language)}`}
+            </p>
+          )}
+          {state.done && !state.stop && state.message && (
             <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
               {serverMessage(state.errorKind ? errorText(state.errorKind, state.message) : state.message, language)}
             </p>

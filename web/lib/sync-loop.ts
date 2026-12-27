@@ -16,6 +16,16 @@ export interface SyncOneLike {
   workout?: { title?: string | null } | null;
   garminActivityId?: number | null;
   error?: string | null;
+  /** Strict mode attaches the engine's result; it gives no count of what is left. */
+  strict?: { status?: string; reason?: string | null; writes?: number } | null;
+  passedOver?: Array<{ strict?: { status?: string; reason?: string | null; writes?: number } | null }>;
+}
+
+/** Why a strict run ended without being caught up. */
+export interface LoopStop {
+  kind: "failed" | "uncertain" | "needs_review" | "blocked" | "pending" | "incomplete" | "passed_over";
+  reason: string | null;
+  passed: number;
 }
 
 export type ErrorKind = "consent" | "hevy_key" | "garmin_auth" | "generic" | "unauthorized";
@@ -30,6 +40,7 @@ export interface LoopState {
   done: boolean;
   message: string | null;
   errorKind: ErrorKind | null;
+  stop: LoopStop | null;
 }
 
 export const initialLoopState: LoopState = {
@@ -42,6 +53,7 @@ export const initialLoopState: LoopState = {
   done: false,
   message: null,
   errorKind: null,
+  stop: null,
 };
 
 /** Classify an /api/sync-one error string into an actionable branch. */
@@ -85,6 +97,8 @@ export function stepLoop(prev: LoopState, input: StepInput): StepOutput {
     };
   }
 
+  if (result.strict) return stepStrict(s, result);
+
   const status = result.status;
   const remaining = typeof result.remaining === "number" ? result.remaining : s.remaining;
 
@@ -116,6 +130,40 @@ export function stepLoop(prev: LoopState, input: StepInput): StepOutput {
   // Keep going while work remains; otherwise finish.
   if (remaining > 0) return { state: s, cont: true };
   return { state: { ...s, done: true, message: "All caught up." }, cont: false };
+}
+
+/** One strict answer. Only a clean "nothing to do" is "all caught up". */
+function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
+  const engine = result.strict?.status ?? "";
+  const reason = result.strict?.reason ?? result.error ?? null;
+  const passed = result.passedOver ?? [];
+  const end = (kind: LoopStop["kind"], why: string | null): StepOutput => ({
+    state: {
+      ...s,
+      done: true,
+      stop: { kind, reason: why, passed: passed.length },
+      errorKind: kind === "pending" || kind === "incomplete" || kind === "passed_over" ? null : "generic",
+      message: why ?? "Sync stopped.",
+    },
+    cont: false,
+  });
+  if (engine === "synced" || engine === "already_synced") {
+    if (engine === "synced") s.synced += 1;
+    else s.skipped += 1;
+    s.started = true;
+    s.currentTitle = result.workout?.title ?? s.currentTitle;
+  }
+  // A write that now needs review blocks further writes, also when a later candidate answered.
+  const written = passed.find((p) => p.strict?.status === "needs_review" && (p.strict.writes ?? 0) > 0);
+  if (written) return end("needs_review", written.strict?.reason ?? null);
+  if (engine === "synced" || engine === "already_synced") return { state: s, cont: true };
+  if (engine === "none") {
+    if (reason) return end("incomplete", reason);
+    if (passed.length) return end("passed_over", null);
+    return { state: { ...s, done: true, message: "All caught up." }, cont: false };
+  }
+  const known = ["failed", "uncertain", "needs_review", "blocked", "pending"] as const;
+  return end(known.find((k) => k === engine) ?? "failed", reason);
 }
 
 /** Human message for an error kind (with an actionable hint). */
