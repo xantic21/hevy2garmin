@@ -293,6 +293,8 @@ const EXACT: Record<string, string> = {
   "request target is not inspectable": "das Ziel der Anfrage lässt sich nicht prüfen",
   "invalid activity id": "ungültige Aktivitäts-ID",
   "write body is not inspectable JSON": "der Inhalt des Schreibzugriffs ist kein prüfbares JSON",
+  "request headers are not inspectable": "die Kopfzeilen der Anfrage lassen sich nicht prüfen",
+  "encoded path separator": "kodiertes Trennzeichen im Pfad",
   "body activityId does not match the path": "die activityId im Inhalt passt nicht zum Pfad",
 
   // engine: duplicate audit

@@ -265,3 +265,21 @@ describe("staging transport (review round 2, synthetic staging)", () => {
     expect(transport).not.toHaveBeenCalled();
   });
 });
+
+// Audit H-19: header containers and encoded separators must not turn a write into a read or a login.
+describe("classifyGarminRequest: headers and paths that hide the method", () => {
+  const url = `${API}/activity-service/activity/5`;
+  const twice = { "X-HTTP-Method-Override": "GET", "x-http-method-override": "DELETE" };
+
+  it.each([
+    ["override in a Map", { method: "GET", headers: new Map([["X-HTTP-Method-Override", "DELETE"]]) as unknown as HeadersInit }],
+    ["override given twice", { method: "GET", headers: twice }],
+    ["override twice as pairs", { method: "GET", headers: Object.entries(twice) as [string, string][] }],
+  ])("forbids %s", (_name, init) => {
+    expect(classifyGarminRequest(url, init as RequestInit).kind).toBe("forbidden");
+  });
+
+  it.each(["..%2f..%2factivity-service%2factivity%2f5", "..%5C..%5Cactivity"])("forbids an encoded separator under the login path: %s", (tail) => {
+    expect(classifyGarminRequest(`${API}/oauth-service/oauth/${tail}`, { method: "DELETE" }).kind).toBe("forbidden");
+  });
+});

@@ -101,22 +101,17 @@ function urlOf(input: unknown): URL | null {
 /** Lower-case, trailing dots removed: `connectapi.garmin.com.` is the same host. */
 const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/\.+$/, "");
 
-function headerOf(headers: unknown, name: string): string | null {
+/**
+ * One header as fetch would send it (a Map, pairs, any casing, a name given
+ * twice); undefined when the container cannot be read at all.
+ */
+function headerOf(headers: unknown, name: string): string | null | undefined {
   if (!headers) return null;
-  const wanted = name.toLowerCase();
-  if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
-  if (Array.isArray(headers)) {
-    for (const pair of headers) {
-      if (Array.isArray(pair) && String(pair[0]).toLowerCase() === wanted) return String(pair[1]);
-    }
-    return null;
+  try {
+    return new Headers(headers as ConstructorParameters<typeof Headers>[0]).get(name);
+  } catch {
+    return undefined;
   }
-  if (typeof headers === "object") {
-    for (const [k, v] of Object.entries(headers as Record<string, unknown>)) {
-      if (k.toLowerCase() === wanted) return v == null ? null : String(v);
-    }
-  }
-  return null;
 }
 
 function jsonBody(init: RequestInit | undefined): Record<string, unknown> | null {
@@ -146,6 +141,9 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   const req = input && typeof input === "object" && "method" in (input as object) ? (input as Request) : null;
   const method = String(init?.method ?? req?.method ?? "GET").toUpperCase();
   const overrideRaw = headerOf(init?.headers ?? req?.headers, "X-HTTP-Method-Override");
+  if (overrideRaw === undefined) return { kind: "forbidden", reason: "request headers are not inspectable" };
+  // An encoded separator may be decoded further on, into another path than the one judged here.
+  if (/%2f|%5c/i.test(url.pathname)) return { kind: "forbidden", reason: "encoded path separator" };
   const override = overrideRaw == null ? null : overrideRaw.trim().toUpperCase();
   const isRead = (method === "GET" || method === "HEAD") && (override == null || override === "GET" || override === "HEAD");
   // A write is a PUT only when what goes on the wire is PUT, or POST tunnelling
