@@ -173,6 +173,8 @@ export interface StrictSyncResult {
   garminUnavailable?: "rate_limited" | "listing";
   /** A run that tries several workouts ended before it looked at every one. */
   incomplete?: boolean;
+  /** With `none`: workouts left out because an earlier write needs a person (failed, uncertain, undone). */
+  needPerson?: number;
   mismatches?: { sets: SetMismatch[]; metrics: MetricMismatch[]; metadata: string[] };
 }
 
@@ -353,7 +355,11 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
         break;
       }
     }
-    if (!workout) return result({ ...base, status: "none", reason: "no unsynced finished workout" });
+    if (!workout) {
+      // Said, not hidden: a write that failed or was undone is never sent again by itself.
+      const needPerson = bindings.filter((b) => b.state !== "verified" && !excluded.has(b.hevyId)).length;
+      return result({ ...base, status: "none", reason: "no unsynced finished workout", ...(needPerson ? { needPerson } : {}) });
+    }
   }
   const hevyId = String(workout.id);
   const idBase = { ...base, hevyId, title: (workout.title as string | null) ?? null };

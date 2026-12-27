@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const listCandidates = vi.fn();
 vi.mock("@/lib/sync-one", () => ({ listCandidates: (...a: unknown[]) => listCandidates(...a) }));
+const needPerson = vi.hoisted(() => vi.fn(async () => 0));
+vi.mock("@/lib/strict-sync", () => ({ strictNeedPerson: needPerson }));
 vi.mock("@/lib/db", () => ({ getDb: () => ({}) }));
 
 import { GET } from "./route";
@@ -21,6 +23,17 @@ describe("GET /api/candidates", () => {
     expect(res.status).toBe(200);
     expect(json.candidates).toHaveLength(2);
     expect(json.candidates[0].hevy_id).toBe("a");
+  });
+
+  it("strict mode adds how many workouts wait for a person; the upstream mode has none", async () => {
+    listCandidates.mockResolvedValue([]);
+    needPerson.mockResolvedValue(2);
+    vi.stubEnv("H2G_SYNC_MODE", "");
+    expect(await (await GET()).json()).toEqual({ candidates: [], needPerson: 2 });
+    vi.stubEnv("H2G_SYNC_MODE", "legacy_upstream");
+    vi.stubEnv("H2G_LEGACY_UPSTREAM_ACK", "uploads-and-deletes-allowed");
+    expect(await (await GET()).json()).toEqual({ candidates: [] });
+    vi.unstubAllEnvs();
   });
 
   it("a Hevy error degrades to an empty list + note (200, not 500)", async () => {

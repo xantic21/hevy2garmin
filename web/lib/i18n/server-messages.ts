@@ -192,7 +192,10 @@ const EXACT: Record<string, string> = {
 
   // strict preview
   "the watch activity is not there yet": "die Aktivität von der Uhr ist noch nicht da",
-  "this workout needs a person (see the strict panel)": "dieses Workout musst du selbst prüfen (siehe „Strikter Modus“)",
+  "this workout needs a person": "dieses Workout musst du selbst prüfen",
+  "the merge failed": "das Vereinen ist fehlgeschlagen",
+  "the result of the write is unknown": "das Ergebnis des Schreibvorgangs ist unbekannt",
+  "Garmin could not be read": "Garmin war nicht lesbar",
   "already merged and verified": "bereits vereint und geprüft",
   "nothing to merge": "nichts zu vereinen",
   "live writes are blocked right now": "echtes Schreiben ist gerade blockiert",
@@ -301,6 +304,8 @@ const EXACT: Record<string, string> = {
   "Set and rest times cannot be longer than 3600 seconds.": "Satz- und Pausenzeiten dürfen höchstens 3600 Sekunden lang sein.",
   "The sync start date must be text: YYYY-MM-DD, or empty.": "Das Startdatum für den Sync muss ein Text sein: JJJJ-MM-TT oder leer.",
   "body activityId does not match the path": "die activityId im Inhalt passt nicht zum Pfad",
+  "writes go only to Garmin's API host over https": "geschrieben wird nur an Garmins API-Adresse und nur über https",
+  "the body names another activity": "der Inhalt nennt eine andere Aktivität",
 
   // engine: duplicate audit
   "several watch recordings overlap as well; decide by hand": "es überschneiden sich außerdem mehrere Uhrenaufzeichnungen; entscheide von Hand",

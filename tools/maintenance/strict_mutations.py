@@ -1065,6 +1065,55 @@ M = [
         "DIRECT_LOGIN_CSP",
         web("lib/worker-block.test.ts", project="upstream"),
     ),
+    (
+        "W1 a write passes to any Garmin host",
+        "typescript/src/strict/firewall.ts",
+        " || !WRITE_HOST.test(url.host)) return",
+        ") return",
+        ENG,
+    ),
+    (
+        "W2 a write passes without https",
+        "typescript/src/strict/firewall.ts",
+        'if (url.protocol !== "https:" || !WRITE_HOST',
+        "if (!WRITE_HOST",
+        ENG,
+    ),
+    (
+        "W3 the body's activity id is compared loosely",
+        "typescript/src/strict/firewall.ts",
+        "=> value === id || value === String(id);",
+        "=> Number(value) === id;",
+        ENG,
+    ),
+    (
+        "W4 the body may name another activity further down",
+        "typescript/src/strict/firewall.ts",
+        "      if (namesOtherActivity(body, id)) return",
+        "      if (false && namesOtherActivity(body, id)) return",
+        ENG,
+    ),
+    (
+        "W5 a write follows a redirect",
+        "typescript/src/strict/firewall.ts",
+        '(input, { ...init, redirect: "error" });',
+        "(input, init);",
+        ENG,
+    ),
+    (
+        "W6 a sign-in request may name another method in its header",
+        "typescript/src/strict/firewall.ts",
+        '  if (method === "POST" && override == null && AUTH_ENDPOINTS',
+        '  if (method === "POST" && AUTH_ENDPOINTS',
+        ENG,
+    ),
+    (
+        "W7 a workout left out for a person is not reported",
+        "typescript/src/strict/strict-sync.ts",
+        "...(needPerson ? { needPerson } : {})",
+        "",
+        ENG,
+    ),
 ]
 
 

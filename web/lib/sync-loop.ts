@@ -17,7 +17,7 @@ export interface SyncOneLike {
   garminActivityId?: number | null;
   error?: string | null;
   /** Strict mode attaches the engine's result; it gives no count of what is left. */
-  strict?: { status?: string; reason?: string | null; writes?: number; incomplete?: boolean } | null;
+  strict?: { status?: string; reason?: string | null; writes?: number; incomplete?: boolean; needPerson?: number } | null;
   passedOver?: Array<{ strict?: { status?: string; reason?: string | null; writes?: number } | null }>;
 }
 
@@ -26,6 +26,8 @@ export interface LoopStop {
   kind: "failed" | "uncertain" | "needs_review" | "blocked" | "pending" | "incomplete" | "passed_over";
   reason: string | null;
   passed: number;
+  /** Workouts left out because an earlier write needs a person. */
+  needPerson?: number;
 }
 
 export type ErrorKind = "consent" | "hevy_key" | "garmin_auth" | "generic" | "unauthorized";
@@ -160,7 +162,11 @@ function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
   if (engine === "synced" || engine === "already_synced") return { state: s, cont: true };
   if (engine === "none") {
     if (result.strict?.incomplete) return end("incomplete", reason);
-    if (passed.length) return end("passed_over", null);
+    const needPerson = result.strict?.needPerson ?? 0;
+    if (passed.length || needPerson) {
+      const { state } = end("passed_over", null);
+      return { state: { ...state, stop: { ...state.stop!, ...(needPerson ? { needPerson } : {}) } }, cont: false };
+    }
     return { state: { ...s, done: true, message: "All caught up." }, cont: false };
   }
   const known = ["failed", "uncertain", "needs_review", "blocked", "pending"] as const;

@@ -31,3 +31,15 @@ export async function open(page, base, path, options = { waitUntil: "load" }) {
   }
   return res;
 }
+
+/**
+ * For a check that gives the strict panel a made-up status: the panel also takes
+ * over the dashboard when that is read again, which would bring the real state back.
+ * Such a read stays without an answer; coming from another page and prefetches do not.
+ */
+export async function holdRereads(page) {
+  await page.route(
+    (url) => url.searchParams.has("_rsc") && url.pathname.endsWith("/dashboard") && url.pathname === new URL(page.url()).pathname,
+    (route) => (route.request().headers()["next-router-prefetch"] ? route.continue() : undefined),
+  );
+}

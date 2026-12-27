@@ -4,7 +4,7 @@
  * asked, and deleting a mapping happens only after the confirmation. Returns the
  * broken expectations.
  */
-import { open } from "./browser-target.mjs";
+import { holdRereads, open } from "./browser-target.mjs";
 
 export async function checkDialogs(page, base, inDialog) {
   const broken = [];
@@ -50,6 +50,7 @@ export async function checkDialogs(page, base, inDialog) {
     data.status.openJournal = [{ id: "999999", phase: "needs_review", step: "exercise_sets", activityId: 9100001, hevyId: "syn-legs", lastError: null }];
     await route.fulfill({ response, json: data });
   });
+  await holdRereads(page);
   await open(page, base, "/dashboard", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Evidence" }).first().click();
   await page.getByText("Writes waiting for verification").waitFor();

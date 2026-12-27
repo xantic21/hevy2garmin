@@ -275,6 +275,20 @@ describe("uncertain outcomes are resolved by read-back, never by retrying", () =
     expect((await t.ledger.getControl()).frozen).toBe(true);
   });
 
+  it("a workout left out because its write needs a person is counted, not passed off as done", async () => {
+    const t = setup();
+    expect(await t.run({ dryRun: true, excludeHevyIds: ["hevy-1"] })).not.toHaveProperty("needPerson");
+    t.garmin.behaviour.put = "apply_changing_calories";
+    expect((await t.run({ dryRun: false })).status).toBe("needs_review");
+    for (const dryRun of [true, false]) {
+      const next = await t.run({ dryRun });
+      if (next.status === "none") expect(next).toMatchObject({ reason: "no unsynced finished workout", needPerson: 1 });
+      else expect(next.status).toBe("blocked"); // live: the open write stops everything first
+    }
+    // One the caller has already tried and listed is not counted a second time.
+    expect(await t.run({ dryRun: true, excludeHevyIds: ["hevy-1"] })).not.toHaveProperty("needPerson");
+  });
+
   it("a recomputed native metric is a mismatch, not a success", async () => {
     const t = setup();
     t.garmin.behaviour.put = "apply_changing_calories";

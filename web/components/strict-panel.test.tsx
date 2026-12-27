@@ -1,7 +1,8 @@
 /** Audit H-04 (pill) and H-09 (no raw ids in the main line). */
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StrictPanel, type StrictStatusView } from "./strict-panel";
+import { automaticSyncSentence } from "@/lib/automatic-sync-state";
+import { goLiveSteps, StrictPanel, type StrictStatusView } from "./strict-panel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
@@ -51,4 +52,13 @@ describe("StrictPanel lists", () => {
     expect(main).not.toMatch(/PUT |_API_KEY|platform_credentials/);
     expect(html).toContain(hevyId); // still there, in the details
   });
+});
+
+it("the open go-live steps are told apart by semicolons, here and in the sentence about automatic sync", () => {
+  const steps = goLiveSteps(base, "en");
+  expect(steps.length).toBeGreaterThan(1);
+  const text = renderToStaticMarkup(<StrictPanel initial={base} />).replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
+  expect(text).toContain(steps.join("; "));
+  const automatic = { ...base, automaticEnabled: true };
+  expect(automaticSyncSentence(automatic, "en")).toContain(goLiveSteps(automatic, "en").join("; "));
 });

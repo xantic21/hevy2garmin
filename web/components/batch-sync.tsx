@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
@@ -25,26 +26,29 @@ interface BatchResult {
   preview?: StrictPreview;
   passed?: number;
   more?: boolean;
+  /** Strict live batch: workouts left out because an earlier write needs a person. */
+  needPerson?: number;
   tried?: string[];
 }
 
 interface StrictPreview {
   workout?: { title?: string | null } | null;
-  strict?: { status?: string; reason?: string | null; incomplete?: boolean } | null;
+  strict?: { status?: string; reason?: string | null; incomplete?: boolean; needPerson?: number } | null;
 }
 
 /** Audit H-03: the strict preview looks at one workout, so it names it and gives no total. */
 export function strictPreview(p: StrictPreview, passed: number, language: Language): string {
   const t = dashboard[language];
   const num = (n: number) => formatDisplayNumber(n, language);
-  const reason = p.strict?.reason;
   if (p.strict?.status === "dry_run") return t.previewNext(p.workout?.title || "—");
   if (p.strict?.status === "none") {
     if (p.strict.incomplete) return t.loopStop.incomplete;
-    return passed ? t.previewNoneNow(passed, num(passed)) : t.nothingToSync;
+    const n = p.strict.needPerson ?? 0;
+    const left = n ? ` ${t.needPerson(n, num(n))}` : "";
+    if (passed) return t.previewNoneNow(passed, num(passed)) + left;
+    return left ? t.loopStop.passed_over + left : t.nothingToSync;
   }
-  const why = reason ? ` ${serverMessage(reason, language)}` : "";
-  return `${t.previewNoneNow(passed + 1, num(passed + 1))}${why}`;
+  return t.previewNoneNow(passed + 1, num(passed + 1));
 }
 
 /** Strict: why a batch stopped (a go-live gate, a freeze, an open write, Garmin unreadable). */
@@ -110,15 +114,18 @@ export function BatchSync({ ready, onServer = false, strict = false, held = null
       }
       setResult(d);
       setConfirm(false);
-      if (live) router.refresh();
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
+      if (live) router.refresh();
     }
   }
 
   const stoppedReason = stopReason(result?.runs);
+  // The engine's own reason stands folded under the sentence (audit H-09).
+  const previewStatus = result?.preview?.strict?.status;
+  const technical = stoppedReason ?? (previewStatus && previewStatus !== "none" && previewStatus !== "dry_run" ? result?.preview?.strict?.reason : null);
 
   return (
     <section className="rounded-xl border border-border bg-surface-elevated p-5">
@@ -212,9 +219,11 @@ export function BatchSync({ ready, onServer = false, strict = false, held = null
                 result.totalDeferred ? num(result.totalDeferred) : null,
                 result.totalError ? num(result.totalError) : null,
               )}
-              {stoppedReason ? ` ${serverMessage(stoppedReason, language)}` : ""}
+              {stoppedReason ? ` ${t.batchStopped}` : ""}
+              {result.needPerson ? ` ${t.needPerson(result.needPerson, num(result.needPerson))}` : ""}
             </span>
           )}
+          {technical && <EngineReason label={t.technicalDetails} text={serverMessage(technical, language)} />}
         </div>
       )}
       </div>

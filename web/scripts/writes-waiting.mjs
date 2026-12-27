@@ -1,4 +1,4 @@
-import { open, signIn } from "./browser-target.mjs";
+import { holdRereads, open, signIn } from "./browser-target.mjs";
 import { checkText, setText } from "./ui-text/check.mjs";
 
 export async function writesWaiting(browser, base, password) {
@@ -12,6 +12,7 @@ export async function writesWaiting(browser, base, password) {
     data.status.openJournal = [{ id: "999999", phase: "needs_review", step: "exercise_sets", activityId: 9100001, hevyId: "syn-legs", lastError: null }];
     await route.fulfill({ response, json: data });
   });
+  await holdRereads(page);
   await open(page, base, "/login", { waitUntil: "networkidle" });
   await signIn(page, base, password);
   await open(page, base, "/dashboard", { waitUntil: "networkidle" });

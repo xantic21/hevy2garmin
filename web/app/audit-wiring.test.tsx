@@ -28,7 +28,7 @@ function restoredDatabase() {
   db.sql = Object.assign((strings: TemplateStringsArray, ...values: unknown[]) => {
     const q = strings.join("?");
     if (q.includes("FROM strict_journal")) return Promise.resolve([{ hevy_id: "w1" }]);
-    if (q.includes("count(*)")) return Promise.resolve([{ total: 1 }]);
+    if (q.includes("count(*)")) return Promise.resolve([{ total: 0, restored: 1 }]);
     return (l.sql as unknown as (s: TemplateStringsArray, ...v: unknown[]) => Promise<unknown>)(strings, ...values);
   }, l.sql);
 }
