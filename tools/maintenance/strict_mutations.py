@@ -714,6 +714,20 @@ M = [
         ENG,
     ),
     (
+        "H19a a header given twice or in a container is read past",
+        "typescript/src/strict/firewall.ts",
+        "    return new Headers(headers as ConstructorParameters<typeof Headers>[0]).get(name);",
+        "    return (headers as Record<string, string>)[name] ?? null;",
+        ENG,
+    ),
+    (
+        "H19b an encoded separator reaches the path rules",
+        "typescript/src/strict/firewall.ts",
+        '  if (/%2f|%5c/i.test(url.pathname)) return { kind: "forbidden", reason: "encoded path separator" };\n',
+        "",
+        ENG,
+    ),
+    (
         "C03 firewall lets a FIT upload through",
         "typescript/src/strict/firewall.ts",
         '  if (isRead) return { kind: "read" };',
