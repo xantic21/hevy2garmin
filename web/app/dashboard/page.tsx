@@ -322,7 +322,7 @@ export default async function DashboardPage() {
       {strict && <StrictPanel initial={data.strict ?? null} connected={data.hevyConnected && data.garminConnected} timeZone={data.timeZone ?? null} />}
 
       {/* Stat cards */}
-      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
+      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,max(9.5rem,30%)),1fr))]">
         <StatCard label={t.onGarmin} value={num(data.totalSynced)} accent="text-teal" />
         <StatCard label={t.markedSynced} value={num(data.markedSynced)} accent="text-warm" />
         <StatCard label={t.skipped} value={num(data.skipped)} accent="text-text-muted" />

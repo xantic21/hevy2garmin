@@ -11,6 +11,7 @@ const en = {
   untitledWorkout: "Untitled workout",
 
   // Workouts page
+  recordedWorkouts: "Synced and in progress",
   workoutsTitle: common.en.workouts,
   workoutsIntro: "Terminal and in-flight workouts recorded in the database.",
   workoutsHelp:
@@ -188,6 +189,7 @@ const de: typeof en = {
   noDatabase: `${common.de.noDatabase} Es wird der leere Zustand angezeigt.`,
   untitledWorkout: "Workout ohne Titel",
 
+  recordedWorkouts: "Synchronisiert und in Arbeit",
   workoutsTitle: common.de.workouts,
   workoutsIntro: "Abgeschlossene und noch laufende Workouts, die in der Datenbank erfasst sind.",
   workoutsHelp:

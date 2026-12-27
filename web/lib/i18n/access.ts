@@ -15,7 +15,6 @@ const en = {
   signIn: "Sign in",
 
   // sessions
-  sessionsTitle: "Sessions & security",
   sessionsText: "This device is signed in. Sign out everywhere to revoke every device's session (e.g. after losing a device).",
   signOutEverywhere: "Sign out everywhere",
   signOutAllQuestion: "Sign out all devices?",
@@ -105,7 +104,6 @@ const de: typeof en = {
   signingIn: "Anmeldung läuft…",
   signIn: "Anmelden",
 
-  sessionsTitle: "Sitzungen & Sicherheit",
   sessionsText: "Dieses Gerät ist angemeldet. Melde dich überall ab, um die Sitzung jedes Geräts zu widerrufen (z.\u00a0B. nach dem Verlust eines Geräts).",
   signOutEverywhere: "Überall abmelden",
   signOutAllQuestion: "Alle Geräte abmelden?",

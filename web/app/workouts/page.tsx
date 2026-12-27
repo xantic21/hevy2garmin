@@ -188,7 +188,10 @@ export default async function WorkoutsPage() {
           </p>
         </div>
       ) : (
-        <WorkoutList items={data.items} strict={strictModeActive()} timeZone={data.timeZone ?? null} />
+        <section>
+          <h2 className="mb-3 text-lg font-semibold text-text">{t.recordedWorkouts}</h2>
+          <WorkoutList items={data.items} strict={strictModeActive()} timeZone={data.timeZone ?? null} />
+        </section>
       )}
     </main>
   );

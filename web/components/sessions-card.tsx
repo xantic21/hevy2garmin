@@ -44,8 +44,7 @@ export function SessionsCard() {
     <div className="rounded-xl border border-border bg-surface-elevated p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-semibold text-text">{t.sessionsTitle}</h3>
-          <p className="mt-0.5 text-xs text-text-muted">
+          <p className="text-xs text-text-muted">
             {t.sessionsText}
           </p>
         </div>
