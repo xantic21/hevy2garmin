@@ -14,6 +14,8 @@ describe("display language", () => {
   it("selects supported language families in valid preference order", () => {
     expect(languageFromHeader("de-DE;q=0.3,en-US;q=0.9")).toBe("en");
     expect(languageFromHeader("de;q=0,en;q=0.1")).toBe("en");
+    // Alone, too: a ruled-out German must not win for lack of another entry.
+    expect(languageFromHeader("de;q=0")).toBe("en");
     expect(languageFromHeader("de;q=2,en;q=0.5")).toBe("en");
     expect(languageFromHeader("DE-ch, en;q=0.8")).toBe("de");
     expect(languageFromHeader(null)).toBe("en");
