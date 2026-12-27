@@ -66,7 +66,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       <nav
         ref={top}
         aria-label={t.navMain}
-        className={`hidden tall-md:flex flex-wrap items-center justify-between gap-4 px-6 py-2 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
+        className={`hidden tall-md:flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2 lg:gap-4 lg:px-6 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
         <div className="flex flex-wrap items-center gap-3">
           <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-bold tracking-tight text-text">
@@ -83,13 +83,13 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             </span>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center lg:gap-1">
           {NAV_ITEMS.map(({ href, label }) => (
             <IntentLink
               key={href}
               href={href}
               aria-current={isActive(href) ? "page" : undefined}
-              className={`inline-flex min-h-12 items-center rounded-full px-3 text-sm transition-colors ${
+              className={`inline-flex min-h-12 items-center rounded-full px-2 lg:px-3 text-sm transition-colors ${
                 isActive(href)
                   ? "bg-teal-bg text-teal font-semibold"
                   : "text-text-secondary hover:text-text hover:bg-surface-hover"
@@ -103,7 +103,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               type="button"
               onClick={logout}
               disabled={loggingOut}
-              className="oui-button oui-button-text ml-2"
+              className="oui-button oui-button-text lg:ml-2"
             >
               {loggingOut ? t.loggingOut : t.logOut}
             </button>

@@ -85,7 +85,8 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
         const real = percent === 200 && width >= 768;
         const context = await (real ? large : browser).newContext({ baseURL, locale, viewport: { width, height } });
         expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
-        if (!real) await context.addInitScript(setText, { percent, wide: false });
+        // Once more with wider letter-spacing: other machines measure the same words wider (CI did).
+        if (!real) await context.addInitScript(setText, { percent, wide: percent === 100 });
         const page = await context.newPage();
         await page.goto("/dashboard", { waitUntil: "networkidle" });
         const bars = await page.locator("nav").evaluateAll((navs) =>
