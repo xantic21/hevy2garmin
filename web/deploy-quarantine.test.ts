@@ -89,6 +89,11 @@ describe("next.config.ts refuses every Vercel build but a synthetic-staging prev
 });
 
 describe("vercel.json files", () => {
+  it("the build command runs the owner's GO gate before Next.js, and the stamp is committed empty", () => {
+    const pkg = JSON.parse(readFileSync(join(__dirname, "package.json"), "utf8"));
+    expect(pkg.scripts.build).toBe("node scripts/go-deploy.mjs build && next build");
+    expect(JSON.parse(readFileSync(join(__dirname, "lib", "go-deploy-stamp.json"), "utf8"))).toEqual({ commit: null });
+  });
   const web = JSON.parse(readFileSync(join(__dirname, "vercel.json"), "utf8"));
   const root = JSON.parse(readFileSync(join(__dirname, "..", "vercel.json"), "utf8"));
   it("no automatic Git deployments in both roots; no cron at the root, exactly one daily strict cron for the web project", () => {
@@ -109,12 +114,19 @@ describe("runtime quarantine (re-audit #2: the build gate alone can be bypassed 
     expect(quarantineViolation({})).toBeNull();
     expect(quarantineViolation({ VERCEL_ENV: "production" })).toMatch(/cutover/);
     expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "yes" })).toMatch(/cutover/);
-    expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).toBeNull();
+    const sha = "c".repeat(40);
+    const live = { VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", VERCEL_GIT_COMMIT_SHA: sha };
+    expect(quarantineViolation(live, sha)).toBeNull();
+    // Only a build that found the owner's GO for this very commit serves.
+    expect(quarantineViolation(live)).toMatch(/GO Deploy/); // the committed stamp is empty
+    expect(quarantineViolation(live, null)).toMatch(/GO Deploy/);
+    expect(quarantineViolation(live, "d".repeat(40))).toMatch(/GO Deploy/);
+    expect(quarantineViolation({ ...live, VERCEL_GIT_COMMIT_SHA: "" }, "")).toMatch(/GO Deploy/);
     // Production is strict only: a legacy-mode variable at any value stops it, the full legacy pair too.
     for (const extra of [{ H2G_SYNC_MODE: "legacy_upstream", H2G_LEGACY_UPSTREAM_ACK: "uploads-and-deletes-allowed" }, { H2G_SYNC_MODE: "x" }, { H2G_LEGACY_UPSTREAM_ACK: "x" }]) {
       expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", ...extra }), JSON.stringify(extra)).toMatch(/strict in-place only/);
     }
-    expect(quarantineViolation({ VERCEL_ENV: "production", H2G_PRODUCTION_CUTOVER: "approved-by-owner", H2G_SYNC_MODE: " " })).toBeNull();
+    expect(quarantineViolation({ ...live, H2G_SYNC_MODE: " " }, sha)).toBeNull();
     expect(quarantineViolation({ VERCEL_ENV: "production", H2G_STAGING: "synthetic", H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).toMatch(/never run as a Vercel production/);
     expect(quarantineViolation({ VERCEL_ENV: "preview" })).toMatch(/synthetic staging/);
     expect(quarantineViolation({ VERCEL_ENV: "preview", H2G_STAGING: "synthetic" })).toBeNull();

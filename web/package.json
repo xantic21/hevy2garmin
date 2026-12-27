@@ -6,7 +6,7 @@
     "dev": "next dev --port 8096",
     "verify:engine": "node scripts/verify-engine.mjs",
     "prebuild": "node scripts/verify-engine.mjs",
-    "build": "next build",
+    "build": "node scripts/go-deploy.mjs build && next build",
     "start": "next start --port 8096",
     "lint": "eslint .",
     "pretest": "node scripts/verify-engine.mjs",

@@ -2,16 +2,20 @@
  * The deployment quarantine at RUNTIME (the build gate alone can be bypassed,
  * e.g. by `vercel build` without VERCEL_ENV followed by `vercel deploy
  * --prebuilt --prod`). Checked when the server starts (instrumentation.ts)
- * and on every request (proxy.ts). Edge-safe: no imports.
+ * and on every request (proxy.ts). Edge-safe: one JSON import.
  *
  *  - A Vercel PRODUCTION deployment runs only after the owner's go-live
  *    approval (gate G): H2G_PRODUCTION_CUTOVER=approved-by-owner. The same
  *    value lets the build run (scripts/vercel-ignore.mjs, next.config.ts).
+ *    And only as a build that found the owner's `GO Deploy <sha>` comment for its
+ *    own commit (scripts/go-deploy.mjs stamps lib/go-deploy-stamp.json).
  *    Production is strict in-place only: with H2G_SYNC_MODE or
  *    H2G_LEGACY_UPSTREAM_ACK set at all (any non-empty value) it does not serve.
  *  - A Vercel PREVIEW runs only as synthetic staging (H2G_STAGING=synthetic).
  *  - Synthetic staging refuses to run with any real-credential variable set.
  */
+
+import goStamp from "./go-deploy-stamp.json";
 
 type Env = Record<string, string | undefined>;
 
@@ -46,7 +50,7 @@ export const STAGING_FORBIDDEN_ENV = [
 export const STAGING_OWN_SECRETS = ["H2G_PASSWORD", "H2G_PASSWORD_HASH", "H2G_SECRET", "HEVY2GARMIN_SECRET", "CRON_SECRET"] as const;
 
 /** Why this process must not serve, or null. */
-export function quarantineViolation(env: Env = process.env): string | null {
+export function quarantineViolation(env: Env = process.env, approved: string | null = goStamp.commit): string | null {
   const vercelEnv = (env.VERCEL_ENV ?? "").trim();
   const staging = (env.H2G_STAGING ?? "").trim() === "synthetic";
   if (vercelEnv === "production") {
@@ -55,6 +59,9 @@ export function quarantineViolation(env: Env = process.env): string | null {
     if (legacy.length) return `a production deployment runs strict in-place only: unset ${legacy.join(", ")}`;
     if ((env.H2G_PRODUCTION_CUTOVER ?? "").trim() !== PRODUCTION_CUTOVER_ACK) {
       return "this deployment is quarantined: a production deployment needs the owner's go-live cutover (H2G_PRODUCTION_CUTOVER=approved-by-owner)";
+    }
+    if (!approved || (env.VERCEL_GIT_COMMIT_SHA ?? "") !== approved) {
+      return "this deployment is quarantined: its build did not find the owner's GO Deploy comment for its commit";
     }
   }
   if (vercelEnv === "preview" && !staging) return "a preview of this migration candidate runs only as synthetic staging (H2G_STAGING=synthetic)";
