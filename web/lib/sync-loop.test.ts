@@ -188,6 +188,19 @@ describe("stepLoop: strict answers", () => {
     expect(s.stop).toEqual({ kind: "passed_over", reason: null, passed: 2 });
   });
 
+  // Audit N37: one count must not hide the other.
+  it("keeps the workouts that need a person when others were passed over", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no unsynced finished workout", writes: 0, needPerson: 2 }, passedOver: [{ strict: { status: "pending", writes: 0 } }] })]);
+    expect(s.stop).toEqual({ kind: "passed_over", reason: null, passed: 1, needPerson: 2 });
+  });
+
+  it("keeps the engine's code of a refusal or a wait, and of nothing else (audit N33)", () => {
+    for (const [engine, code] of [["blocked", "busy"], ["pending", "no_activity"]] as const) {
+      expect(drive([strict("deferred", engine, { strict: { status: engine, code, reason: "x", writes: 0 } })]).stop).toEqual({ kind: engine, reason: "x", passed: 0, code });
+    }
+    expect(drive([strict("error", "failed", { strict: { status: "failed", code: "busy", reason: "x", writes: 0 } })]).stop).toEqual({ kind: "failed", reason: "x", passed: 0 });
+  });
+
   it("stops when a passed-over workout was written and needs review", () => {
     const s = drive([strict("synced", "synced", { passedOver: [{ strict: { status: "needs_review", reason: "read-back differs", writes: 1 } }] })]);
     expect([s.synced, s.done, s.stop?.kind, s.errorKind]).toEqual([1, true, "needs_review", "generic"]);

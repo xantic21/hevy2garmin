@@ -65,7 +65,8 @@ const en = {
   heading: "Strict in-place merge",
   unavailable: "Status is unavailable without a database. Nothing can be written to Garmin until it is.",
   protection: "Protection",
-  intro: "Hevy sets are written into the one activity your watch recorded, with a verified backup first and a full read-back after. Nothing is uploaded and nothing is deleted.",
+  // One paragraph each, so that no text is so long that a late font moves it by more than a line.
+  intro: ["Hevy sets are written into the one activity your watch recorded.", "A verified backup is taken first, and everything is read back afterwards.", "Nothing is uploaded and nothing is deleted."],
   writesStopped: "Writes stopped",
   writesBlocked: "Writes blocked",
   notReady: "Not ready",
@@ -229,7 +230,7 @@ const de: typeof en = {
   heading: "Strikter Modus",
   unavailable: "Ohne Datenbank ist der Status nicht verfügbar. Bis dahin kann nichts zu Garmin geschrieben werden.",
   protection: "Schutz",
-  intro: "Hevy-Sätze werden in die eine Aktivität geschrieben, die deine Uhr aufgezeichnet hat, mit einer geprüften Sicherung davor und vollständigem Zurücklesen danach. Nichts wird hochgeladen und nichts gelöscht.",
+  intro: ["Die Sätze aus Hevy kommen in die eine Aktivität, die deine Uhr aufgezeichnet hat.", "Vorher entsteht eine geprüfte Sicherung, danach wird alles zurückgelesen.", "Nichts wird hochgeladen, nichts gelöscht."],
   writesStopped: "Schreiben gestoppt",
   writesBlocked: "Schreiben blockiert",
   notReady: "Nicht bereit",

@@ -401,9 +401,13 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]) {
     white-space: normal;
     overflow-wrap: anywhere;
     position: relative;
-    padding-inline-end: 1.75em;
     /* The value stands in the middle of the 48 px box, on one line or on several. */
     align-items: center;
+  }
+  /* Room for the arrow, also where a class sets the padding (narrow windows, below). */
+  select,
+  select[class] {
+    padding-inline-end: 1.75em;
   }
   select::picker-icon {
     position: absolute;

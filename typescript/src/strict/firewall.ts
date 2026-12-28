@@ -1,6 +1,6 @@
 /**
  * Strict mode's network boundary: a default-deny firewall in front of every
- * request this process sends to Garmin.
+ * request this process sends to Garmin, and in front of every write to Hevy.
  *
  * Every Garmin call in this engine and in `garmin-auth` goes through the
  * global `fetch`, so wrapping it once at process start covers the sync engine,
@@ -10,7 +10,8 @@
  * boundary, not just UI or mergeOnly").
  *
  * Policy, decided per request BEFORE any byte leaves the process:
- *   - Non-Garmin hosts pass through untouched (Hevy, the database, GitHub).
+ *   - Hevy's API is only read: anything but a plain GET or HEAD is refused.
+ *   - Other hosts pass through untouched (the database, GitHub).
  *   - Garmin reads (GET/HEAD, no method override) pass.
  *   - The listed sign-in requests (SSO login and code check, DI token, OAuth
  *     exchange) pass: they change no activity. Nothing else on those hosts does.
@@ -81,6 +82,8 @@ const GARMIN_HOST = /(^|\.)garmin\.(com|cn)$/i;
  * the self-test fail with a DNS error, so no real request can ever leave.
  */
 export const FIREWALL_SELFTEST_HOST = "h2g-firewall-selftest.invalid";
+/** Hevy's API and every other host of that domain. The engine can edit a workout there; strict mode only reads. */
+const HEVY_HOST = /(^|\.)hevyapp\.com$/;
 const AUTH_HOSTS = /^(sso|diauth)\.garmin\.(com|cn)$/i;
 /** Every request the sign-in code sends that is not a read: exact host and path. */
 const AUTH_ENDPOINTS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -157,7 +160,8 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   // Default deny: a target that cannot be inspected cannot be shown to be harmless.
   if (!url) return { kind: "forbidden", reason: "request target is not inspectable" };
   const host = hostOf(url);
-  if (!GARMIN_HOST.test(host) && host !== FIREWALL_SELFTEST_HOST) return { kind: "not_garmin" };
+  const hevy = HEVY_HOST.test(host);
+  if (!hevy && !GARMIN_HOST.test(host) && host !== FIREWALL_SELFTEST_HOST) return { kind: "not_garmin" };
 
   const req = input && typeof input === "object" && "method" in (input as object) ? (input as Request) : null;
   const method = String(init?.method ?? req?.method ?? "GET").toUpperCase();
@@ -178,6 +182,7 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   const isPut = (method === "PUT" && (override == null || override === "PUT")) || (method === "POST" && override === "PUT");
   const effective = isPut ? "PUT" : (override ?? method);
 
+  if (hevy) return isRead ? { kind: "not_garmin" } : { kind: "forbidden", reason: "Hevy is only read in strict mode" };
   if (isRead) return AUTH_HOSTS.test(host) ? { kind: "auth" } : { kind: "read" };
   if (method === "POST" && override == null && AUTH_ENDPOINTS.some(([h, path]) => h.test(host) && url.pathname === path)) {
     return { kind: "auth" };
@@ -269,7 +274,8 @@ function block(input: unknown, init: RequestInit | undefined, reason: string): n
     });
     shared.recent.length = Math.min(shared.recent.length, 20);
   }
-  throw new StrictModeViolation(`Garmin request refused by strict mode firewall: ${reason}`);
+  const hevy = url !== null && HEVY_HOST.test(hostOf(url));
+  throw new StrictModeViolation(hevy ? `Hevy request refused by strict mode firewall: ${reason}` : `Garmin request refused by strict mode firewall: ${reason}`);
 }
 
 /** Wrap a fetch with the strict policy. The wrapped fetch is never called for a refused request. */

@@ -28,8 +28,8 @@ import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
 import { writesWaiting } from "./writes-waiting.mjs";
-import { selectsCentred, tablesReachable } from "./layout-checks.mjs";
-import { checkFixtures, checkLateFont, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
+import { selectsCentred, selectsClear, tablesReachable } from "./layout-checks.mjs";
+import { checkFixtures, checkLateFont, checkStates, checkText, matrix, REAL_WIDTHS, setText } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -243,7 +243,7 @@ async function textMatrix(browser, locale) {
   if (states.views) console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
   const late = await checkLateFont(browser, base, session, pages, locale);
-  console.log(late.found.length ? `FAIL  ${locale} late font: ${late.found.length} finding(s)` : `PASS  ${locale} late font: readable before it, no jump when it arrives (${late.views} views)`);
+  console.log(late.found.length ? `FAIL  ${locale} late font: ${late.found.length} finding(s)` : `PASS  ${locale} late font: readable before it, no jump when it arrives (${late.views} views, stand-in ${late.standIn})`);
   for (const line of late.found) console.log(`        ${line}`);
   report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
   console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
@@ -254,7 +254,7 @@ async function textMatrix(browser, locale) {
 const report = { target: base, at: new Date().toISOString(), axe: axeVersion(), results: {}, incomplete: {} };
 let failures = 0;
 let undecided = 0;
-const browser = await chromium.launch(process.env.H2G_A11Y_CHROMIUM ? { executablePath: process.env.H2G_A11Y_CHROMIUM } : {});
+const browser = await chromium.launch({ args: [REAL_WIDTHS], ...(process.env.H2G_A11Y_CHROMIUM ? { executablePath: process.env.H2G_A11Y_CHROMIUM } : {}) });
 try {
   for (const vp of viewports) {
     const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: vp.colorScheme ?? "light" });
@@ -285,6 +285,7 @@ try {
       const layout = async (id, help, nodes) => nodes.length && result.violations.push({ id, impact: "serious", wcag: true, help, nodes: nodes.slice(0, 8) });
       await layout("ui-columns-reachable", "No column is reached only by scrolling sideways", await tablesReachable(p));
       await layout("ui-select-centred", "A selection's value stands in the middle of its box", await selectsCentred(p));
+      await layout("ui-select-arrow", "A selection's value stands clear of its arrow", await selectsClear(p));
       return result;
     };
     await open(page, base, "/login", { waitUntil: "networkidle" });

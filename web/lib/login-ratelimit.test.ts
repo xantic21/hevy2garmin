@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { serverMessage } from "./i18n/server-messages";
 import {
   lockoutRemaining,
   claimAttempt,
@@ -201,9 +202,11 @@ describe("login-ratelimit", () => {
 
 describe("formatCooldown", () => {
   it("formats minutes and seconds", () => {
-    expect(formatCooldown(0)).toBe("0 sec");
-    expect(formatCooldown(45)).toBe("45 sec");
-    expect(formatCooldown(60)).toBe("1 min");
-    expect(formatCooldown(90)).toBe("1 min 30 sec");
+    expect(formatCooldown(0)).toBe("0\u00a0sec");
+    expect(formatCooldown(45)).toBe("45\u00a0sec");
+    expect(formatCooldown(60)).toBe("1\u00a0min");
+    expect(formatCooldown(90)).toBe("1\u00a0min 30\u00a0sec");
+    // A number never stands alone at the end of a line, in German either.
+    expect(serverMessage(`Too many attempts. Try again in ${formatCooldown(59)}.`, "de")).toBe("Zu viele Versuche. Versuche es in 59\u00a0s erneut.");
   });
 });

@@ -4,6 +4,8 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { dashboard } from "../lib/i18n/dashboard";
+import { settings } from "../lib/i18n/settings";
+import { setText } from "../scripts/ui-text/check.mjs";
 
 const PAGES = ["/dashboard", "/workouts", "/settings", "/setup"];
 /** The widest gap a page leaves between two of its blocks. */
@@ -119,4 +121,77 @@ test("focus ring, bar icons, spacing and language hold, and each fault is notice
     return language(page, "de");
   });
   await context.close();
+});
+
+/** The least distance between two words of the bottom bar that stand beside each other. */
+const MIN_WORD_GAP = 6;
+const barWordGaps = (page: Page): Promise<string[]> =>
+  page.evaluate((min) => {
+    const words = [...document.querySelectorAll("nav:last-of-type a > span[data-room]")].map((word) => {
+      const range = document.createRange();
+      range.selectNodeContents(word);
+      return { text: word.textContent, box: range.getBoundingClientRect() };
+    });
+    if (words.length < 5) return ["the bottom bar has no words"];
+    return words.slice(1).flatMap((word, i) => {
+      const gap = word.box.left - words[i].box.right;
+      return Math.abs(word.box.top - words[i].box.top) < 3 && gap < min ? [`"${words[i].text}" and "${word.text}" are ${gap.toFixed(1)} px apart`] : [];
+    });
+  }, MIN_WORD_GAP);
+
+test("the words of the bottom bar stand apart on every phone, and a missing gap is noticed (audit N38)", async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== "desktop", "the runs set their own window sizes");
+  test.setTimeout(120_000);
+  const found: string[] = [];
+  for (const locale of ["de-DE", "en-US"]) {
+    for (const wide of [false, true]) {
+      for (const percent of [100, 130, 200]) {
+        const context = await browser.newContext({ baseURL, locale, viewport: { width: 320, height: 844 } });
+        expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+        await context.addInitScript(setText, { percent, wide });
+        const page = await context.newPage();
+        await page.goto("/dashboard", { waitUntil: "networkidle" });
+        for (const width of [320, 360, 384, 412]) {
+          await page.setViewportSize({ width, height: 844 });
+          found.push(...(await barWordGaps(page)).map((f) => `${locale} ${width}@${percent}${wide ? " wide" : ""}: ${f}`));
+        }
+        if (locale === "en-US" && !wide && percent === 100) {
+          await page.setViewportSize({ width: 320, height: 844 });
+          await page.addStyleTag({ content: "nav { justify-content: center !important; column-gap: 0 !important } nav a { flex: none !important; min-width: 0 !important; padding-inline: 0 !important } nav a > span:first-child { width: 20px !important }" });
+          expect(await barWordGaps(page), "the planted fault").not.toEqual([]);
+        }
+        await context.close();
+      }
+    }
+  }
+  expect(found).toEqual([]);
+});
+
+test("number fields have digits of one width, and Advanced says whether it is open (audit N37)", async ({ page }) => {
+  expect((await page.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+  await page.goto("/settings", { waitUntil: "networkidle" });
+  const advanced = page.getByRole("button", { name: settings.en.advanced });
+  await expect(advanced).toHaveAttribute("aria-expanded", "false");
+  await advanced.click();
+  await expect(advanced).toHaveAttribute("aria-expanded", "true");
+  const fields = page.locator("input[type=number]");
+  expect(await fields.count()).toBeGreaterThan(3);
+  // Measured in the font and with the settings of each field: "1111" is as wide as "0000".
+  const widths = await fields.evaluateAll((inputs) =>
+    inputs.map((input) => {
+      const style = getComputedStyle(input);
+      const probe = document.createElement("span");
+      Object.assign(probe.style, { position: "absolute", whiteSpace: "pre", font: style.font, fontVariantNumeric: style.fontVariantNumeric });
+      document.body.append(probe);
+      const [ones, zeros] = ["1111", "0000"].map((text) => ((probe.textContent = text), probe.getBoundingClientRect().width));
+      probe.style.fontVariantNumeric = "normal";
+      probe.textContent = "1111";
+      const plain = probe.getBoundingClientRect().width;
+      probe.remove();
+      return { id: input.id, even: ones > 0 && Math.abs(ones - zeros) < 0.1, control: Math.abs(plain - zeros) > 1 };
+    }),
+  );
+  expect(widths).toEqual(widths.map(({ id }) => ({ id, even: true, control: true })));
+  await advanced.click();
+  await expect(advanced).toHaveAttribute("aria-expanded", "false");
 });

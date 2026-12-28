@@ -71,6 +71,9 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
   // Strict mode: "Sync now" confirms the previewed workout and plan, nothing else.
   const previewed = strict && result?.status === "dry_run" && result.workout?.hevy_id && result.planSha256 ? { hevyId: result.workout.hevy_id, planSha256: result.planSha256 } : null;
 
+  // After a refused confirm "Preview" looks at the same workout again, not at the next one (audit N33).
+  const refused = strict && result && !result.dryRun && result.strict?.code ? result.workout?.hevy_id : undefined;
+
   const needPerson = result?.strict?.status === "none" ? result.strict.needPerson ?? 0 : 0;
   const line = needPerson
     ? { text: `${t.loopStop.passed_over} ${t.needPerson(needPerson, num(needPerson))}`, detail: null }
@@ -80,7 +83,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
     setBusy(live ? "live" : "preview");
     setError(null);
     try {
-      const url = live && strict && previewed ? `/api/sync/${encodeURIComponent(previewed.hevyId)}?live=1` : `/api/sync-one${live ? "?live=1" : ""}`;
+      const target = live ? previewed?.hevyId : refused;
+      const url = `${target ? `/api/sync/${encodeURIComponent(target)}` : "/api/sync-one"}${live ? "?live=1" : ""}`;
       const res = await fetch(withBasePath(url), {
         method: "POST",
         headers: { "Content-Type": "application/json" },

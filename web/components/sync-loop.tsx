@@ -16,6 +16,7 @@ import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
 import { formatDisplayNumber } from "@/lib/language";
 import { serverMessage } from "@/lib/i18n/server-messages";
+import { stoppedLine } from "@/lib/strict-preview";
 
 /**
  * Live "Sync all" for the dashboard — ports the Python syncNow() loop. Clicking
@@ -113,6 +114,7 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
   }
 
   const pct = loopPercent(state);
+  const why = stoppedLine(state.stop?.code);
   const onGarmin = state.total > 0 ? state.total - state.remaining : state.synced;
 
   return (
@@ -182,7 +184,7 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
           </div>
           {state.done && state.stop && (
             <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
-              {t.loopStop[state.stop.kind]}
+              {why ? serverMessage(why, language) : t.loopStop[state.stop.kind]}
               {state.stop.passed > 0 && ` ${t.loopPassedOver(state.stop.passed, num(state.stop.passed))}`}
               {!!state.stop.needPerson && ` ${t.needPerson(state.stop.needPerson, num(state.stop.needPerson))}`}
             </p>

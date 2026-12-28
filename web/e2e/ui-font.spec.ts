@@ -32,32 +32,27 @@ for (const percent of [100, 150, 200]) {
   test(`text is readable before a late font and does not jump when it arrives, at ${percent} %`, async ({ page }) => {
     test.setTimeout(60_000);
     await page.addInitScript(setText, { percent, wide: false });
-    for (const path of PAGES) expect(await lateFont(page, path), path).toEqual([]);
+    for (const path of PAGES) expect((await lateFont(page, path)).found, path).toEqual([]);
   });
 }
 
-test("a stand-in of another width, and one that hides the text, are noticed", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
-  await page.addInitScript(setText, { percent: 200, wide: false });
-  await page.addInitScript(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      const style = document.createElement("style");
-      style.textContent = ':root { --xf-font: Inter, "DejaVu Sans Mono", monospace !important }';
-      document.head.append(style);
-    });
+for (const [fault, css, finding] of [
+  ["a stand-in of another width", ':root { --xf-font: Inter, "DejaVu Sans Mono", monospace !important }', /goes from|shifts by/],
+  ["labels of the bars without their room", "[data-room] { min-width: 0 !important }", /^the bar's "/],
+  ["text that waits for the font", "h1 { color: transparent !important }", /^no text before the font$/],
+] as const) {
+  test(`${fault}: noticed`, async ({ page }) => {
+    await page.addInitScript((text) => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = text;
+        document.head.append(style);
+      });
+    }, css);
+    const { found } = await lateFont(page, "/settings");
+    expect(found.filter((f) => finding.test(f)).length, found.join("; ")).toBeGreaterThan(0);
   });
-  const wide = await lateFont(page, "/settings");
-  expect(wide.filter((f) => /goes from|shifts by/.test(f)).length, wide.join("; ")).toBeGreaterThan(0);
-
-  await page.addInitScript(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      const style = document.createElement("style");
-      style.textContent = "h1 { color: transparent !important }";
-      document.head.append(style);
-    });
-  });
-  expect(await lateFont(page, "/settings")).toContain("no text before the font");
-});
+}
 
 test("a missing font file is noticed, and the text stays readable", async ({ page }) => {
   await page.route(FONT_REQUEST, (route) => route.abort());

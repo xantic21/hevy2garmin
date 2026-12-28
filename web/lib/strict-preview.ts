@@ -11,6 +11,8 @@
  * runs in strict mode passes `strict: true`, so an answer without the `strict`
  * field (an error page, a non-JSON body) is a refusal, not "legacy".
  */
+import type { StrictReasonCode } from "hevy2garmin";
+
 export interface StrictPlanView {
   activityId?: unknown;
   activeSets?: unknown;
@@ -23,7 +25,7 @@ export interface StrictPlanView {
 export interface PreviewLike {
   planSha256?: unknown;
   error?: unknown;
-  strict?: { status?: unknown; reason?: unknown; garminUnavailable?: unknown; activityId?: unknown; needPerson?: number; plan?: StrictPlanView | null } | null;
+  strict?: { status?: unknown; reason?: unknown; code?: unknown; activityId?: unknown; needPerson?: number; plan?: StrictPlanView | null } | null;
 }
 
 export type Confirmable = { planSha256: string } | { refusal: string } | { legacy: true };
@@ -31,14 +33,43 @@ export type Confirmable = { planSha256: string } | { refusal: string } | { legac
 const PLAN_SHA256 = /^[0-9a-f]{64}$/;
 
 const STATUS_TEXT: Record<string, string> = {
-  pending: "the watch activity is not there yet",
+  pending: "it has to wait",
   needs_review: "this workout needs a person",
   already_synced: "already merged and verified",
   none: "nothing to merge",
-  blocked: "live writes are blocked right now",
+  blocked: "it was refused",
   failed: "the merge failed",
   uncertain: "the result of the write is unknown",
 };
+
+/**
+ * Why a run was refused or waits, by the engine's code: what is so, and what
+ * comes next (audit N33). The Record makes a new code a compile error here.
+ */
+const CODE_TEXT: Record<StrictReasonCode, string> = {
+  stopped: "all writes are stopped; lift the stop first",
+  server_stop: "writing is switched off on this server",
+  open_write: "an earlier write is not verified yet; check it first",
+  not_released: "this sync is still locked; the details name the open step",
+  not_ready: "the database is not ready for writing; the details say what is missing",
+  preview_needed: "it needs a preview first; preview the workout, then confirm it",
+  plan_changed: "something changed after the preview, so nothing was written; preview the workout again",
+  busy: "another run may still be working on this workout; try again in a few minutes",
+  changed_meanwhile: "the workout or its activity changed during the sync, so nothing was written; try again",
+  legacy_pending: "an old upload of this workout is still open and is never sent from here; check in Garmin Connect whether its activity exists",
+  partly_written: "the sets are on Garmin and verified, the name and description are not; preview the workout again and confirm it",
+  not_recorded: "it is on Garmin and verified, but not recorded here yet; preview the workout again and confirm it",
+  not_finished: "the Hevy workout has not finished yet",
+  no_activity: "the watch activity is not there yet",
+  garmin_unreadable: "Garmin could not be read; try again later",
+};
+const isCode = (code: unknown): code is StrictReasonCode => typeof code === "string" && Object.hasOwn(CODE_TEXT, code);
+
+/** Something was written, so "Not merged" or "Stopped" alone would be wrong. */
+const LEAD: Partial<Record<StrictReasonCode, string>> = { partly_written: "Partly merged", not_recorded: "Merged, not finished" };
+
+/** Why the sync loop ended, as a sentence; null when the answer has no code. */
+export const stoppedLine = (code: unknown): string | null => (isCode(code) ? `${LEAD[code] ?? "Stopped"}: ${CODE_TEXT[code]}.` : null);
 
 const errorOf = (p: PreviewLike | null | undefined): string | null => (typeof p?.error === "string" && p.error.trim() ? p.error.trim() : null);
 
@@ -61,7 +92,7 @@ export interface StrictLine {
 }
 
 function notDone(strict: NonNullable<PreviewLike["strict"]>, say: (why: string) => string): StrictLine {
-  const why = strict.garminUnavailable ? "Garmin could not be read" : STATUS_TEXT[String(strict.status)] ?? "nothing to merge";
+  const why = isCode(strict.code) ? CODE_TEXT[strict.code] : STATUS_TEXT[String(strict.status)] ?? "nothing to merge";
   return { text: say(why), detail: typeof strict.reason === "string" && strict.reason.trim() ? strict.reason : null };
 }
 
@@ -84,5 +115,6 @@ export function previewLine(p: PreviewLike | null | undefined): StrictLine | nul
 export function outcomeLine(p: PreviewLike | null | undefined): StrictLine | null {
   if (!p || !p.strict) return null;
   if (p.strict.status === "synced") return { text: `Merged and verified into Garmin activity ${String(p.strict.activityId ?? "?")}.`, detail: null };
-  return notDone(p.strict, (why) => `Not merged: ${why}.`);
+  const lead = (isCode(p.strict.code) && LEAD[p.strict.code]) || "Not merged";
+  return notDone(p.strict, (why) => `${lead}: ${why}.`);
 }

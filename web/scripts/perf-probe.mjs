@@ -22,6 +22,7 @@
 import { writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
+import { REAL_WIDTHS } from "./ui-text/check.mjs";
 
 const base = (process.env.H2G_PERF_URL ?? "").replace(/\/+$/, "");
 const password = process.env.H2G_PERF_PASSWORD ?? "";
@@ -42,7 +43,7 @@ const round = (x) => Math.round(x);
 
 const report = { target: base, at: new Date().toISOString(), runs, limits: LIMIT, pages: {} };
 let misses = 0;
-const browser = await chromium.launch(process.env.H2G_PERF_CHROMIUM ? { executablePath: process.env.H2G_PERF_CHROMIUM } : {});
+const browser = await chromium.launch({ args: [REAL_WIDTHS], ...(process.env.H2G_PERF_CHROMIUM ? { executablePath: process.env.H2G_PERF_CHROMIUM } : {}) });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();

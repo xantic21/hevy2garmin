@@ -465,6 +465,9 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(result.reason).toBeTruthy(); // the clean end names a reason, which must not read as unfinished
       expect([state.done, state.stop, state.message]).toEqual([true, null, "All caught up."]);
       expect(preview).toBe(dashboard.en.nothingToSync);
+      // Nor does the list on Workouts count the merged one as needing a person (audit N37).
+      expect((await strictStatus(sql)).bindings).toMatchObject({ verified: 1 });
+      expect(await strictNeedPerson(sql)).toBe(0);
     });
 
     it.each(["refused by Garmin", "undone"])("a workout %s is not \"all caught up\": both name it", async (how) => {

@@ -207,6 +207,67 @@ describe("one workout: plain words, the engine's text folded, and the page read 
   });
 });
 
+describe("a confirm that is refused because the plan changed (audit N33)", () => {
+  const RAW = "the plan differs from the previewed one";
+  const PLAN = "b".repeat(64);
+  const plan = { status: "dry_run", dryRun: true, planSha256: PLAN, workout: { hevy_id: "syn-1", title: "Push" }, strict: { status: "dry_run", activityId: 1, plan: { activeSets: 1 } } };
+  // The refusal carries the NEW plan's hash; it was never shown, so it must not be confirmable.
+  const refused = { status: "deferred", dryRun: false, planSha256: "c".repeat(64), workout: plan.workout, strict: { status: "blocked", code: "plan_changed", reason: RAW } };
+
+  it("the row on Workouts says so, and the next Sync previews again before it can be confirmed", async () => {
+    const draw = () => render(CandidateRow, { c: { hevy_id: "syn-1", title: "Push", start_time: null }, timeZone: null });
+    answer = plan;
+    await press(draw(), strict.en.sync);
+    answer = refused;
+    await press(draw(), strict.en.confirm);
+    expect(calls.at(-1)).toEqual({ path: "/api/sync/syn-1?live=1", body: { live: 1, planSha256: PLAN } });
+    expect(main(draw())).toContain("Not merged: something changed after the preview, so nothing was written; preview the workout again.");
+    expect(main(draw())).not.toContain("blocked");
+    expect(folded(draw())).toContain(RAW);
+    expect(button(draw(), strict.en.confirm)).toBeUndefined();
+
+    answer = { ...plan, planSha256: "d".repeat(64) };
+    const before = calls.length;
+    await press(draw(), strict.en.sync);
+    expect(calls.slice(before)).toEqual([{ path: "/api/sync/syn-1", body: {} }]);
+    await press(draw(), strict.en.confirm);
+    expect(calls.at(-1)).toEqual({ path: "/api/sync/syn-1?live=1", body: { live: 1, planSha256: "d".repeat(64) } });
+  });
+
+  it("the single sync says so and previews the same workout again, then the next one", async () => {
+    const draw = () => render(SyncPanel, { ready: true, strict: true });
+    answer = plan;
+    await press(draw(), dashboard.en.preview);
+    expect(calls.at(-1)!.path).toBe("/api/sync-one");
+    await press(draw(), dashboard.en.syncNow);
+    answer = refused;
+    await press(draw(), dashboard.en.confirmMerge);
+    expect(main(draw())).toContain("Not merged: something changed after the preview, so nothing was written; preview the workout again.");
+    expect(button(draw(), dashboard.en.syncNow)!.props.disabled).toBe(true);
+    answer = plan;
+    await press(draw(), dashboard.en.preview);
+    expect(calls.at(-1)).toEqual({ path: "/api/sync/syn-1", body: {} });
+    await press(draw(), dashboard.en.preview);
+    expect(calls.at(-1)!.path).toBe("/api/sync-one");
+  });
+
+  it("the loop names the reason too", async () => {
+    answer = { status: "deferred", workout: plan.workout, strict: { status: "blocked", code: "busy", reason: RAW, writes: 0 } };
+    const draw = () => render(SyncLoop, { ready: true, strict: true });
+    await press(draw(), dashboard.en.syncAllNow);
+    await press(draw(), dashboard.en.start);
+    expect(main(draw())).toContain("Stopped: another run may still be working on this workout; try again in a few minutes.");
+    expect(main(draw())).not.toContain(dashboard.en.loopStop.blocked);
+  });
+
+  it.each([["claimed", 1], ["needs_review", 0]])("the strict panel and Preview and Sync for a workout that is %s: %i", (state, rows) => {
+    const entry = { hevyId: "syn-1", activityId: 1, state: "claimed", title: "Push", startTime: null, updatedAt: "2026-03-10T10:00:00Z", lastError: null };
+    const tree = render(StrictPanel, { initial: { ...status, bindings: { [state]: 1 }, reviewBindings: [{ ...entry, state }] }, connected: true });
+    expect(text(tree)).toContain(strict.en.needPerson);
+    expect(all(tree).filter((el) => el.type === CandidateRow).map((el) => el.props.c)).toEqual(Array(rows).fill({ hevy_id: "syn-1", title: "Push", start_time: null }));
+  });
+});
+
 describe("after a run that stopped itself the page is read again (audit N27)", () => {
   it.each([["live sync", SyncLoop, dashboard.en.syncAllNow, dashboard.en.start], ["batch sync", BatchSync, dashboard.en.syncAll, dashboard.en.confirmSyncAll]] as const)("%s", async (_name, component, start, confirm) => {
     answer = { status: "failed", strict: { status: "failed", reason: "x" }, mode: "inline", runs: [{ status: "failed" }] };
@@ -238,6 +299,13 @@ describe("a workout that needs a person is never \"everything is done\" (audit N
     await press(loop(), dashboard.en.syncAllNow);
     await press(loop(), dashboard.en.start);
     expect(main(loop())).toContain(left);
+    // Also beside workouts that were passed over (audit N37).
+    state.slots = [];
+    answer = { ...none, passedOver: [{ strict: { status: "pending", writes: 0 } }] };
+    await press(loop(), dashboard.en.syncAllNow);
+    await press(loop(), dashboard.en.start);
+    expect(main(loop())).toContain(dashboard.en.loopPassedOver(1, "1"));
+    expect(main(loop())).toContain(dashboard.en.needPerson(2, "2"));
 
     state.slots = [];
     const batch = () => render(BatchSync, { ready: true, strict: true });

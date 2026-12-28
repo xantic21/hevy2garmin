@@ -23,6 +23,33 @@ const NAV_ITEMS = [
 const IN_SETTINGS: readonly string[] = ["/mappings", "/setup"];
 const PHONE_ITEMS = NAV_ITEMS.filter((item) => !IN_SETTINGS.includes(item.href));
 
+/**
+ * The room of each label in em: what it needs in Inter and in the fonts that stand in for it until its
+ * file is there, whichever is widest, in bold. The bars then wrap in the same places before and after;
+ * a label that grew by one pixel pushed "Log out" into a second row, and the whole page down.
+ */
+export const LABEL_ROOM: Record<string, number> = {
+  hevy2garmin: 6.2,
+  Dashboard: 5.35, "Übersicht": 4.85,
+  Workouts: 4.75, Training: 4.05,
+  Routines: 4.35, Routinen: 4.4,
+  Mappings: 4.9, Zuordnungen: 6.65,
+  History: 3.6, Verlauf: 3.6,
+  Settings: 4.15, Optionen: 4.55, Mehr: 2.6,
+  Setup: 2.95, Einrichtung: 5.7,
+  Strict: 2.75, Strikt: 2.75,
+  "Strict in-place": 7, "Strikter Modus": 7.3,
+  "Log out": 3.75, Abmelden: 5.05,
+};
+
+function Label({ text, className = "", hidden }: { text: string; className?: string; hidden?: true }) {
+  return (
+    <span data-room="" aria-hidden={hidden} className={`text-center ${className}`.trim()} style={{ minWidth: `${LABEL_ROOM[text]}em` }}>
+      {text}
+    </span>
+  );
+}
+
 function NavIcon({ d }: { d: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -71,7 +98,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         <div className="flex flex-wrap items-center gap-3">
           <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-bold tracking-tight text-text">
             <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
-            <span>hevy2garmin</span>
+            <Label text="hevy2garmin" />
           </IntentLink>
           {strictMode && (
             <span
@@ -79,7 +106,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-teal" />
-              {t.strictPill}
+              <Label text={t.strictPill} />
             </span>
           )}
         </div>
@@ -95,7 +122,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
                   : "text-text-secondary hover:text-text hover:bg-surface-hover"
               }`}
             >
-              {t[label]}
+              <Label text={t[label]} />
             </IntentLink>
           ))}
           {authEnabled && (
@@ -105,7 +132,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               disabled={loggingOut}
               className="oui-button oui-button-text lg:ml-2"
             >
-              {loggingOut ? t.loggingOut : t.logOut}
+              {loggingOut ? t.loggingOut : <Label text={t.logOut} />}
             </button>
           )}
         </div>
@@ -118,7 +145,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-bold tracking-tight text-text">
             <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
-            <span>hevy2garmin</span>
+            <Label text="hevy2garmin" />
           </IntentLink>
           {strictMode && (
             <span
@@ -126,7 +153,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               title={t.strictTitle}
             >
               <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-teal" />
-              <span aria-hidden="true">{t.strictShort}</span>
+              <Label hidden text={t.strictShort} />
               {/* Audit H-22: a screen reader gets the whole words, never a split one. */}
               <span className="sr-only">{t.strictPill}</span>
             </span>
@@ -139,7 +166,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             disabled={loggingOut}
             className="oui-button oui-button-text"
           >
-            {loggingOut ? t.loggingOut : t.logOut}
+            {loggingOut ? t.loggingOut : <Label text={t.logOut} />}
           </button>
         )}
       </header>
@@ -151,7 +178,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       <nav
         ref={bottom}
         aria-label={t.navMain}
-        className={`group tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pt-[1px] low:pb-[max(1px,env(safe-area-inset-bottom))]`}
+        className={`group tall-md:hidden ${bottomStays ? "fixed bottom-0 left-0 right-0 z-50" : ""} flex flex-wrap items-stretch justify-around gap-x-1.5 bg-surface border-t border-border-subtle px-0.5 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] low:pt-[1px] low:pb-[max(1px,env(safe-area-inset-bottom))]`}
       >
         {PHONE_ITEMS.map(({ href, label, icon }) => (
           <IntentLink
@@ -164,10 +191,10 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
             }`}
           >
-            <span className={`flex h-8 w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] low:max-[479px]:hidden group-data-compact:h-[32px] group-data-compact:w-[32px] group-data-compact:max-[479px]:hidden ${isActiveOnPhone(href) ? "bg-teal-bg text-on-teal-bg" : ""}`}>
+            <span className={`flex h-8 w-12 min-[340px]:w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] low:max-[479px]:hidden group-data-compact:h-[32px] group-data-compact:w-[32px] group-data-compact:max-[479px]:hidden ${isActiveOnPhone(href) ? "bg-teal-bg text-on-teal-bg" : ""}`}>
               <NavIcon d={icon} />
             </span>
-            <span className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`}>{t[label === "settings" ? "settingsPhone" : label]}</span>
+            <Label text={t[label === "settings" ? "settingsPhone" : label]} className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`} />
           </IntentLink>
         ))}
       </nav>

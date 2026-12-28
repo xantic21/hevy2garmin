@@ -16,6 +16,7 @@ import { useCallback, useState, useEffect, useRef } from "react";
 import { EngineReason, TechnicalDetails } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { useRouter } from "next/navigation";
+import { CandidateRow } from "@/components/candidates-list";
 import { useDialog } from "@/components/use-dialog";
 import { useLanguage } from "@/components/language-provider";
 import { formatDate } from "@/lib/format-date";
@@ -319,10 +320,12 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
     <section aria-labelledby="strict-heading" className="oui-card mb-6 flex flex-col gap-5 tabular-nums">
       {dialog}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="flex-1 basis-[20rem]">
           <span className="t-eyebrow">{t.protection}</span>
           <h2 id="strict-heading" className="t-headline mt-1 text-text">{t.heading}</h2>
-          <p className="mt-1 max-w-[62ch] text-sm text-text-secondary">{t.intro}</p>
+          <div className="mt-1 flex max-w-[62ch] flex-col gap-1 text-sm text-text-secondary">
+            {t.intro.map((line) => <p key={line}>{line}</p>)}
+          </div>
         </div>
         <span
           role="status"
@@ -400,17 +403,27 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
         <div className="flex flex-col gap-2">
           <h3 className="t-title text-text">{t.needPerson}</h3>
           <ul className="oui-group">
-            {status.reviewBindings.map((b) => (
-              <li key={b.hevyId} className="px-4 py-3">
-                <p className="text-sm font-semibold text-text">
-                  {heading(b)}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
-                </p>
-                <TechnicalDetails label={t.details}>
-                  {t.workoutLabel} {b.hevyId}&nbsp;· {t.activityLower} <GarminLink id={b.activityId} />
-                  {b.lastError && <span className="mt-0.5 block" data-outside-text>{withDates(serverMessage(b.lastError, language))}</span>}
-                </TechnicalDetails>
-              </li>
-            ))}
+            {status.reviewBindings.map((b) => {
+              const entry = (
+                <>
+                  <p className="text-sm font-semibold text-text">
+                    {heading(b)}&nbsp;· {b.state === "claimed" ? t.unfinished : t.needsReview}
+                  </p>
+                  <TechnicalDetails label={t.details}>
+                    {t.workoutLabel} {b.hevyId}&nbsp;· {t.activityLower} <GarminLink id={b.activityId} />
+                    {b.lastError && <span className="mt-0.5 block" data-outside-text>{withDates(serverMessage(b.lastError, language))}</span>}
+                  </TechnicalDetails>
+                </>
+              );
+              // An unfinished one is no longer in the "To sync" list: a manual sync, previewed and confirmed, ends it (audit N33).
+              return b.state === "claimed" ? (
+                <CandidateRow key={b.hevyId} c={{ hevy_id: b.hevyId, title: b.title ?? null, start_time: b.startTime ?? null }} timeZone={timeZone}>
+                  {entry}
+                </CandidateRow>
+              ) : (
+                <li key={b.hevyId} className="px-4 py-3">{entry}</li>
+              );
+            })}
           </ul>
         </div>
       )}
