@@ -143,12 +143,20 @@ export default async function HistoryPage() {
 
   return (
     <main className="oui-page max-w-5xl">
-      <header className="mb-6">
+      <header className="@container mb-6">
         <h1 className="oui-title">{t.historyTitle}</h1>
+        {/* On a phone one statement a line, for the reason given at the list below. */}
         <p className="mt-1 text-sm text-text-secondary">
-          {t.resolved(data.total)}
-          {!!data.restored && <span>&nbsp;· {t.restoredCount(data.restored)}</span>}
-          {data.total + (data.restored ?? 0) > LIMIT && <span>&nbsp;· {t.showingRecent(LIMIT)}</span>}
+          {[
+            t.resolved(data.total),
+            data.restored ? t.restoredCount(data.restored) : "",
+            data.total + (data.restored ?? 0) > LIMIT ? t.showingRecent(LIMIT) : "",
+          ].filter(Boolean).map((text, i) => (
+            <span key={text} className="block @[36rem]:inline">
+              {i > 0 && <span className="hidden @[36rem]:inline">&nbsp;· </span>}
+              {text}
+            </span>
+          ))}
         </p>
       </header>
 
@@ -199,10 +207,10 @@ export default async function HistoryPage() {
                 {formatDate(r.synced_at, data.timeZone, "dateTimeYear", "—", language)}
                 <ResyncedNote at={r.resynced_at} timeZone={data.timeZone} language={language} />
               </div>
-              {/* The ID has a line of its own: next to the others it fits or not by a few pixels, and the list would jump when the font arrives. */}
-              <dl className="mt-1 flex flex-wrap gap-x-4">
+              {/* One value a line on a phone: side by side they fit or not by a few pixels, and the list would jump when the font arrives. */}
+              <dl className="mt-1 flex flex-col gap-x-4 @[36rem]:flex-row">
                 {([[t.colCalories, r.calories], [t.colAvgHr, r.avg_hr], [t.colGarminId, r.garmin_activity_id]] as const).map(([name, value]) => (
-                  <div key={name} className="flex flex-wrap gap-x-[0.3em] last:basis-full">
+                  <div key={name} className="flex flex-wrap gap-x-[0.3em]">
                     <dt className="whitespace-nowrap text-text-muted">{name}</dt>
                     <dd className="tabular-nums text-text-secondary">{value ?? "—"}</dd>
                   </div>

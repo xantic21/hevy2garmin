@@ -116,6 +116,13 @@ export function setText({ percent, wide }) {
   });
 }
 
+/**
+ * For a browser that measures how text moves: Chrome's headless shell rounds every letter to whole
+ * pixels unless told otherwise, and the stand-in is then up to 12 % off the width of Inter. With the
+ * widths of a real browser it is within 1.3 %.
+ */
+export const REAL_WIDTHS = "--font-render-hinting=none";
+
 /** The font file as the page asks for it. */
 export const FONT_REQUEST = "**/_next/static/media/*.woff2";
 
@@ -151,11 +158,31 @@ const textLines = (page) =>
     return out;
   });
 
+/** The labels that keep their width whatever the font (components/nav-bar.tsx). */
+const labelRooms = (page) =>
+  page.evaluate(() => [...document.querySelectorAll("[data-room]")].map((e) => ({ text: e.textContent, width: e.getBoundingClientRect().width })));
+
+/**
+ * What moved too much between two states of a page: a text that gains or loses more than one line, a
+ * page that shifts by 0.1 or more (portfolio rule T-3), and a label of the bars that changes at all,
+ * because one pixel more gives a bar a second row on every page.
+ * @typedef {{ texts: {text: string, lines: number}[], rooms: {text: string, width: number}[] }} Layout
+ * @param {Layout} before @param {Layout} after @param {number} shift
+ * @returns {string[]}
+ */
+export function moved(before, after, shift) {
+  const found = [];
+  after.rooms.forEach(({ text, width }, i) => Math.abs(width - before.rooms[i].width) > 0.2 && found.push(`the bar's "${text}" goes from ${before.rooms[i].width.toFixed(1)} to ${width.toFixed(1)} px`));
+  if (after.texts.length !== before.texts.length) found.push(`${before.texts.length} texts before the font, ${after.texts.length} after it`);
+  else after.texts.forEach((t, i) => Math.abs(t.lines - before.texts[i].lines) > 1 && found.push(`"${t.text}" goes from ${before.texts[i].lines} to ${t.lines} lines`));
+  if (!(shift < 0.1)) found.push(`the page shifts by ${shift.toFixed(3)}`);
+  return found;
+}
+
 /**
  * A slow line: the font file is held back until the page stands. The text has to be readable by then,
- * and when the file arrives no text gains or loses more than one line and the page shifts by less
- * than 0.1 (portfolio rule T-3).
- * @returns {Promise<string[]>} the findings
+ * and when the file arrives nothing moves more than moved() allows. The browser needs REAL_WIDTHS.
+ * @returns {Promise<{found: string[], standIn: string}>} the findings, and the installed font that stood in
  */
 export async function lateFont(page, url) {
   let release = () => {};
@@ -175,23 +202,22 @@ export async function lateFont(page, url) {
       await page.waitForTimeout(150);
       quiet = open.size ? 0 : quiet + 1;
     }
-    const before = await textLines(page);
+    const before = { texts: await textLines(page), rooms: await labelRooms(page) };
     const found = [];
     if (await page.evaluate(() => [...document.fonts].some((f) => f.family === "Inter" && f.status === "loaded"))) found.push("the font was not held back");
-    if (!before.length || !(await headingDrawn(page))) found.push("no text before the font");
+    if (!before.texts.length || !(await headingDrawn(page))) found.push("no text before the font");
     await page.evaluate(() => {
       globalThis.fontShift = 0;
       new PerformanceObserver((list) => list.getEntries().forEach((e) => (globalThis.fontShift += e.value))).observe({ type: "layout-shift" });
     });
+    const standIn = await page.evaluate(() => [...new Set([...document.fonts].filter((f) => / fallback /.test(f.family) && f.status === "loaded").map((f) => f.family.replace(/^.* fallback |"/g, "")))].join(", "));
+    if (!standIn) found.push("no stand-in font: this machine has none of those that inter.css names");
     release();
     await page.evaluate(() => document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))));
     await page.waitForTimeout(200);
-    const after = await textLines(page);
-    if (after.length !== before.length) found.push(`${before.length} texts before the font, ${after.length} after it`);
-    else after.forEach((t, i) => Math.abs(t.lines - before[i].lines) > 1 && found.push(`"${t.text}" goes from ${before[i].lines} to ${t.lines} lines`));
-    const shift = await page.evaluate(() => globalThis.fontShift);
-    if (shift >= 0.1) found.push(`the page shifts by ${shift.toFixed(3)}`);
-    return found;
+    const after = { texts: await textLines(page), rooms: await labelRooms(page) };
+    found.push(...moved(before, after, await page.evaluate(() => globalThis.fontShift)));
+    return { found, standIn };
   } finally {
     release();
     page.off("request", start).off("requestfinished", end).off("requestfailed", end);
@@ -199,10 +225,13 @@ export async function lateFont(page, url) {
   }
 }
 
-/** lateFont on every page at each text size, on a phone and a desktop. */
+/** The narrow windows first: there a line more costs the most. */
+export const LATE_WIDTHS = [320, 360, 375, 412, 1280];
+
+/** lateFont on every page at each text size, on phones and a desktop. */
 export async function checkLateFont(browser, base, session, pages, locale) {
-  const found = [];
-  const jobs = [360, 412, 1280].flatMap((width) => [100, 150, 200].map((percent) => ({ width, percent })));
+  const found = [], standIns = new Set();
+  const jobs = LATE_WIDTHS.flatMap((width) => [100, 150, 200].map((percent) => ({ width, percent })));
   const views = jobs.length * pages.length;
   const worker = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
@@ -212,14 +241,16 @@ export async function checkLateFont(browser, base, session, pages, locale) {
       for (const path of pages) {
         // A page of its own: the browser keeps a font that it has once.
         const page = await context.newPage();
-        found.push(...(await lateFont(page, `${base}${path}`)).map((f) => `${width}@${percent} ${path}: ${f}`));
+        const late = await lateFont(page, `${base}${path}`);
+        found.push(...late.found.map((f) => `${width}@${percent} ${path}: ${f}`));
+        if (late.standIn) standIns.add(late.standIn);
         await page.close();
       }
       await context.close();
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
-  return { found: found.sort(), views };
+  return { found: found.sort(), views, standIn: [...standIns].join(", ") };
 }
 
 /** What the server does to every request the page sends. */

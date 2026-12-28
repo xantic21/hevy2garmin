@@ -41,6 +41,46 @@ function databaseTestsRun(text: string): string[] {
 const targetsChecked = (text: string) =>
   jobsOf(text).some((job) => stepsOf(job).some((step) => binding(job, step) && /^        run: python3 tools\/maintenance\/strict_mutations\.py --targets$/m.test(step)));
 
+/** The preview Vercel would build, and its start: word for word, so that nothing in them can be passed over. */
+const PREVIEW_STEPS = [
+  `      - name: Build the way it is deployed (a Vercel preview, synthetic staging)
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          VERCEL: "1"
+          VERCEL_ENV: preview
+          H2G_STAGING: synthetic
+        run: npm run build`,
+  `      - name: Start that preview build and answer on /login
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          VERCEL: "1"
+          VERCEL_ENV: preview
+          H2G_STAGING: synthetic
+          H2G_PASSWORD: ci-test-password
+          HEVY2GARMIN_SECRET: ci-test-secret-32-chars-abcdefgh
+        run: |
+          setsid npx next start --port 8095 --hostname 127.0.0.1 > preview.log 2>&1 &
+          server=$!
+          code=
+          for i in $(seq 1 30); do
+            sleep 1
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8095/login || true)
+            [ "$code" = "200" ] && break
+          done
+          kill -- -"$server"
+          sleep 1
+          ! curl -s -o /dev/null http://127.0.0.1:8095/login || { echo "the preview server is still running"; exit 1; }
+          [ "$code" = "200" ] || { echo "GET /login -> $code"; cat preview.log; exit 1; }`,
+];
+const NAME = (step: string) => `${step.split("\n")[0]}\n`;
+/** Both steps stand one after the other in a job that counts, with the runner's own shell, which stops at a failure. */
+const previewServed = (text: string) =>
+  jobsOf(text).some((job) => {
+    const steps = stepsOf(job).map((step) => step.trimEnd());
+    const at = steps.indexOf(PREVIEW_STEPS[0]);
+    return at >= 0 && steps[at + 1] === PREVIEW_STEPS[1] && PREVIEW_STEPS.every((step) => binding(job, step)) && !/^\s+shell:/m.test(job.split(/^    steps:$/m)[0]);
+  }) && !/^\s+shell:/m.test(text.split(/^jobs:$/m)[0]);
+
 describe("ci.yml", () => {
   it("runs every database test in a job with a database", () => {
     const runs = databaseTestsRun(workflow);
@@ -73,14 +113,27 @@ describe("ci.yml", () => {
     expect(targetsChecked(job("        continue-on-error: true\n", targets))).toBe(false);
   });
 
-  it("starts the preview build and asks it for the sign-in page", () => {
-    const step = jobsOf(workflow).flatMap(stepsOf).find((s) => s.includes("Start that preview build"))!;
-    expect(step).toMatch(/VERCEL_ENV: preview/);
-    expect(step).toMatch(/next start[\s\S]*\/login/);
-    // The whole line: with "true ||" before it the step would pass without an answer.
-    expect(step.split("\n").map((line) => line.trim())).toContain('[ "$code" = "200" ] || { echo "GET /login -> $code"; cat preview.log; exit 1; }');
-    // The whole server ends with the step, not only npx.
-    expect(step).toMatch(/setsid npx next start[\s\S]*kill -- -"\$server"/);
+  it("builds and starts the Vercel preview, whole and binding", () => {
+    expect(previewServed(workflow)).toBe(true);
+    const [build, start] = PREVIEW_STEPS;
+    const script = '          code=\n';
+    for (const [what, text] of [
+      ["the start switched off", workflow.replace(NAME(start), `$&        if: false\n`)],
+      ["the build switched off", workflow.replace(NAME(build), `$&        if: false\n`)],
+      ["a tolerated failure of the start", workflow.replace(NAME(start), `$&        continue-on-error: true\n`)],
+      ["a tolerated failure of the build", workflow.replace(NAME(build), `$&        continue-on-error: true\n`)],
+      ["an early end", workflow.replace(script, `${script}          exit 0\n`)],
+      ["an answer nobody gave", workflow.replace('          kill -- -"$server"\n', "          code=200\n$&")],
+      ["a masked last line", workflow.replace('          [ "$code" = "200" ] || {', '          true || [ "$code" = "200" ] || {')],
+      ["a shell that goes on after a failure", workflow.replace(NAME(start), `$&        shell: bash {0}\n`)],
+      ["such a shell for the whole job", workflow.replace(/^    defaults:\n      run:\n/gm, "$&        shell: bash {0}\n")],
+      ["the self-hosted shape", workflow.replace('          VERCEL: "1"\n', "")],
+      ["a masked build", workflow.replace("H2G_STAGING: synthetic\n        run: npm run build\n", "H2G_STAGING: synthetic\n        run: npm run build || true\n")],
+      ["the job switched off", workflow.replace(/^(  [\w-]+:\n)(?=(?:(?!^  [\w-]+:\n)[\s\S])*Start that preview build)/m, "$1    if: false\n")],
+    ]) {
+      expect(text, `${what}: planted`).not.toBe(workflow);
+      expect(previewServed(text), what).toBe(false);
+    }
   });
 
   it("lets a pull request skip the browser runs only for documents, never for tools", () => {

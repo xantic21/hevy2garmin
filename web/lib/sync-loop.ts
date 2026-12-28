@@ -17,7 +17,7 @@ export interface SyncOneLike {
   garminActivityId?: number | null;
   error?: string | null;
   /** Strict mode attaches the engine's result; it gives no count of what is left. */
-  strict?: { status?: string; reason?: string | null; writes?: number; incomplete?: boolean; needPerson?: number } | null;
+  strict?: { status?: string; reason?: string | null; code?: string; writes?: number; incomplete?: boolean; needPerson?: number } | null;
   passedOver?: Array<{ strict?: { status?: string; reason?: string | null; writes?: number } | null }>;
 }
 
@@ -25,6 +25,8 @@ export interface SyncOneLike {
 export interface LoopStop {
   kind: "failed" | "uncertain" | "needs_review" | "blocked" | "pending" | "incomplete" | "passed_over";
   reason: string | null;
+  /** The engine's code for a refusal or a wait: it says more than the kind (audit N33). */
+  code?: string;
   passed: number;
   /** Workouts left out because an earlier write needs a person. */
   needPerson?: number;
@@ -146,7 +148,7 @@ function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
     state: {
       ...s,
       done: true,
-      stop: { kind, reason: why, passed: passed.filter((p) => p !== written).length },
+      stop: { kind, reason: why, passed: passed.filter((p) => p !== written).length, ...((kind === "blocked" || kind === "pending") && result.strict?.code ? { code: result.strict.code } : {}) },
       errorKind: kind === "pending" || kind === "incomplete" || kind === "passed_over" ? null : "generic",
       message: why,
     },

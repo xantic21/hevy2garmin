@@ -86,7 +86,7 @@ test("a low window keeps the navigation out of the way", async ({ browser, baseU
   // Large text as a reader sets it: the browser's own size, which media queries follow.
   const large = await playwright.chromium.launch({
     ...info.project.use.launchOptions,
-    args: ["--blink-settings=defaultFontSize=32"],
+    args: [...(info.project.use.launchOptions?.args ?? []), "--blink-settings=defaultFontSize=32"],
   });
   for (const locale of ["de-DE", "en-US"]) {
     for (const [width, height] of [[568, 320], [640, 360], [768, 480], [768, 600], [839, 480], [840, 480], [915, 412], [1280, 580], [1280, 720]]) {

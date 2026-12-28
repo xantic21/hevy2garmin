@@ -25,6 +25,7 @@ import {
   auditDuplicates,
   gatherActivities,
   STRICT_LISTING_LIMIT,
+  type StrictReasonCode,
   type StrictSyncOptions,
   type StrictSyncResult,
   type StrictTrigger,
@@ -161,9 +162,10 @@ export function strictEnvStop(env: Record<string, string | undefined> = process.
   return strictHardStopActive(env);
 }
 
-function blockedResult(o: StrictRouteOptions, reason: string): StrictSyncResult {
+function blockedResult(o: StrictRouteOptions, code: StrictReasonCode, reason: string): StrictSyncResult {
   return {
     status: "blocked",
+    code,
     reason,
     trigger: o.trigger,
     dryRun: o.dryRun,
@@ -193,7 +195,7 @@ async function configuredStartDate(sql: Sql): Promise<Date | null> {
 export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<StrictSyncResult> {
   ensureStrictFirewall();
   if (!o.dryRun && strictEnvStop()) {
-    return blockedResult(o, "H2G_STRICT_STOP is set: live strict writes are stopped for this deployment");
+    return blockedResult(o, "server_stop", "H2G_STRICT_STOP is set: live strict writes are stopped for this deployment");
   }
   // A live manual sync writes exactly what its preview showed: one named workout
   // and the preview's plan hash (the engine refuses a different plan, G26).
@@ -202,8 +204,8 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
   // webhook go without a plan, under their own gates.
   const targeted = Boolean(o.targetHevyId) || Boolean(o.resync);
   if (!o.dryRun && (o.trigger === "manual" || targeted)) {
-    if (!o.targetHevyId) return blockedResult(o, STRICT_MANUAL_TARGET_REQUIRED);
-    if (!PLAN_SHA256.test(o.expectPlanSha256 ?? "")) return blockedResult(o, STRICT_MANUAL_PLAN_REQUIRED);
+    if (!o.targetHevyId) return blockedResult(o, "preview_needed", STRICT_MANUAL_TARGET_REQUIRED);
+    if (!PLAN_SHA256.test(o.expectPlanSha256 ?? "")) return blockedResult(o, "preview_needed", STRICT_MANUAL_PLAN_REQUIRED);
   }
   // Read once per run: the go-live check and the sync window use the same value.
   const startDate = await configuredStartDate(sql);
@@ -216,27 +218,13 @@ export async function runStrictSync(sql: Sql, o: StrictRouteOptions): Promise<St
   // it before Hevy or Garmin is touched.
   const automaticOff = (o.trigger === "cron" || o.trigger === "webhook") && !strictAutomaticEnabled();
   if (!o.dryRun && START_DATE_GATED.has(o.trigger) && !automaticOff) {
-    if (!(await strictFirstSyncVerified(postgresStrictLedger(sql)).catch(() => false))) return blockedResult(o, STRICT_FIRST_SYNC_REQUIRED);
-    if (!startDate) return blockedResult(o, STRICT_START_DATE_REQUIRED);
-    if (o.trigger === "batch" && !strictAutomaticEnabled()) return blockedResult(o, STRICT_BATCH_AUTOMATIC_REQUIRED);
+    if (!(await strictFirstSyncVerified(postgresStrictLedger(sql)).catch(() => false))) return blockedResult(o, "not_released", STRICT_FIRST_SYNC_REQUIRED);
+    if (!startDate) return blockedResult(o, "not_released", STRICT_START_DATE_REQUIRED);
+    if (o.trigger === "batch" && !strictAutomaticEnabled()) return blockedResult(o, "not_released", STRICT_BATCH_AUTOMATIC_REQUIRED);
   }
   if (!o.dryRun) {
     const schema = await strictSchemaReady(sql);
-    if (!schema.ready) {
-      return {
-        status: "blocked",
-        reason: `strict ledger schema is incomplete (${schema.missing.join(", ")}); live writes stay off`,
-        trigger: o.trigger,
-        dryRun: false,
-        hevyId: o.targetHevyId ?? null,
-        title: null,
-        activityId: null,
-        journalIds: [],
-        writes: 0,
-        plan: null,
-        issues: [],
-      };
-    }
+    if (!schema.ready) return blockedResult(o, "not_ready", `strict ledger schema is incomplete (${schema.missing.join(", ")}); live writes stay off`);
   }
   const d = deps(sql, o, startDate);
   const done = await strictInPlaceSync(d, {

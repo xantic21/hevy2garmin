@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 
 import { stopReason, strictPreview } from "./batch-sync";
+import { dashboard } from "@/lib/i18n/dashboard";
 
 describe("stopReason", () => {
   it("names the reason of a run that could not read Garmin", () => {
@@ -32,5 +33,12 @@ describe("strictPreview", () => {
     // The engine's clean end names a reason too: that is not an unfinished pass.
     expect(strictPreview({ strict: { status: "none", reason: "no unsynced finished workout" } }, 0, "en")).toContain("Nothing to sync");
     expect(strictPreview({ strict: { status: "blocked", reason: "frozen" } }, 0, "de")).toContain("nichts vereinen");
+  });
+
+  // Audit N37: one count must not hide the other.
+  it("names the workouts that need a person also when others were passed over", () => {
+    const left = { strict: { status: "none", needPerson: 2 } };
+    expect(strictPreview(left, 3, "en")).toBe(`${dashboard.en.previewNoneNow(3, "3")} ${dashboard.en.needPerson(2, "2")}`);
+    expect(strictPreview(left, 3, "de")).toBe(`${dashboard.de.previewNoneNow(3, "3")} ${dashboard.de.needPerson(2, "2")}`);
   });
 });

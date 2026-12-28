@@ -192,13 +192,33 @@ const EXACT: Record<string, string> = {
 
   // strict preview
   "the watch activity is not there yet": "die Aktivität von der Uhr ist noch nicht da",
+  "it has to wait": "es muss noch warten",
+  "it was refused": "es wurde abgelehnt",
+  "all writes are stopped; lift the stop first": "alle Schreibvorgänge sind gestoppt; hebe zuerst den Stopp auf",
+  "writing is switched off on this server": "das Schreiben ist auf diesem Server abgeschaltet",
+  "an earlier write is not verified yet; check it first": "ein früherer Schreibvorgang ist noch nicht geprüft; prüfe ihn zuerst",
+  "this sync is still locked; the details name the open step": "dieser Sync ist noch gesperrt; die technischen Angaben nennen den offenen Schritt",
+  "the database is not ready for writing; the details say what is missing": "die Datenbank ist noch nicht bereit zum Schreiben; die technischen Angaben nennen, was fehlt",
+  "it needs a preview first; preview the workout, then confirm it": "es braucht zuerst eine Vorschau; sieh dir die Vorschau des Workouts an und bestätige sie dann",
+  "something changed after the preview, so nothing was written; preview the workout again":
+    "seit der Vorschau hat sich etwas geändert, deshalb wurde nichts geschrieben; sieh dir die Vorschau des Workouts noch einmal an",
+  "another run may still be working on this workout; try again in a few minutes":
+    "ein anderer Lauf arbeitet möglicherweise noch an diesem Workout; versuche es in ein paar Minuten erneut",
+  "the workout or its activity changed during the sync, so nothing was written; try again":
+    "das Workout oder seine Aktivität hat sich während des Syncs geändert, deshalb wurde nichts geschrieben; versuche es erneut",
+  "an old upload of this workout is still open and is never sent from here; check in Garmin Connect whether its activity exists":
+    "zu diesem Workout ist noch ein alter Upload offen, der von hier aus nie gesendet wird; prüfe in Garmin Connect, ob es die Aktivität gibt",
+  "the sets are on Garmin and verified, the name and description are not; preview the workout again and confirm it":
+    "die Sätze sind bei Garmin und geprüft, Name und Beschreibung noch nicht; sieh dir die Vorschau des Workouts noch einmal an und bestätige sie",
+  "it is on Garmin and verified, but not recorded here yet; preview the workout again and confirm it":
+    "es ist bei Garmin und geprüft, aber hier noch nicht vermerkt; sieh dir die Vorschau des Workouts noch einmal an und bestätige sie",
+  "Garmin could not be read; try again later": "Garmin war nicht lesbar; versuche es später erneut",
   "this workout needs a person": "dieses Workout musst du selbst prüfen",
   "the merge failed": "das Vereinen ist fehlgeschlagen",
   "the result of the write is unknown": "das Ergebnis des Schreibvorgangs ist unbekannt",
   "Garmin could not be read": "Garmin war nicht lesbar",
   "already merged and verified": "bereits vereint und geprüft",
   "nothing to merge": "nichts zu vereinen",
-  "live writes are blocked right now": "echtes Schreiben ist gerade blockiert",
   "no answer from the server": "keine Antwort vom Server",
   "no answer": "keine Antwort",
 
@@ -298,6 +318,7 @@ const EXACT: Record<string, string> = {
   "request target is not inspectable": "das Ziel der Anfrage lässt sich nicht prüfen",
   "invalid activity id": "ungültige Aktivitäts-ID",
   "write body is not inspectable JSON": "der Inhalt des Schreibzugriffs ist kein prüfbares JSON",
+  "Hevy is only read in strict mode": "Hevy wird im strikten Modus nur gelesen",
   "request headers are not inspectable": "die Kopfzeilen der Anfrage lassen sich nicht prüfen",
   "encoded path separator": "kodiertes Trennzeichen im Pfad",
   "Set and rest times cannot be negative.": "Satz- und Pausenzeiten dürfen nicht negativ sein.",
@@ -399,7 +420,7 @@ const RULES: Rule[] = [
     `${feature(m[1])} ist im synthetischen Staging deaktiviert: Es nimmt nie echte Zugangsdaten an und speichert keine.`],
   [/^a production deployment runs strict in-place only: unset (.+)$/, (m) => `ein Produktions-Deployment läuft nur im strikten Modus: Entferne ${m[1]}`],
   [/^synthetic staging refuses to run with (.+) set$/, (m) => `synthetisches Staging läuft nicht, solange ${m[1]} gesetzt ist`],
-  [/^Garmin request refused by strict mode firewall: ([\s\S]*)$/, (m, tr) => `Garmin-Anfrage von der Firewall des strikten Modus abgelehnt: ${tr(m[1])}`],
+  [/^(Garmin|Hevy) request refused by strict mode firewall: ([\s\S]*)$/, (m, tr) => `${m[1]}-Anfrage von der Firewall des strikten Modus abgelehnt: ${tr(m[2])}`],
   [/^(\S+) (\S+) is not allowed in strict mode$/, (m) => `${m[1]} ${m[2]} ist im strikten Modus nicht erlaubt`],
   [/^activity fields not allowed: (.+)$/, (m) => `nicht erlaubte Aktivitätsfelder: ${m[1]}`],
   [/^(\S+) write outside a capability scope$/, (m) => `Schreibzugriff ${m[1]} ohne erteilte Berechtigung`],
@@ -424,6 +445,9 @@ const RULES: Rule[] = [
   [/^Nothing to confirm: the preview gave no strict answer(?: \(([\s\S]*)\))?\.$/, (m, tr) => `Nichts zu bestätigen: Die Vorschau hat keine strikte Antwort geliefert${m[1] ? ` (${tr(m[1])})` : ""}.`],
   [/^Nothing to confirm: ([\s\S]*)\.$/, (m, tr) => `Nichts zu bestätigen: ${stop(tr(m[1]))}.`],
   [/^Not merged: ([\s\S]*)\.$/, (m, tr) => `Nicht vereint: ${stop(tr(m[1]))}.`],
+  [/^Partly merged: ([\s\S]*)\.$/, (m, tr) => `Teilweise vereint: ${stop(tr(m[1]))}.`],
+  [/^Merged, not finished: ([\s\S]*)\.$/, (m, tr) => `Vereint, noch nicht abgeschlossen: ${stop(tr(m[1]))}.`],
+  [/^Stopped: ([\s\S]*)\.$/, (m, tr) => `Angehalten: ${stop(tr(m[1]))}.`],
   [/^Merged and verified into Garmin activity (\S+)\.$/, (m) => `Vereint und geprüft in Garmin-Aktivität ${m[1]}.`],
   [/^Would merge (?:(\d+) sets|sets already on Garmin)\u00a0· into Garmin activity (\S+?)(\u00a0· set timing synthesized)?(?:\u00a0· rename to “([\s\S]*)”)?(\u00a0· description updated)?\.$/, (m) =>
     `Würde vereinen: ${[

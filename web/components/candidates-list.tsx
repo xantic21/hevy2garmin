@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { confirmablePlan, outcomeLine, previewLine, type PreviewLike } from "@/lib/strict-preview";
@@ -33,7 +33,8 @@ interface SyncResult {
 
 const btn = "oui-button oui-button-tonal";
 
-export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
+/** One workout with its Preview and Sync. `children` replaces the title and the time (the strict panel's unfinished entries). */
+export function CandidateRow({ c, onSynced, timeZone, children }: { c: Candidate; onSynced?: (id: string) => void; timeZone: string | null; children?: ReactNode }) {
   const language = useLanguage();
   const t = strict[language];
   const router = useRouter();
@@ -60,7 +61,7 @@ export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced
       }
       setResult(d);
       setConfirm(false);
-      if (live && d.status === "synced") onSynced(c.hevy_id);
+      if (live && d.status === "synced") onSynced?.(c.hevy_id);
       return d;
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
@@ -77,8 +78,12 @@ export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
-          <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
-          <div className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
+          {children ?? (
+            <>
+              <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
+              <div className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
+            </>
+          )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => run(false)} disabled={busy !== null} className={btn}>
@@ -90,7 +95,8 @@ export function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced
               onClick={async () => {
                 // Preview first, so the confirm carries the plan it showed. A strict
                 // preview without a plan offers no confirm: its reason is shown instead.
-                const p = result?.planSha256 ? result : await run(false);
+                // A refused confirm carries the old plan too, so only a preview counts (audit N33).
+                const p = result && "planSha256" in confirmablePlan(result) ? result : await run(false);
                 if (p && !("refusal" in confirmablePlan(p))) setConfirm(true);
               }}
               disabled={busy !== null}

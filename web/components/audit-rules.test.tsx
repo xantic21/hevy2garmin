@@ -33,7 +33,7 @@ describe("results are announced (H-08)", () => {
 it("a screen reader hears the mode's whole name, not its visible short form with a tail (H-22)", () => {
   const html = renderToStaticMarkup(<NavBar authEnabled strictMode />);
   const heard = html.replace(/<(span|div)\b[^>]*aria-hidden="true"[^>]*>[^<]*<\/\1>/g, "");
-  expect(html).toContain('aria-hidden="true">Strict<');
+  expect(html).toMatch(/aria-hidden="true"[^>]*>Strict</);
   expect(heard).toContain("Strict in-place");
   expect(heard).not.toMatch(/Strict<\/span><span class="sr-only">/);
 });
