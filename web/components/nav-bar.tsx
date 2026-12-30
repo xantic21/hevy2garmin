@@ -141,7 +141,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
       {/* Mobile: a slim top bar with the app name, the mode and Log out. Log out
           lives here, not in the bottom bar: an eighth 44 px item does not fit a
           320 px phone, and the bar clipped it off the right edge. */}
-      <header className="tall-md:hidden flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4 py-1">
+      <header className="tall-md:hidden flex flex-wrap items-center justify-between gap-x-1 gap-y-2 border-b border-border-subtle bg-surface px-4 py-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-bold tracking-tight text-text">
             <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />

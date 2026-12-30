@@ -25,7 +25,7 @@ export interface StrictPlanView {
 export interface PreviewLike {
   planSha256?: unknown;
   error?: unknown;
-  strict?: { status?: unknown; reason?: unknown; code?: unknown; activityId?: unknown; needPerson?: number; plan?: StrictPlanView | null } | null;
+  strict?: { status?: unknown; reason?: unknown; code?: unknown; writes?: unknown; activityId?: unknown; needPerson?: number; plan?: StrictPlanView | null } | null;
 }
 
 export type Confirmable = { planSha256: string } | { refusal: string } | { legacy: true };
@@ -61,6 +61,7 @@ const CODE_TEXT: Record<StrictReasonCode, string> = {
   not_recorded: "it is on Garmin and verified, but not recorded here yet; preview the workout again and confirm it",
   not_finished: "the Hevy workout has not finished yet",
   no_activity: "the watch activity is not there yet",
+  activity_gone: "Garmin no longer lists the watch activity of this workout; check it in Garmin Connect",
   garmin_unreadable: "Garmin could not be read; try again later",
 };
 const isCode = (code: unknown): code is StrictReasonCode => typeof code === "string" && Object.hasOwn(CODE_TEXT, code);
@@ -115,6 +116,11 @@ export function previewLine(p: PreviewLike | null | undefined): StrictLine | nul
 export function outcomeLine(p: PreviewLike | null | undefined): StrictLine | null {
   if (!p || !p.strict) return null;
   if (p.strict.status === "synced") return { text: `Merged and verified into Garmin activity ${String(p.strict.activityId ?? "?")}.`, detail: null };
-  const lead = (isCode(p.strict.code) && LEAD[p.strict.code]) || "Not merged";
+  // Something was sent, and it is not known, or not as planned, what is on Garmin now (audit N39).
+  const unclear = p.strict.status === "uncertain" || (p.strict.status === "needs_review" && Number(p.strict.writes) > 0);
+  const lead = (isCode(p.strict.code) && LEAD[p.strict.code]) || (unclear ? "Unclear" : "Not merged");
   return notDone(p.strict, (why) => `${lead}: ${why}.`);
 }
+
+/** Whether a live answer leaves nothing to do for its workout. Any other one is worth a second look at the same workout. */
+export const isMerged = (p: PreviewLike): boolean => p.strict?.status === "synced" || p.strict?.status === "already_synced";

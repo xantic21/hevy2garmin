@@ -50,12 +50,30 @@ describe("syncResultLabel", () => {
   it("says merged in strict mode and synced otherwise", () => {
     expect(syncResultLabel("synced", true)).toBe("Merged");
     expect(syncResultLabel("synced", false)).toBe("Synced");
+    expect(syncResultLabel("merge_pending", false)).toBe("Waiting for the watch activity");
   });
 
   it("words the strict outcomes for people", () => {
-    expect(syncResultLabel("merge_pending", true)).toBe("Waiting for the watch activity");
     expect(syncResultLabel("needs_review", true)).toBe("Needs review");
     expect(syncResultLabel("processing", true)).toBe("Outcome uncertain");
     expect(syncResultLabel("something_new", true)).toBe("Something new");
+  });
+
+  // Audit N41: "Waiting for the watch activity" stood for every run that waits.
+  it.each([
+    ["merge_pending", "no_activity", "Waiting for the watch activity", "Wartet auf die Uhrenaktivität"],
+    ["merge_pending", "activity_gone", "Activity missing", "Aktivität fehlt"],
+    ["merge_pending", "not_finished", "Workout still running", "Workout läuft noch"],
+    ["merge_pending", "garmin_unreadable", "Garmin not readable", "Garmin nicht lesbar"],
+    ["merge_pending", undefined, "Waiting", "Wartet"],
+    ["merge_pending", "toString", "Waiting", "Wartet"],
+    ["deferred", "busy", "Deferred", "Zurückgestellt"],
+    ["deferred", "partly_written", "Not finished", "Nicht abgeschlossen"],
+    ["failed", "partly_written", "Not finished", "Nicht abgeschlossen"],
+    ["failed", "not_recorded", "Not finished", "Nicht abgeschlossen"],
+    ["failed", undefined, "Failed", "Fehlgeschlagen"],
+  ])("%s with the code %s is %s", (status, code, en, de) => {
+    expect(syncResultLabel(status, true, "en", code)).toBe(en);
+    expect(syncResultLabel(status, true, "de", code)).toBe(de);
   });
 });

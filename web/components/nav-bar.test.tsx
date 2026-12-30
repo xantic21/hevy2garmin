@@ -52,6 +52,29 @@ describe("NavBar on a phone", () => {
     expect(desktop).toContain("Log out");
   });
 
+  // Measured in bold in Inter and in both fonts that stand in for it, whichever is widest, in em. A label
+  // with less room makes a bar wrap in another place when the font arrives (audit N44).
+  const NEEDS: Record<string, number> = {
+    hevy2garmin: 6.162, // set tight: 6.437 less 11 × 0.025
+    Dashboard: 5.341, "Übersicht": 4.805,
+    Workouts: 4.737, Training: 4.006,
+    Routines: 4.331, Routinen: 4.386,
+    Mappings: 4.849, Zuordnungen: 6.639,
+    History: 3.588, Verlauf: 3.552,
+    Settings: 4.118, Optionen: 4.53, Mehr: 2.545,
+    Setup: 2.895, Einrichtung: 5.664,
+    Strict: 2.7, Strikt: 2.694,
+    "Strict in-place": 6.964, "Strikter Modus": 7.274,
+    "Log out": 3.71, Abmelden: 5.02,
+  };
+  it("the room of a label is what it needs, and hardly more", () => {
+    expect(Object.keys(LABEL_ROOM).sort()).toEqual(Object.keys(NEEDS).sort());
+    for (const [text, em] of Object.entries(NEEDS)) {
+      expect(LABEL_ROOM[text], text).toBeGreaterThanOrEqual(em);
+      expect(LABEL_ROOM[text], text).toBeLessThan(em + 0.1);
+    }
+  });
+
   it("gives every label of the bars its room, in both languages", () => {
     const html = render(true);
     expect([...html.matchAll(/data-room=""/g)]).toHaveLength(7 + 5 + 2 + 2 + 2); // links, app name, mode, Log out

@@ -1,7 +1,7 @@
 /** The dashboard confirms only a strict preview that has a plan (audit R4). */
 import { describe, expect, it } from "vitest";
 import type { StrictReasonCode } from "hevy2garmin";
-import { confirmablePlan, outcomeLine, previewLine, stoppedLine } from "./strict-preview";
+import { confirmablePlan, isMerged, outcomeLine, previewLine, stoppedLine } from "./strict-preview";
 import { serverMessage, UNTRANSLATED_MARK } from "./i18n/server-messages";
 
 const PLAN = "b".repeat(64);
@@ -63,12 +63,19 @@ describe("outcomeLine", () => {
     expect(outcomeLine({ strict: { status: "synced", activityId: 9100001 } })).toEqual({ text: "Merged and verified into Garmin activity 9100001.", detail: null });
     expect(outcomeLine({})).toBeNull();
   });
-  it.each(["pending", "needs_review", "blocked", "failed", "uncertain"])("%s has a plain sentence in both languages, the reason apart", (status) => {
-    const line = outcomeLine({ strict: { status, reason: "PUT exerciseSets 1 → 400" } })!;
-    expect(line.text).toMatch(/^Not merged: [a-z]/i);
+  it.each([
+    ["pending", 0, "Not merged", "Nicht vereint"],
+    ["needs_review", 0, "Not merged", "Nicht vereint"],
+    ["needs_review", 1, "Unclear", "Unklar"], // something was written, and it is not what was planned (audit N39)
+    ["blocked", 0, "Not merged", "Nicht vereint"],
+    ["failed", 1, "Not merged", "Nicht vereint"], // a refused request counts as a write
+    ["uncertain", 1, "Unclear", "Unklar"],
+  ])("%s with %i writes has a plain sentence in both languages, the reason apart", (status, writes, lead, leadDe) => {
+    const line = outcomeLine({ strict: { status, writes, reason: "PUT exerciseSets 1 → 400" } })!;
+    expect(line.text).toMatch(new RegExp(`^${lead}: [a-z]`, "i"));
     expect(line.text).not.toMatch(/PUT|nothing to merge/);
     expect(line.detail).toBe("PUT exerciseSets 1 → 400");
-    expect(serverMessage(line.text, "de")).toMatch(/^Nicht vereint: /);
+    expect(serverMessage(line.text, "de")).toMatch(new RegExp(`^${leadDe}: `));
     expect(serverMessage(line.text, "de")).not.toMatch(/\b(the|this|could|unknown)\b/);
   });
 
@@ -88,12 +95,15 @@ describe("outcomeLine", () => {
     not_recorded: [/^Merged, not finished: it is on Garmin and verified, but not recorded here yet/, /^Vereint, noch nicht abgeschlossen: es ist bei Garmin und geprüft/],
     not_finished: [/Hevy workout has not finished yet/, /Hevy-Workout ist noch nicht beendet/],
     no_activity: [/watch activity is not there yet/, /Aktivität von der Uhr ist noch nicht da/],
+    activity_gone: [/Garmin no longer lists the watch activity of this workout; check it in Garmin Connect/, /führt die Aktivität dieses Workouts nicht mehr auf; prüfe sie in Garmin Connect/],
     garmin_unreadable: [/Garmin could not be read; try again later/, /Garmin war nicht lesbar; versuche es später erneut/],
   };
   it.each(Object.entries(CODES))("code %s says what is so and what comes next, in both languages", (code, [en, de]) => {
     const written = code === "partly_written" || code === "not_recorded";
     const line = outcomeLine({ strict: { status: "blocked", code, reason: "exact text" } })!;
     expect(line).toEqual({ text: expect.stringMatching(en), detail: "exact text" });
+    // A run that failed after verified writes says the same (audit N39).
+    if (written) expect(outcomeLine({ strict: { status: "failed", code, writes: 2, reason: "exact text" } })).toEqual(line);
     expect(line.text.startsWith("Not merged: ")).toBe(!written);
     expect(line.text).not.toContain("blocked");
     expect(serverMessage(line.text, "de")).toMatch(de);
@@ -109,5 +119,13 @@ describe("outcomeLine", () => {
       expect(stoppedLine(code)).toBeNull();
       expect(outcomeLine({ strict: { status: "blocked", code, reason: "x" } })!.text).toBe("Not merged: it was refused.");
     }
+  });
+});
+
+describe("isMerged", () => {
+  it("only a merge that is verified leaves nothing to look at again", () => {
+    const merged = ["synced", "already_synced", "dry_run", "none", "pending", "needs_review", "blocked", "failed", "uncertain"].filter((status) => isMerged({ strict: { status } }));
+    expect(merged).toEqual(["synced", "already_synced"]);
+    expect(isMerged({ error: "x" })).toBe(false);
   });
 });

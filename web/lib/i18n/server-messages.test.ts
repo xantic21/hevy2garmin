@@ -65,8 +65,12 @@ const SAMPLES: Record<string, string[]> = {
     "the activity lock lapsed (lease expired or another operation took the activity); nothing more is sent; the writes were verified but are not recorded yet; a manual sync records them",
   ],
   "Garmin did not apply the 7 write7; the activity is unchanged": [
-    "Garmin did not apply the metadata write; the activity is unchanged",
+    "Garmin did not apply the restore write; the activity is unchanged",
     "Garmin did not apply the exercise_sets write: Invalid JSON body.; the activity is unchanged",
+  ],
+  "Garmin did not apply the metadata write7; the name and description are unchanged": [
+    "Garmin did not apply the metadata write; the name and description are unchanged",
+    "Garmin did not apply the metadata write: Invalid JSON body.; the name and description are unchanged",
   ],
   "7: watch recording 7 and uploaded copy 7 cover the same session": [`${AUDIT_LABEL}: watch recording 1 and uploaded copy 2, 3 cover the same session`],
   "7: 7 uploaded activities cover the same session": [`${AUDIT_LABEL}: 2 uploaded activities cover the same session`],

@@ -243,7 +243,7 @@ async function textMatrix(browser, locale) {
   if (states.views) console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
   const late = await checkLateFont(browser, base, session, pages, locale);
-  console.log(late.found.length ? `FAIL  ${locale} late font: ${late.found.length} finding(s)` : `PASS  ${locale} late font: readable before it, no jump when it arrives (${late.views} views, stand-in ${late.standIn})`);
+  console.log(late.found.length ? `FAIL  ${locale} late font: ${late.found.length} finding(s)` : `PASS  ${locale} late font: readable before it, no jump when it arrives (${late.views} views at ${late.widths.join(", ")} px, stand-in ${late.standIn})`);
   for (const line of late.found) console.log(`        ${line}`);
   report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
   console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);

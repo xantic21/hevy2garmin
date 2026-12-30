@@ -167,6 +167,30 @@ test("the words of the bottom bar stand apart on every phone, and a missing gap 
   expect(found).toEqual([]);
 });
 
+/** The phone's header: the name, the mode and "Log out" on one line. */
+const headerRows = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const middles = [...document.querySelectorAll("header a, header .oui-pill, header button")].map((e) => e.getBoundingClientRect()).map((r) => (r.top + r.bottom) / 2);
+    if (middles.length !== 3) return [`${middles.length} of 3 parts in the header`];
+    return Math.max(...middles) - Math.min(...middles) > 12 ? [`the header has a second row and is ${Math.round(document.querySelector("header")!.getBoundingClientRect().height)} px high`] : [];
+  });
+
+test("the header is one row in English from 360 px, and a gap that is too wide is noticed (audit N42)", async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== "desktop", "the runs set their own window sizes");
+  const context = await browser.newContext({ baseURL, locale: "en-US", viewport: { width: 360, height: 844 } });
+  expect((await context.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
+  const page = await context.newPage();
+  await page.goto("/dashboard", { waitUntil: "networkidle" });
+  for (const width of [360, 375, 412]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await headerRows(page), `${width} px`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.addStyleTag({ content: "header { column-gap: 8px !important }" });
+  expect(await headerRows(page), "the planted fault").not.toEqual([]);
+  await context.close();
+});
+
 test("number fields have digits of one width, and Advanced says whether it is open (audit N37)", async ({ page }) => {
   expect((await page.request.post("/api/login", { data: { password: "test-pw" } })).ok()).toBe(true);
   await page.goto("/settings", { waitUntil: "networkidle" });

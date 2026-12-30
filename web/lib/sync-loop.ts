@@ -25,7 +25,7 @@ export interface SyncOneLike {
 export interface LoopStop {
   kind: "failed" | "uncertain" | "needs_review" | "blocked" | "pending" | "incomplete" | "passed_over";
   reason: string | null;
-  /** The engine's code for a refusal or a wait: it says more than the kind (audit N33). */
+  /** The engine's code for a refusal, a wait or a half-finished merge: it says more than the kind (audits N33, N39). */
   code?: string;
   passed: number;
   /** Workouts left out because an earlier write needs a person. */
@@ -148,7 +148,7 @@ function stepStrict(s: LoopState, result: SyncOneLike): StepOutput {
     state: {
       ...s,
       done: true,
-      stop: { kind, reason: why, passed: passed.filter((p) => p !== written).length, ...((kind === "blocked" || kind === "pending") && result.strict?.code ? { code: result.strict.code } : {}) },
+      stop: { kind, reason: why, passed: passed.filter((p) => p !== written).length, ...(kind === engine && result.strict?.code ? { code: result.strict.code } : {}) },
       errorKind: kind === "pending" || kind === "incomplete" || kind === "passed_over" ? null : "generic",
       message: why,
     },

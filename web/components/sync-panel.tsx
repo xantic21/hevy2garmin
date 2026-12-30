@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
-import { outcomeLine, previewLine, type PreviewLike } from "@/lib/strict-preview";
+import { isMerged, outcomeLine, previewLine, type PreviewLike } from "@/lib/strict-preview";
 import { syncResultLabel } from "@/lib/status-labels";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
@@ -71,8 +71,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
   // Strict mode: "Sync now" confirms the previewed workout and plan, nothing else.
   const previewed = strict && result?.status === "dry_run" && result.workout?.hevy_id && result.planSha256 ? { hevyId: result.workout.hevy_id, planSha256: result.planSha256 } : null;
 
-  // After a refused confirm "Preview" looks at the same workout again, not at the next one (audit N33).
-  const refused = strict && result && !result.dryRun && result.strict?.code ? result.workout?.hevy_id : undefined;
+  // After a confirm that did not end in a merge, "Preview" looks at the same workout again, not at the next one (audits N33, N39).
+  const [again, setAgain] = useState<string | undefined>();
 
   const needPerson = result?.strict?.status === "none" ? result.strict.needPerson ?? 0 : 0;
   const line = needPerson
@@ -83,7 +83,8 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
     setBusy(live ? "live" : "preview");
     setError(null);
     try {
-      const target = live ? previewed?.hevyId : refused;
+      const target = live ? previewed?.hevyId : again;
+      if (live) setAgain(target); // also when no answer comes back
       const url = `${target ? `/api/sync/${encodeURIComponent(target)}` : "/api/sync-one"}${live ? "?live=1" : ""}`;
       const res = await fetch(withBasePath(url), {
         method: "POST",
@@ -96,6 +97,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
         return;
       }
       setResult(d);
+      setAgain(live && !isMerged(d) ? target : undefined);
       setConfirmLive(false);
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
@@ -183,7 +185,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 STATUS_STYLE[result.status] ?? "bg-surface-active text-text-secondary"
               }`}
             >
-              {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language)}
+              {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language, result.strict?.code)}
             </span>
             <span className="text-sm text-text">
               {line !== null ? serverMessage(line.text, language) : (t.decisions[result.dedupDecision] ?? result.dedupDecision)}

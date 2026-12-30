@@ -228,9 +228,9 @@ export async function lateFont(page, url) {
 /** The narrow windows first: there a line more costs the most. */
 export const LATE_WIDTHS = [320, 360, 375, 412, 1280];
 
-/** lateFont on every page at each text size, on phones and a desktop. */
-export async function checkLateFont(browser, base, session, pages, locale) {
-  const found = [], standIns = new Set();
+/** lateFont on every page at each text size, on phones and a desktop. `look` is replaced by the unit test alone. */
+export async function checkLateFont(browser, base, session, pages, locale, look = lateFont) {
+  const found = [], standIns = new Set(), widths = new Set();
   const jobs = LATE_WIDTHS.flatMap((width) => [100, 150, 200].map((percent) => ({ width, percent })));
   const views = jobs.length * pages.length;
   const worker = async () => {
@@ -241,7 +241,8 @@ export async function checkLateFont(browser, base, session, pages, locale) {
       for (const path of pages) {
         // A page of its own: the browser keeps a font that it has once.
         const page = await context.newPage();
-        const late = await lateFont(page, `${base}${path}`);
+        const late = await look(page, `${base}${path}`);
+        widths.add(width);
         found.push(...late.found.map((f) => `${width}@${percent} ${path}: ${f}`));
         if (late.standIn) standIns.add(late.standIn);
         await page.close();
@@ -250,7 +251,7 @@ export async function checkLateFont(browser, base, session, pages, locale) {
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
-  return { found: found.sort(), views, standIn: [...standIns].join(", ") };
+  return { found: found.sort(), views, widths: [...widths].sort((a, b) => a - b), standIn: [...standIns].join(", ") };
 }
 
 /** What the server does to every request the page sends. */

@@ -194,11 +194,14 @@ describe("stepLoop: strict answers", () => {
     expect(s.stop).toEqual({ kind: "passed_over", reason: null, passed: 1, needPerson: 2 });
   });
 
-  it("keeps the engine's code of a refusal or a wait, and of nothing else (audit N33)", () => {
-    for (const [engine, code] of [["blocked", "busy"], ["pending", "no_activity"]] as const) {
+  it("keeps the engine's code of a refusal, a wait or a half-finished merge (audits N33, N39)", () => {
+    for (const [engine, code] of [["blocked", "busy"], ["pending", "no_activity"], ["failed", "partly_written"]] as const) {
       expect(drive([strict("deferred", engine, { strict: { status: engine, code, reason: "x", writes: 0 } })]).stop).toEqual({ kind: engine, reason: "x", passed: 0, code });
     }
-    expect(drive([strict("error", "failed", { strict: { status: "failed", code: "busy", reason: "x", writes: 0 } })]).stop).toEqual({ kind: "failed", reason: "x", passed: 0 });
+    expect(drive([strict("error", "failed", { strict: { status: "failed", reason: "x", writes: 0 } })]).stop).toEqual({ kind: "failed", reason: "x", passed: 0 });
+    // Not that of a later workout, when an earlier one is the cause of the stop.
+    const written = { strict: { status: "needs_review", reason: "read-back differs", writes: 1 } };
+    expect(drive([strict("deferred", "pending", { strict: { status: "pending", code: "no_activity", reason: "x", writes: 0 }, passedOver: [written] })]).stop).toEqual({ kind: "needs_review", reason: "read-back differs", passed: 0 });
   });
 
   it("stops when a passed-over workout was written and needs review", () => {
