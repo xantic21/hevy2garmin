@@ -166,7 +166,7 @@ export function SyncLoop({ ready, strict = false, held = null }: { ready: boolea
           {/* Strict mode gives no count of what is left, so no bar and no "pending". */}
           {!strict && <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
             <div
-              className="h-full rounded-full bg-teal transition-all duration-300"
+              className="h-full rounded-full bg-teal transition-[width] duration-value"
               style={{ width: `${pct}%` }}
               role="progressbar"
               aria-label={t.progress}

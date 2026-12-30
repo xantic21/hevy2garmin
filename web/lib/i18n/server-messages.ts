@@ -213,6 +213,8 @@ const EXACT: Record<string, string> = {
   "it is on Garmin and verified, but not recorded here yet; preview the workout again and confirm it":
     "es ist bei Garmin und geprüft, aber hier noch nicht vermerkt; sieh dir die Vorschau des Workouts noch einmal an und bestätige sie",
   "Garmin could not be read; try again later": "Garmin war nicht lesbar; versuche es später erneut",
+  "Garmin no longer lists the watch activity of this workout; check it in Garmin Connect":
+    "Garmin führt die Aktivität dieses Workouts nicht mehr auf; prüfe sie in Garmin Connect",
   "this workout needs a person": "dieses Workout musst du selbst prüfen",
   "the merge failed": "das Vereinen ist fehlgeschlagen",
   "the result of the write is unknown": "das Ergebnis des Schreibvorgangs ist unbekannt",
@@ -445,6 +447,7 @@ const RULES: Rule[] = [
   [/^Nothing to confirm: the preview gave no strict answer(?: \(([\s\S]*)\))?\.$/, (m, tr) => `Nichts zu bestätigen: Die Vorschau hat keine strikte Antwort geliefert${m[1] ? ` (${tr(m[1])})` : ""}.`],
   [/^Nothing to confirm: ([\s\S]*)\.$/, (m, tr) => `Nichts zu bestätigen: ${stop(tr(m[1]))}.`],
   [/^Not merged: ([\s\S]*)\.$/, (m, tr) => `Nicht vereint: ${stop(tr(m[1]))}.`],
+  [/^Unclear: ([\s\S]*)\.$/, (m, tr) => `Unklar: ${stop(tr(m[1]))}.`],
   [/^Partly merged: ([\s\S]*)\.$/, (m, tr) => `Teilweise vereint: ${stop(tr(m[1]))}.`],
   [/^Merged, not finished: ([\s\S]*)\.$/, (m, tr) => `Vereint, noch nicht abgeschlossen: ${stop(tr(m[1]))}.`],
   [/^Stopped: ([\s\S]*)\.$/, (m, tr) => `Angehalten: ${stop(tr(m[1]))}.`],
@@ -490,6 +493,9 @@ const RULES: Rule[] = [
   [/^activity (\S+) is gone after the write$/, (m) => `Aktivität ${m[1]} ist nach dem Schreiben verschwunden`],
   [/^read-back names activity (\S+|\(none\)), not (\S+)$/, (m) => `das Zurücklesen nennt Aktivität ${m[1] === "(none)" ? "(keine)" : m[1]}, nicht ${m[2]}`],
   [/^journal (\S+) changed while its read-back ran; strict writes are frozen for review$/, (m) => `Schreibvorgang ${m[1]} hat sich während des Zurücklesens geändert; striktes Schreiben ist zur Prüfung gesperrt`],
+  [/^Garmin no longer lists activity (\S+), which this workout is bound to$/, (m) => `Garmin führt Aktivität ${m[1]} nicht mehr auf, an die dieses Workout gebunden ist`],
+  [/^Garmin did not apply the metadata write(?:: ([\s\S]*))?; the name and description are unchanged$/, (m, tr) =>
+    `Garmin hat Name und Beschreibung nicht übernommen${m[1] ? `: ${tr(m[1])}` : ""}; sie sind unverändert`],
   [/^Garmin did not apply the (\S+) write(?:: ([\s\S]*))?; the activity is unchanged$/, (m, tr) =>
     `Garmin hat den Schreibvorgang ${m[1]} nicht angewendet${m[2] ? `: ${tr(m[2])}` : ""}; die Aktivität ist unverändert`],
   [/^read-back does not match the (\S+) write; strict writes are frozen until a person reviews journal (\S+)$/, (m) =>

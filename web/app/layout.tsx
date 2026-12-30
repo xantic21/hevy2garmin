@@ -7,6 +7,7 @@ import { withBasePath } from "@/lib/base-path";
 import { clientErrorScript } from "@/lib/visit-counter";
 import { THEME_COLOR, themeScript } from "@/lib/theme";
 import { LanguageProvider } from "@/components/language-provider";
+import { KeepFieldInView } from "@/components/keep-field-in-view";
 import { FONT_URL } from "@/lib/font";
 import { messages } from "@/lib/i18n";
 import { requestLanguage } from "@/lib/i18n/server";
@@ -67,10 +68,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-canvas text-text min-h-screen antialiased">
         <LanguageProvider language={language}>
         {stagingMode() && (
-          <div role="status" className="bg-warm-bg px-4 py-2 text-center text-sm font-semibold text-text">
+          <div role="status" className="bg-warm-bg px-4 py-2 text-center text-sm font-medium text-text">
             {messages(language).common.staging}
           </div>
         )}
+        <KeepFieldInView />
         <NavBar authEnabled={authEnabled()} strictMode={strictModeActive()} />
         <div className="pb-[var(--nav-space,6rem)] tall-md:pb-0">{children}</div>
         </LanguageProvider>

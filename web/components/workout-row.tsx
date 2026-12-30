@@ -38,7 +38,7 @@ function StatusPill({ item }: { item: WorkoutItem }) {
       </span>
     );
   }
-  return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-on-teal-bg">{t.pendingState(item.state)}</span>;
+  return <span className="inline-block rounded-full bg-teal-bg px-2.5 py-0.5 text-xs font-medium text-on-teal-bg">{t.pendingState(item.state)}</span>;
 }
 
 function HrChart({ samples }: { samples: number[] }) {
@@ -313,7 +313,7 @@ export function WorkoutRow({
   } as const;
 
   return (
-    <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-canvas/60" : ""}`}>
+    <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-surface-subtle" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
           <div className="break-words text-sm font-medium text-text" data-user-title>{item.title || t.untitledWorkout}</div>
@@ -377,7 +377,7 @@ export function WorkoutRow({
           )}
           {edited && (
             <span
-              className="inline-block whitespace-nowrap rounded-full bg-warm/15 px-2.5 py-0.5 text-xs font-medium text-warm"
+              className="inline-block whitespace-nowrap rounded-full bg-warm-bg px-2.5 py-0.5 text-xs font-medium text-warm"
               title={t.editedTitle}
             >
               {t.edited}

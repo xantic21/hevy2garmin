@@ -63,7 +63,7 @@ function Toggle({ label, checked, onChange, hint, disabled = false }: { label: s
   return (
     <div className={cardCls}>
       <label className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-text">{label}</span>
+        <span className="text-sm font-medium text-text">{label}</span>
         <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-teal" />
       </label>
       {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}
@@ -217,7 +217,7 @@ export function SettingsForm(p: Props) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {p.strict ? (
           <div className={cardCls}>
-            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
+            <span className="text-sm font-medium text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
               {withIdentifiers(p.automaticSentence ?? "")}
             </p>
@@ -229,7 +229,7 @@ export function SettingsForm(p: Props) {
           </div>
         ) : p.serverSchedule ? (
           <div className={cardCls}>
-            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
+            <span className="text-sm font-medium text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
               {t.serverSchedule(p.serverSchedule)}
             </p>
@@ -237,7 +237,7 @@ export function SettingsForm(p: Props) {
         ) : (
         <div className={cardCls}>
           <label className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
+            <span className="text-sm font-medium text-text">{t.autoSync}</span>
             <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="h-4 w-4 accent-teal" />
           </label>
           <p className="mb-2 mt-0.5 text-xs text-text-muted">{t.autoSyncHint}</p>
@@ -325,7 +325,7 @@ export function SettingsForm(p: Props) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {p.strict ? (
             <div className={cardCls}>
-              <span className="text-sm font-semibold text-text">{t.strictMerge}</span>
+              <span className="text-sm font-medium text-text">{t.strictMerge}</span>
               <p className="mt-0.5 text-xs text-text-muted">
                 {t.strictMergeHint}
               </p>

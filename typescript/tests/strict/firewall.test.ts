@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   classifyGarminRequest,
   createStrictFetch,
+  FIREWALL_SELFTEST_HEVY_HOST,
+  FIREWALL_SELFTEST_HOST,
   firewallSelfTest,
+  firewallStats,
   installStrictGarminFirewall,
   isStrictFirewallInstalled,
   StrictModeViolation,
@@ -172,8 +175,20 @@ describe("one process, several copies of the engine (bundlers)", () => {
     expect(await firewallSelfTest(bare)).toBe(false);
     installStrictGarminFirewall(bare);
     const before = network.mock.calls.length;
+    const counted = firewallStats().blocked;
     expect(await firewallSelfTest(bare)).toBe(true);
     expect(network.mock.calls.length).toBe(before);
+    expect(firewallStats().blocked).toBe(counted); // its own requests are not blocked attempts
+  });
+
+  // One rule missing is not "enforced", whichever it is.
+  it.each([["Garmin", FIREWALL_SELFTEST_HOST], ["Hevy", FIREWALL_SELFTEST_HEVY_HOST]])("the self-test fails when writes to %s pass", async (_name, open) => {
+    const guarded = { fetch: (async () => new Response(null, { status: 200 })) as typeof fetch };
+    installStrictGarminFirewall(guarded);
+    const strict = guarded.fetch;
+    const leaky = { fetch: (async (i: RequestInfo | URL, init?: RequestInit) => (new URL(String(i)).hostname === open ? new Response(null, { status: 200 }) : strict(i, init))) as typeof fetch };
+    expect(await firewallSelfTest(leaky)).toBe(false);
+    expect(await firewallSelfTest(guarded)).toBe(true);
   });
 
   it("re-wraps when something else became the outer fetch, so the policy is always first", async () => {

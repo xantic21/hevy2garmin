@@ -77,13 +77,15 @@ const scopeStore = shared.scopes;
 /** Garmin's own hosts: garmin.com, garmin.cn and every subdomain. */
 const GARMIN_HOST = /(^|\.)garmin\.(com|cn)$/i;
 /**
- * The self-test host: classified as Garmin, but in the RFC 2606 `.invalid`
- * TLD, which never resolves. A firewall that is missing from the chain makes
- * the self-test fail with a DNS error, so no real request can ever leave.
+ * The self-test hosts: classified as Garmin and as Hevy, but in the RFC 2606
+ * `.invalid` TLD, which never resolves. A firewall that is missing from the chain
+ * makes the self-test fail with a DNS error, so no real request can ever leave.
  */
 export const FIREWALL_SELFTEST_HOST = "h2g-firewall-selftest.invalid";
+export const FIREWALL_SELFTEST_HEVY_HOST = "h2g-firewall-selftest-hevy.invalid";
 /** Hevy's API and every other host of that domain. The engine can edit a workout there; strict mode only reads. */
 const HEVY_HOST = /(^|\.)hevyapp\.com$/;
+const isHevy = (host: string) => HEVY_HOST.test(host) || host === FIREWALL_SELFTEST_HEVY_HOST;
 const AUTH_HOSTS = /^(sso|diauth)\.garmin\.(com|cn)$/i;
 /** Every request the sign-in code sends that is not a read: exact host and path. */
 const AUTH_ENDPOINTS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -160,7 +162,7 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   // Default deny: a target that cannot be inspected cannot be shown to be harmless.
   if (!url) return { kind: "forbidden", reason: "request target is not inspectable" };
   const host = hostOf(url);
-  const hevy = HEVY_HOST.test(host);
+  const hevy = isHevy(host);
   if (!hevy && !GARMIN_HOST.test(host) && host !== FIREWALL_SELFTEST_HOST) return { kind: "not_garmin" };
 
   const req = input && typeof input === "object" && "method" in (input as object) ? (input as Request) : null;
@@ -261,7 +263,8 @@ export function isStrictModeViolation(e: unknown): boolean {
 
 function block(input: unknown, init: RequestInit | undefined, reason: string): never {
   const url = urlOf(input);
-  if (!url || hostOf(url) !== FIREWALL_SELFTEST_HOST) {
+  const host = url && hostOf(url);
+  if (host !== FIREWALL_SELFTEST_HOST && host !== FIREWALL_SELFTEST_HEVY_HOST) {
     shared.blocked += 1;
     shared.recent.unshift({
       at: new Date().toISOString(),
@@ -274,8 +277,7 @@ function block(input: unknown, init: RequestInit | undefined, reason: string): n
     });
     shared.recent.length = Math.min(shared.recent.length, 20);
   }
-  const hevy = url !== null && HEVY_HOST.test(hostOf(url));
-  throw new StrictModeViolation(hevy ? `Hevy request refused by strict mode firewall: ${reason}` : `Garmin request refused by strict mode firewall: ${reason}`);
+  throw new StrictModeViolation(host && isHevy(host) ? `Hevy request refused by strict mode firewall: ${reason}` : `Garmin request refused by strict mode firewall: ${reason}`);
 }
 
 /** Wrap a fetch with the strict policy. The wrapped fetch is never called for a refused request. */
@@ -348,15 +350,18 @@ export function installStrictGarminFirewall(target: { fetch: typeof fetch } = gl
 }
 
 /**
- * Prove, without any network access, that `target.fetch` refuses a FIT upload.
- * It sends a request to the never-resolving self-test host: refused by the
- * firewall → enforced; anything else (a DNS failure, a response) → not.
+ * Prove, without any network access, that `target.fetch` refuses a FIT upload
+ * and a write to Hevy. It sends both to never-resolving self-test hosts: refused
+ * by the firewall → enforced; anything else (a DNS failure, a response) → not.
  */
 export async function firewallSelfTest(target: { fetch: typeof fetch } = globalThis): Promise<boolean> {
-  try {
-    await target.fetch(`https://${FIREWALL_SELFTEST_HOST}/upload-service/upload/.fit`, { method: "POST", body: "selftest" });
-    return false;
-  } catch (e) {
-    return isStrictModeViolation(e);
+  for (const url of [`https://${FIREWALL_SELFTEST_HOST}/upload-service/upload/.fit`, `https://${FIREWALL_SELFTEST_HEVY_HOST}/v1/workouts`]) {
+    try {
+      await target.fetch(url, { method: "POST", body: "selftest" });
+      return false;
+    } catch (e) {
+      if (!isStrictModeViolation(e)) return false;
+    }
   }
+  return true;
 }

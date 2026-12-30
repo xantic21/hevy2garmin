@@ -95,7 +95,7 @@ export function UpdateBannerView({
   const n = banner.behindBy ?? 0;
   const offerUpdate = banner.canUpdate && (phase === "idle" || phase === "requesting" || phase === "failed");
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-teal/40 bg-teal/10 p-4">
+    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-teal/40 bg-surface p-4">
       <p className="min-w-0 flex-1 basis-full text-sm text-text sm:basis-60">
         {/* Already in sync, "Update available" and See what's new would contradict the line below. */}
         {phase === "up-to-date" ? null : banner.kind === "behind" ? (

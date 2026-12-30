@@ -1,7 +1,7 @@
 /**
  * The sync pipeline "how it works" diagram on the dashboard — a modern data-flow
- * visualization (flat nodes, particles streaming along the connectors,
- * the HR-enrichment loop) whose colours all come from the shared soma-style
+ * visualization (flat nodes, connectors with an arrow, the HR-enrichment loop;
+ * nothing moves) whose colours all come from the shared soma-style
  * tokens (var(--color-*) / currentColor), so restyling soma-style centrally
  * restyles this too. No hardcoded brand hex, no external fonts.
  *
@@ -63,11 +63,7 @@ export function PipelineDiagram({ mappingCount, language = "en" }: { mappingCoun
               .pl-danger { color: var(--color-danger); }
               .pl-canvas { fill: var(--color-canvas); }
               .pl-sub { fill: var(--color-text-muted); }
-              .pl-cbase { stroke: var(--color-border); }
               .pl-amb { stroke: var(--color-border-subtle); }
-              .pl-flow { stroke-dasharray: 2 12; animation: plflow 0.75s linear infinite; }
-              @keyframes plflow { to { stroke-dashoffset: -14; } }
-              @media (prefers-reduced-motion: reduce) { .pl-flow, .pl-particle { display: none; } }
             `}</style>
           </defs>
 
@@ -84,28 +80,16 @@ export function PipelineDiagram({ mappingCount, language = "en" }: { mappingCoun
           <path id="pl-h2" d="M656,300 C628,300 620,300 592,300" fill="none" />
           <path id="pl-h3" d="M534,262 C534,222 534,208 534,168" fill="none" />
 
-          {/* base strokes + animated flow overlay */}
-          <g fill="none" strokeLinecap="round">
-            <use href="#pl-c1" className="pl-cbase" strokeWidth="2.5" /><use href="#pl-c2" className="pl-cbase" strokeWidth="2.5" /><use href="#pl-c3" className="pl-cbase" strokeWidth="2.5" />
-            <g className="pl-teal"><use href="#pl-c1" className="pl-flow" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.8" /></g>
-            <g className="pl-warm"><use href="#pl-c2" className="pl-flow" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.8" /></g>
-            <g className="pl-success"><use href="#pl-c3" className="pl-flow" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.8" /></g>
-            <use href="#pl-h1" className="pl-cbase" strokeWidth="2.5" /><use href="#pl-h2" className="pl-cbase" strokeWidth="2.5" /><use href="#pl-h3" className="pl-cbase" strokeWidth="2.5" />
+          {/* the connectors, each with an arrow where it ends */}
+          <g fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <g className="pl-teal"><use href="#pl-c1" /><path d="M217,113 L224,120 L217,127" /></g>
+            <g className="pl-warm"><use href="#pl-c2" /><path d="M433,113 L440,120 L433,127" /></g>
+            <g className="pl-success"><use href="#pl-c3" /><path d="M649,113 L656,120 L649,127" /></g>
             <g className="pl-danger">
-              <use href="#pl-h1" className="pl-flow" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.8" style={{ animationDuration: "0.95s" }} />
-              <use href="#pl-h2" className="pl-flow" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.8" style={{ animationDuration: "0.95s" }} />
-              <use href="#pl-h3" className="pl-flow" stroke="currentColor" strokeWidth="2.5" strokeOpacity="0.8" style={{ animationDuration: "0.95s" }} />
+              <use href="#pl-h1" /><path d="M743,255 L750,262 L757,255" />
+              <use href="#pl-h2" /><path d="M599,293 L592,300 L599,307" />
+              <use href="#pl-h3" /><path d="M527,175 L534,168 L541,175" />
             </g>
-          </g>
-
-          {/* streaming light particles */}
-          <g className="pl-particle">
-            <circle r="3" className="pl-teal" fill="currentColor"><animateMotion dur="1.6s" repeatCount="indefinite"><mpath href="#pl-c1" /></animateMotion></circle>
-            <circle r="3" className="pl-warm" fill="currentColor"><animateMotion dur="1.6s" begin="0.5s" repeatCount="indefinite"><mpath href="#pl-c2" /></animateMotion></circle>
-            <circle r="3" className="pl-success" fill="currentColor"><animateMotion dur="1.6s" begin="0.9s" repeatCount="indefinite"><mpath href="#pl-c3" /></animateMotion></circle>
-            <circle r="2.7" className="pl-danger" fill="currentColor"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#pl-h1" /></animateMotion></circle>
-            <circle r="2.7" className="pl-danger" fill="currentColor"><animateMotion dur="2.6s" begin="0.9s" repeatCount="indefinite"><mpath href="#pl-h2" /></animateMotion></circle>
-            <circle r="2.7" className="pl-danger" fill="currentColor"><animateMotion dur="3.2s" begin="1.4s" repeatCount="indefinite"><mpath href="#pl-h3" /></animateMotion></circle>
           </g>
 
           {/* top-row stage cards */}
@@ -114,7 +98,7 @@ export function PipelineDiagram({ mappingCount, language = "en" }: { mappingCoun
               <rect x={s.x} y="76" width={s.w} height="88" rx="16" className="pl-canvas" stroke="currentColor" strokeOpacity="0.55" />
               <rect x={s.x} y="76" width={s.w} height="88" rx="16" fill="currentColor" opacity="0.07" />
               <rect x={s.x} y="76" width={s.w} height="3.5" rx="1.75" fill="currentColor" />
-              <text x={s.x + s.w / 2} y="118" textAnchor="middle" fontSize="17" fontWeight="700" fill={s.titleVar}>{s.title}</text>
+              <text x={s.x + s.w / 2} y="118" textAnchor="middle" fontSize="17" fontWeight="600" fill={s.titleVar}>{s.title}</text>
               <text x={s.x + s.w / 2} y="140" textAnchor="middle" fontSize="13" className="pl-sub">
                 {s.dynamic ? mapSub : s.sub}
               </text>

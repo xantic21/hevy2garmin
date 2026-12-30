@@ -160,6 +160,7 @@ export type StrictReasonCode =
   | "not_recorded" // written and verified, but not recorded here yet
   | "not_finished" // the Hevy workout is still running
   | "no_activity" // no watch recording yet
+  | "activity_gone" // there was one, and Garmin no longer lists it
   | "garmin_unreadable"; // Garmin did not answer; nothing was decided
 
 export interface StrictPlan {
@@ -178,7 +179,7 @@ export interface StrictPlan {
 export interface StrictSyncResult {
   status: StrictStatus;
   reason: string | null;
-  /** Always set with `blocked` and `pending`. */
+  /** Always set with `blocked` and `pending`; with `failed` when verified sets are already on Garmin. */
   code?: StrictReasonCode;
   trigger: StrictTrigger;
   dryRun: boolean;
@@ -206,7 +207,10 @@ export const DEFAULT_LEASE_MS = 10 * 60 * 1000;
 const AUTOMATIC: ReadonlySet<StrictTrigger> = new Set(["cron", "webhook"]);
 
 /** A refusal or a wait without its code does not compile. */
-type Coded = { status: Exclude<StrictStatus, "blocked" | "pending"> } | { status: "blocked" | "pending"; code: StrictReasonCode };
+type Coded =
+  | { status: Exclude<StrictStatus, "blocked" | "pending" | "failed"> }
+  | { status: "blocked" | "pending"; code: StrictReasonCode }
+  | { status: "failed"; code?: "partly_written" | "not_recorded" };
 
 function result(base: Partial<StrictSyncResult> & Pick<StrictSyncResult, "trigger" | "dryRun"> & Coded): StrictSyncResult {
   return {
@@ -422,7 +426,12 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
     return result({ ...idBase, status: "needs_review", reason: "Garmin listing may be truncated; refusing to decide", issues: intent.issues });
   }
   const decision = selectStrictMergeMatch(workout, listing, now);
+  const ownBinding = bindingOf(hevyId);
   if (decision.status !== "matched") {
+    // It had its activity before, so it is not waiting for the watch (audit N41).
+    if (decision.status === "pending" && ownBinding && !listing.some((a) => a.activityId === ownBinding.garminActivityId)) {
+      return result({ ...idBase, status: "pending", code: "activity_gone", reason: `Garmin no longer lists activity ${ownBinding.garminActivityId}, which this workout is bound to`, issues: intent.issues });
+    }
     return result({ ...idBase, ...(decision.status === "pending" ? { status: "pending", code: "no_activity" } : { status: "needs_review" }), reason: decision.reason, issues: intent.issues });
   }
   const activity = decision.match.activity;
@@ -443,7 +452,6 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   if (actBinding && actBinding.hevyId !== hevyId) {
     return result({ ...actBase, status: "needs_review", reason: `activity is already bound to Hevy workout ${actBinding.hevyId}` });
   }
-  const ownBinding = bindingOf(hevyId);
   if (ownBinding && ownBinding.garminActivityId !== activityId) {
     return result({ ...actBase, status: "needs_review", reason: `workout is already bound to activity ${ownBinding.garminActivityId}` });
   }
@@ -457,7 +465,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
   } catch (e) {
     return result({ ...actBase, status: "pending", code: "garmin_unreadable", reason: `Garmin activity unreadable: ${(e as Error).message}`, ...unavailable(e) });
   }
-  if (!detail) return result({ ...actBase, status: "pending", code: "no_activity", reason: "the activity is no longer on Garmin" });
+  if (!detail) return result({ ...actBase, status: "pending", code: "activity_gone", reason: "the activity is no longer on Garmin" });
   const detailType = (detail.activityTypeDTO as { typeKey?: string } | undefined)?.typeKey;
   const detailMaker = String((detail.metadataDTO as { manufacturer?: string } | undefined)?.manufacturer ?? "").toUpperCase();
   const detailChecked: Record<string, unknown> = detail;
@@ -562,6 +570,12 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
 
   const journalIds: string[] = [];
   let writes = 0;
+  // What is on Garmin and verified, by this run or found applied. `writes` cannot say it: a refused request counts too (audit N39).
+  let setsVerified = setsAlreadyApplied;
+  let namesVerified = newName === null && newDescription === null;
+  const landed = () => (!setsVerified ? undefined : namesVerified ? "not_recorded" : "partly_written");
+  // A request left, and its read-back has not settled it.
+  let unsettled = false;
   const preservedBefore = extractPreservedMetrics(detail);
   const done = (r: Partial<StrictSyncResult> & Coded) =>
     result({ ...actBase, issues, plan, journalIds, writes, ...r });
@@ -616,12 +630,13 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
     const intact = (b: typeof origBack) => b != null && sha256Canonical(b.payload) === b.sha256;
     if (!intact(origBack) || !intact(preBack) || preBack!.sha256 !== snapshotSha) {
       await ledger.releaseBinding(hevyId, owner, { lastError: "backup could not be verified; nothing was written" });
-      return done({ status: "failed", reason: "backup could not be verified; nothing was written" });
+      return done({ status: "failed", code: landed(), reason: "backup could not be verified; nothing was written" });
     }
 
     // 7. The writes, each journaled and verified. Sets first: a name or a
     //    description is never changed on an activity whose sets are wrong.
     const write = async (step: JournalStep, kind: GarminWriteKind, intended: unknown, perform: () => Promise<void>, expectSets?: unknown) => {
+      const before = writes;
       const outcome = await guardedWrite({
         ledger,
         garmin,
@@ -634,20 +649,26 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
         backupId: pre.id,
         backupPayload: snapshot,
         preservedBefore,
-        perform,
+        perform: () => {
+          unsettled = true;
+          writes = before + 1;
+          return perform();
+        },
         sleep,
         verifyDelayMs,
         fence,
         expectSets,
       });
       if (outcome.journalId) journalIds.push(outcome.journalId);
-      writes += outcome.sent ? 1 : 0;
+      writes = before + (outcome.sent ? 1 : 0);
+      unsettled = outcome.status === "uncertain" || outcome.status === "needs_review";
       return outcome;
     };
 
     if (!setsAlreadyApplied) {
       const o = await write("exercise_sets", "exercise_sets", payload, () => garmin.putExerciseSets(activityId, payload));
-      if (o.status !== "verified") return finishFailure(o);
+      if (o.status !== "verified") return await finishFailure(o);
+      setsVerified = true;
     }
     if (newName !== null || newDescription !== null) {
       const fields: { activityName?: string; description?: string } = {};
@@ -655,7 +676,8 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
       if (newDescription !== null) fields.description = newDescription;
       // The sets must still be what this run verified (or found applied) when the name changes.
       const o = await write("metadata", "metadata", fields, () => garmin.updateActivityMetadata(activityId, fields), payload);
-      if (o.status !== "verified") return finishFailure(o);
+      if (o.status !== "verified") return await finishFailure(o);
+      namesVerified = true;
     }
 
     // 8. Record it, still under an uninterrupted lock. The calories and heart rate are the watch's own.
@@ -665,7 +687,7 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
       return done({ status: "blocked", code: "not_recorded", reason: `${lapsed}; the writes were verified but are not recorded yet; a manual sync records them` });
     }
     const summary = (detail.summaryDTO ?? {}) as Record<string, unknown>;
-    await ledger.releaseBinding(hevyId, owner, { state: "verified", lastError: null, lastJournalId: journalIds.at(-1) ?? null });
+    // The binding last: until it is verified, one more manual sync records what is missing.
     await legacy.markSynced(hevyId, {
       garminActivityId: String(activityId),
       title: intent.title,
@@ -675,10 +697,12 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
       syncMethod: "strict_inplace",
       ...(options.resync ? { resync: true } : {}),
     });
+    await ledger.releaseBinding(hevyId, owner, { state: "verified", lastError: null, lastJournalId: journalIds.at(-1) ?? null });
     return done({ status: "synced" });
   } catch (e) {
     await ledger.releaseBinding(hevyId, owner, { lastError: (e as Error).message.slice(0, 500) }).catch(() => false);
-    return done({ status: "failed", reason: (e as Error).message });
+    const reason = (e as Error).message;
+    return done(unsettled ? { status: "uncertain", reason } : { status: "failed", code: landed(), reason });
   }
 
   async function finishFailure(o: GuardedOutcome): Promise<StrictSyncResult> {
@@ -689,9 +713,10 @@ export async function strictInPlaceSync(deps: StrictSyncDeps, options: StrictSyn
       await ledger.releaseBinding(hevyId, owner, { lastError: o.reason }).catch(() => false);
     }
     const rest = { reason: o.reason, mismatches: o.mismatches };
-    // Refused between the two writes: the sets are on Garmin and verified, so this is not "nothing happened".
-    if (o.status === "blocked") return done({ status: "blocked", code: writes > 0 ? "partly_written" : o.code, ...rest });
-    return done({ status: o.status === "needs_review" || o.status === "uncertain" ? o.status : "failed", ...rest });
+    // Stopped before the name: the sets are on Garmin and verified, so this is not "nothing happened".
+    if (o.status === "blocked") return done({ status: "blocked", code: landed() ?? o.code, ...rest });
+    if (o.status === "needs_review" || o.status === "uncertain") return done({ status: o.status, ...rest });
+    return done({ status: "failed", code: landed(), ...rest });
   }
   }
 }
@@ -909,7 +934,11 @@ async function verifyJournalEntry(
     return { status: "verified", reason: null, journalId, sent };
   }
   if (setsUnchanged && metaUnchanged && !metrics.length) {
-    const reason = `Garmin did not apply the ${spec.step} write${sendError ? `: ${sendError}` : ""}; the activity is unchanged`;
+    const why = sendError ? `: ${sendError}` : "";
+    const reason =
+      spec.step === "metadata"
+        ? `Garmin did not apply the metadata write${why}; the name and description are unchanged`
+        : `Garmin did not apply the ${spec.step} write${why}; the activity is unchanged`;
     if (!(await ledger.advanceJournal(journalId, from, "not_applied", { reason }))) return conflict();
     return { status: "not_applied", reason, journalId, sent };
   }

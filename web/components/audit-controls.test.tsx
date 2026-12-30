@@ -251,6 +251,56 @@ describe("a confirm that is refused because the plan changed (audit N33)", () =>
     expect(calls.at(-1)!.path).toBe("/api/sync-one");
   });
 
+  // Audit N39: an answer without a code or a workout, and none at all, went on to the next workout.
+  it.each<[string, () => void, string | null]>([
+    ["a failure", () => (answer = { ...refused, status: "failed", strict: { status: "failed", writes: 1, reason: RAW } }), "Not merged: the merge failed."],
+    ["an unknown result", () => (answer = { ...refused, status: "processing", strict: { status: "uncertain", writes: 1, reason: RAW } }), "Unclear: the result of the write is unknown."],
+    ["a refusal that names no workout", () => (answer = { ...refused, workout: null, strict: { status: "blocked", code: "stopped", reason: RAW } }), "Not merged: all writes are stopped; lift the stop first."],
+    ["no answer", () => vi.stubGlobal("fetch", async () => new Response("{}", { status: 504 })), null],
+  ])("the single sync previews the same workout again after %s", async (_name, happens, says) => {
+    const draw = () => render(SyncPanel, { ready: true, strict: true });
+    const send = globalThis.fetch;
+    answer = plan;
+    await press(draw(), dashboard.en.preview);
+    await press(draw(), dashboard.en.syncNow);
+    happens();
+    await press(draw(), dashboard.en.confirmMerge);
+    if (says) expect(main(draw())).toContain(says);
+    vi.stubGlobal("fetch", send);
+    answer = plan;
+    for (const next of ["/api/sync/syn-1", "/api/sync-one"]) {
+      await press(draw(), dashboard.en.preview);
+      expect(calls.at(-1)!.path).toBe(next);
+    }
+  });
+
+  it("after a merge the single sync goes on to the next workout", async () => {
+    const draw = () => render(SyncPanel, { ready: true, strict: true });
+    answer = plan;
+    await press(draw(), dashboard.en.preview);
+    await press(draw(), dashboard.en.syncNow);
+    answer = { status: "synced", dryRun: false, workout: plan.workout, strict: { status: "synced", activityId: 1 } };
+    await press(draw(), dashboard.en.confirmMerge);
+    answer = plan;
+    await press(draw(), dashboard.en.preview);
+    expect(calls.at(-1)!.path).toBe("/api/sync-one");
+  });
+
+  it("a merge that is half done is called that, in the pill, the sentence and the loop", async () => {
+    answer = { status: "failed", dryRun: false, workout: plan.workout, strict: { status: "failed", code: "partly_written", writes: 2, reason: RAW } };
+    const panel = () => render(SyncPanel, { ready: true, strict: true });
+    await press(panel(), dashboard.en.preview); // any live answer is drawn the same way
+    expect(main(panel())).toContain("Not finished");
+    expect(main(panel())).toContain("Partly merged: the sets are on Garmin and verified, the name and description are not; preview the workout again and confirm it.");
+    expect(main(panel())).not.toMatch(/Failed|Not merged/);
+    state.slots = [];
+    const loop = () => render(SyncLoop, { ready: true, strict: true });
+    await press(loop(), dashboard.en.syncAllNow);
+    await press(loop(), dashboard.en.start);
+    expect(main(loop())).toContain("Partly merged: the sets are on Garmin and verified");
+    expect(main(loop())).not.toContain(dashboard.en.loopStop.failed);
+  });
+
   it("the loop names the reason too", async () => {
     answer = { status: "deferred", workout: plan.workout, strict: { status: "blocked", code: "busy", reason: RAW, writes: 0 } };
     const draw = () => render(SyncLoop, { ready: true, strict: true });

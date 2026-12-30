@@ -68,7 +68,7 @@ export function RoutineSchedules({
       {items.map((e) => (
         <span
           key={e.scheduleId}
-          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-teal/15 px-2 py-0.5 text-xs font-medium text-on-teal-bg"
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-teal-bg px-2 py-0.5 text-xs font-medium text-on-teal-bg"
         >
           {shown(e.date)}
           {!readOnly && (
@@ -78,7 +78,7 @@ export function RoutineSchedules({
               disabled={busy !== null}
               title={t.unschedule}
               aria-label={t.unscheduleDate(shown(e.date))}
-              className="leading-none text-teal/70 transition-colors hover:text-danger disabled:opacity-50"
+              className="leading-none text-on-teal-bg transition-colors duration-feedback hover:text-danger disabled:opacity-50"
             >
               ×
             </button>
