@@ -12,18 +12,32 @@ function dbTests(dir = ""): string[] {
   });
 }
 
-/** The jobs of the workflow, each as its own text. */
-const jobsOf = (text: string) =>
-  text
-    .split("\n")
-    .filter((l) => !l.trim().startsWith("#"))
-    .join("\n")
-    .split(/^jobs:$/m)[1]
-    .split(/^(?=  [\w-]+:$)/m)
-    .slice(1);
+/** When the workflow runs, word for word: a filter on the pull request would leave some of them unchecked. */
+const TRIGGER = `on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+`;
+/** Every key at this depth is one of these, spelled like this. So `"if"`, `if :`, `needs` and what comes next are all noticed (audit N43). */
+const only = (text: string, indent: string, keys: string) => text.split("\n").every((l) => !new RegExp(`^${indent}[^ ]`).test(l) || new RegExp(`^${indent}(${keys}):( |$)`).test(l));
+/** Variables that decide what a shell or Node does before it reads its command. */
+const PRELOADED = /\b(BASH_ENV|SHELLOPTS|BASHOPTS|LD_PRELOAD|NODE_OPTIONS|GITHUB_ENV|GITHUB_PATH)\b|\bPATH["']?\s*:/;
 
-/** A step that runs, and whose failure fails the job. */
-const binding = (job: string, step: string) => !/^    if:/m.test(job) && !/^    continue-on-error:/m.test(job) && !/^\s+(if|continue-on-error):/m.test(step);
+/** The jobs of a workflow that runs for every pull request, each as its own text. */
+function jobsOf(text: string): string[] {
+  const plain = text.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+  if (!`${plain}\n`.split(/^(?=\S)/m).some((block) => block.trimEnd() === TRIGGER.trimEnd())) return [];
+  if (!only(plain, "", "name|on|permissions|concurrency|jobs") || PRELOADED.test(plain)) return [];
+  return plain.split(/^jobs:$/m)[1].split(/^(?=  [\w-]+:$)/m).slice(1);
+}
+
+/** A step that runs, with the runner's own shell, which stops at a failure, and whose failure fails the job. */
+const binding = (job: string, step: string) =>
+  only(job.split(/^    steps:$/m)[0].replace(/^.*\n/, ""), "    ", "name|runs-on|timeout-minutes|defaults|services|env") &&
+  only(job.split(/^    steps:$/m)[1] ?? "-", "    ", "") &&
+  !/\bshell["']?\s*:/.test(job) &&
+  only(step.replace(/^      - /, "        "), "        ", "name|id|uses|with|env|working-directory|run");
 const stepsOf = (job: string) => job.split(/^(?=      - )/m).slice(1);
 /** A job that starts its own Postgres and names it. */
 const hasDatabase = (job: string) => /^    services:\n      postgres:\n        image: postgres:/m.test(job) && /^\s+DATABASE_URL: postgres(ql)?:\/\/\S+@localhost:\d+\/\S+$/m.test(job);
@@ -73,13 +87,13 @@ const PREVIEW_STEPS = [
           [ "$code" = "200" ] || { echo "GET /login -> $code"; cat preview.log; exit 1; }`,
 ];
 const NAME = (step: string) => `${step.split("\n")[0]}\n`;
-/** Both steps stand one after the other in a job that counts, with the runner's own shell, which stops at a failure. */
+/** Both steps stand one after the other in a job that counts. */
 const previewServed = (text: string) =>
   jobsOf(text).some((job) => {
     const steps = stepsOf(job).map((step) => step.trimEnd());
     const at = steps.indexOf(PREVIEW_STEPS[0]);
-    return at >= 0 && steps[at + 1] === PREVIEW_STEPS[1] && PREVIEW_STEPS.every((step) => binding(job, step)) && !/^\s+shell:/m.test(job.split(/^    steps:$/m)[0]);
-  }) && !/^\s+shell:/m.test(text.split(/^jobs:$/m)[0]);
+    return at >= 0 && steps[at + 1] === PREVIEW_STEPS[1] && PREVIEW_STEPS.every((step) => binding(job, step));
+  });
 
 describe("ci.yml", () => {
   it("runs every database test in a job with a database", () => {
@@ -95,7 +109,7 @@ describe("ci.yml", () => {
 
   it("does not count a test run that could not fail or has no database", () => {
     const job = (extra: string, run: string, url = "postgresql://test:test@localhost:5432/x", service = "    services:\n      postgres:\n        image: postgres:16\n") =>
-      `jobs:\n  a:\n${service}    env:\n      DATABASE_URL: ${url}\n    steps:\n      - name: t\n${extra}        run: ${run}\n`;
+      `${TRIGGER}\njobs:\n  a:\n${service}    env:\n      DATABASE_URL: ${url}\n    steps:\n      - name: t\n${extra}        run: ${run}\n`;
     const good = 'TEST_DATABASE_URL="${DATABASE_URL:?}" npx vitest run lib/x.db.test.ts';
     expect(databaseTestsRun(job("", good))).toContain("lib/x.db.test.ts");
     for (const [what, text] of [
@@ -103,6 +117,11 @@ describe("ci.yml", () => {
       ["an unset database", job("", good, '""')],
       ["no database service", job("", good, undefined, "")],
       ["a step switched off", job("        if: false\n", good)],
+      ["a step switched off in quotes", job('        "if": false\n', good)],
+      ["a step switched off with a space", job("        if : false\n", good)],
+      ["a step that begins with being off", job("", good).replace("- name: t\n", "- if: false\n        name: t\n")],
+      ["a job switched off below its steps", `${job("", good)}    if: false\n`],
+      ["no pull request", job("", good).replace("  pull_request:\n    branches: [main]\n", "")],
       ["a masked failure", job("", `${good} || true`)],
       ["a tolerated failure", job("        continue-on-error: true\n", good)],
     ]) expect(databaseTestsRun(text), what).toEqual([]);
@@ -117,6 +136,13 @@ describe("ci.yml", () => {
     expect(previewServed(workflow)).toBe(true);
     const [build, start] = PREVIEW_STEPS;
     const script = '          code=\n';
+    /** The job of the preview, with `lines` among its own keys. */
+    const inJob = (lines: string, from = workflow) => from.replace(/^(  [\w-]+:\n)(?=(?:(?!^  [\w-]+:\n)[\s\S])*Start that preview build)/m, (head) => `${head}${lines}`);
+    const off = workflow.replace("\njobs:\n", "$&  off:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n\n");
+    // What changes nothing for these steps is let through: another job that is off, a variable of the job.
+    expect(off).not.toBe(workflow);
+    expect(previewServed(off)).toBe(true);
+    expect(previewServed(inJob("    env:\n      SOME_VALUE: x\n"))).toBe(true);
     for (const [what, text] of [
       ["the start switched off", workflow.replace(NAME(start), `$&        if: false\n`)],
       ["the build switched off", workflow.replace(NAME(build), `$&        if: false\n`)],
@@ -129,7 +155,25 @@ describe("ci.yml", () => {
       ["such a shell for the whole job", workflow.replace(/^    defaults:\n      run:\n/gm, "$&        shell: bash {0}\n")],
       ["the self-hosted shape", workflow.replace('          VERCEL: "1"\n', "")],
       ["a masked build", workflow.replace("H2G_STAGING: synthetic\n        run: npm run build\n", "H2G_STAGING: synthetic\n        run: npm run build || true\n")],
-      ["the job switched off", workflow.replace(/^(  [\w-]+:\n)(?=(?:(?!^  [\w-]+:\n)[\s\S])*Start that preview build)/m, "$1    if: false\n")],
+      ["the job switched off", inJob("    if: false\n")],
+      // Audit N43: other spellings, and what stands around the job.
+      ["the job switched off in quotes", inJob('    "if": false\n')],
+      ["the job switched off in single quotes", inJob("    'if': false\n")],
+      ["the job switched off with a space", inJob("    if : false\n")],
+      ["a tolerated failure of the job in quotes", inJob('    "continue-on-error": true\n')],
+      ["keys taken from elsewhere", inJob("    <<: *off\n")],
+      ["a job that waits for one that is off", inJob("    needs: off\n", off)],
+      ["a file the shell reads first", inJob("    env:\n      BASH_ENV: ./off.sh\n")],
+      ["such a file for the workflow", workflow.replace("\njobs:\n", "\nenv:\n  BASH_ENV: ./off.sh\n$&")],
+      ["such a file from an earlier step", workflow.replace(NAME(build), '      - run: echo "BASH_ENV=./off.sh" >> "$GITHUB_ENV"\n$&')],
+      ["a shell that runs nothing", inJob("    env: { SHELLOPTS: noexec }\n")],
+      ["such a shell in quotes", inJob('    defaults:\n      run:\n        "shell": bash -n {0}\n')],
+      ["such a shell for the workflow", workflow.replace("\njobs:\n", "\ndefaults:\n  run:\n    shell : bash -n {0}\n$&")],
+      ["no pull request", workflow.replace("  pull_request:\n    branches: [main]\n", "")],
+      ["closed pull requests only", workflow.replace("  pull_request:\n", "$&    types: [closed]\n")],
+      ["pull requests for another branch", workflow.replace("  pull_request:\n    branches: [main]\n", "  pull_request:\n    branches: [off]\n")],
+      ["pull requests without some files", workflow.replace("  pull_request:\n", "$&    paths-ignore: [web/**]\n")],
+      ["the trigger twice", workflow.replace("\npermissions:\n", '\n"on": workflow_dispatch\n$&')],
     ]) {
       expect(text, `${what}: planted`).not.toBe(workflow);
       expect(previewServed(text), what).toBe(false);
