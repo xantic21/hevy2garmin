@@ -161,7 +161,7 @@ export default async function HistoryPage() {
       </header>
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}

@@ -105,7 +105,7 @@ export function RestoreChoice({
   // A prop, not the context: this stays a stateless function.
   const t = strict[language];
   return (
-    <div role="group" aria-label={t.restoreGroup(journalId)} className="flex w-full flex-col gap-2 rounded-2xl bg-canvas/70 px-4 py-3">
+    <div role="group" aria-label={t.restoreGroup(journalId)} className="flex w-full flex-col gap-2 rounded-2xl bg-canvas px-4 py-3">
       <p className="t-caption text-text-secondary">{t.restoreWhich}</p>
       <ul className="t-caption list-disc pl-4 text-text-muted">
         <li>{t.restoreOriginalHelp}</li>
@@ -141,9 +141,9 @@ function Fact({ label, value, tone }: { label: string; value: string; tone: "ok"
   const toneClass =
     tone === "ok" ? "text-success" : tone === "warn" ? "text-warning" : tone === "bad" ? "text-danger" : "text-text-secondary";
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-canvas/70 px-4 py-3">
+    <div className="flex flex-col gap-1 rounded-2xl bg-canvas px-4 py-3">
       <span className="t-eyebrow">{label}</span>
-      <span className={`text-sm font-semibold ${toneClass}`}>{value}</span>
+      <span className={`text-sm font-medium ${toneClass}`}>{value}</span>
     </div>
   );
 }
@@ -501,7 +501,7 @@ export function StrictPanel({ initial, connected = true, timeZone = null }: { in
 
           {goLiveSteps(status).length > 0 && (
             <div className="rounded-2xl border border-border px-4 py-3 text-sm text-text">
-              <p className="font-semibold">{t.manualOnly}</p>
+              <p className="font-medium">{t.manualOnly}</p>
               <p className="mt-1 text-text-secondary">
                 {withIdentifiers(t.lockedUntil(goLiveSteps(status, language).join("; ")))}
               </p>

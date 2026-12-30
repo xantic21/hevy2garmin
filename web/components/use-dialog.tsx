@@ -89,7 +89,7 @@ export function Dialog({ request, onClose }: { request: DialogRequest; onClose: 
           {request.name && <span className="block" data-outside-text>{request.name}</span>}
         </p>
         {request.field && (
-          <label className="mt-4 block text-sm font-semibold text-text">
+          <label className="mt-4 block text-sm font-medium text-text">
             {request.field}
             <input
               type="text"

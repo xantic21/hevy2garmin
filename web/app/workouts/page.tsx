@@ -173,7 +173,7 @@ export default async function WorkoutsPage() {
       {data.dbConfigured && <CandidatesList timeZone={data.timeZone ?? null} />}
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}

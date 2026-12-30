@@ -29,7 +29,7 @@ import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
 import { writesWaiting } from "./writes-waiting.mjs";
 import { selectsCentred, selectsClear, tablesReachable } from "./layout-checks.mjs";
-import { checkFixtures, checkLateFont, checkStates, checkText, matrix, REAL_WIDTHS, setText } from "./ui-text/check.mjs";
+import { checkControls, checkFixtures, checkLateFont, checkStates, checkText, keepsTyping, matrix, REAL_WIDTHS, setText, TEXT_FIELDS } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -193,6 +193,38 @@ async function scan(page) {
  * The UI rules' text matrix (ui-text/check.mjs): every page, one browser, once per
  * language. The browser's language (Accept-Language) picks the dashboard's.
  */
+/**
+ * Every kind of control focused and pressed, in both looks, and every text field while the window, the
+ * text size and the look change (design rules, edition 1.4, section 7 and L-13).
+ */
+async function controlsAndTyping(browser) {
+  const found = [];
+  let fields = 0;
+  const kinds = { light: new Set(), dark: new Set() };
+  for (const colorScheme of ["light", "dark"]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
+    const page = await context.newPage();
+    await open(page, base, "/login", { waitUntil: "networkidle" });
+    await signIn(page, base, password);
+    for (const path of pages) {
+      await open(page, base, path, { waitUntil: "networkidle" });
+      if (colorScheme === "light") {
+        const count = await page.locator(TEXT_FIELDS).count();
+        for (let i = 0; i < count; i++, fields++) found.push(...(await keepsTyping(page, page.locator(TEXT_FIELDS).nth(i))).map((f) => `${path} field ${i + 1}: ${f}`));
+        // What was typed above is no state a person comes back to.
+        if (count) await open(page, base, path, { waitUntil: "networkidle" });
+      }
+      found.push(...(await checkControls(page, kinds[colorScheme])).map((f) => `${colorScheme} ${path}: ${f}`));
+    }
+    await context.close();
+  }
+  // The kinds and fields the rehearsed pages have: fewer means that a page did not show them.
+  if (Math.min(kinds.light.size, kinds.dark.size) < 20) found.push(`only ${kinds.light.size} and ${kinds.dark.size} kinds of control`);
+  if (fields < 8) found.push(`only ${fields} text fields`);
+  console.log(found.length ? `FAIL  controls and typing  ${found.join("; ")}` : `PASS  controls and typing (${kinds.light.size} kinds of control in two looks, ${fields} text fields through 7 changes)`);
+  return found.length;
+}
+
 async function textMatrix(browser, locale) {
   const fixtures = await checkFixtures(browser);
   console.log(fixtures.failed.length ? `FAIL  ${locale} text probe negative tests: ${fixtures.failed.join("; ")}` : `PASS  ${locale} text probe turns red on each of its deliberate errors (${fixtures.count} pages)`);
@@ -351,6 +383,7 @@ try {
   failures += apart.length;
   console.log(apart.length ? `FAIL  routines search  ${apart.join("; ")}` : "PASS  routines search");
   await context.close();
+  failures += await controlsAndTyping(browser);
   failures += await writesWaiting(browser, base, password);
   for (const locale of ["en-US", "de-DE"]) failures += await textMatrix(browser, locale);
 } finally {

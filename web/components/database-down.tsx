@@ -14,7 +14,7 @@ export function DatabaseDownPage({ title }: { title: string }) {
       <header className="mb-6">
         <h1 className="oui-title">{title}</h1>
       </header>
-      <div role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-danger">
+      <div role="alert" className="rounded-lg border border-danger/40 bg-danger-bg p-4 text-sm text-danger">
         {t.databaseDown}
       </div>
     </main>

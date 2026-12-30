@@ -37,12 +37,12 @@ interface SyncResult {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  synced: "bg-success/15 text-success",
-  dry_run: "bg-teal/15 text-on-teal-bg",
+  synced: "bg-success-bg text-success",
+  dry_run: "bg-teal-bg text-on-teal-bg",
   skipped: "bg-surface-active text-text-muted",
-  deferred: "bg-warm/15 text-warm",
+  deferred: "bg-warm-bg text-warm",
   none: "bg-surface-active text-text-muted",
-  error: "bg-danger/15 text-danger",
+  error: "bg-danger-bg text-danger",
 };
 
 /**
@@ -163,7 +163,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       {!ready && <p className="mt-3 text-sm text-warning">{t.connectFirst}</p>}
 
       {confirmLive && (
-        <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
+        <p className="mt-3 rounded-lg border border-warm/40 bg-warm-bg p-3 text-xs text-warm">
           {strict
             ? t.warnMergeOne
             : t.warnUploadOne}
@@ -171,7 +171,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+        <p className="mt-3 rounded-lg border border-danger/40 bg-danger-bg p-3 text-sm text-danger" role="alert">
           {error}
         </p>
       )}

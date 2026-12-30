@@ -247,7 +247,7 @@ function StatCard({
   return (
     <div className="rounded-xl bg-surface-elevated border border-border p-4">
       <div className="break-words text-xs text-text-muted">{label}</div>
-      <div className={`mt-1 text-3xl font-bold tabular-nums ${accent}`}>{value}</div>
+      <div className={`mt-1 text-3xl font-semibold tabular-nums ${accent}`}>{value}</div>
     </div>
   );
 }
@@ -284,7 +284,7 @@ export default async function DashboardPage() {
       {!strict && <UpdateBanner />}
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}
@@ -296,7 +296,7 @@ export default async function DashboardPage() {
       </section>
 
       {data.dbConfigured && (!data.hevyConnected || !data.garminConnected) && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm/10 p-4">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm-bg p-4">
           <p className="text-sm text-warm">
             {!data.hevyConnected && !data.garminConnected
               ? t.connectBoth

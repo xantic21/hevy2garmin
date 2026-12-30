@@ -57,11 +57,11 @@ export function ledgerStatusClass(status: string): string {
 }
 
 const LEDGER_STATUS_CLASS: Record<string, string> = {
-  success: "bg-success/15 text-success",
-  manual: "bg-warm/15 text-warm",
+  success: "bg-success-bg text-success",
+  manual: "bg-warm-bg text-warm",
   skipped: "bg-surface-active text-text-muted",
-  restored: "bg-warm/15 text-warm",
-  failed: "bg-danger/15 text-danger",
+  restored: "bg-warm-bg text-warm",
+  failed: "bg-danger-bg text-danger",
 };
 
 /** The outcome after the dot in a sync_log.trigger (lib/strict-routes.ts AutomaticOutcome, among others). */

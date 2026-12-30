@@ -52,20 +52,20 @@ describe("NavBar on a phone", () => {
     expect(desktop).toContain("Log out");
   });
 
-  // Measured in bold in Inter and in both fonts that stand in for it, whichever is widest, in em. A label
-  // with less room makes a bar wrap in another place when the font arrives (audit N44).
+  // Measured in Inter and in both fonts that stand in for it, whichever is widest, in em, at 500 (the name
+  // and "Log out" at 600). A label with less room makes a bar wrap in another place when the font arrives (audit N44).
   const NEEDS: Record<string, number> = {
-    hevy2garmin: 6.162, // set tight: 6.437 less 11 × 0.025
-    Dashboard: 5.341, "Übersicht": 4.805,
-    Workouts: 4.737, Training: 4.006,
-    Routines: 4.331, Routinen: 4.386,
-    Mappings: 4.849, Zuordnungen: 6.639,
-    History: 3.588, Verlauf: 3.552,
-    Settings: 4.118, Optionen: 4.53, Mehr: 2.545,
-    Setup: 2.895, Einrichtung: 5.664,
-    Strict: 2.7, Strikt: 2.694,
-    "Strict in-place": 6.964, "Strikter Modus": 7.274,
-    "Log out": 3.71, Abmelden: 5.02,
+    hevy2garmin: 6.054, // set tight: 6.329 less 11 × 0.025
+    Dashboard: 5.216, "Übersicht": 4.661,
+    Workouts: 4.559, Training: 3.852,
+    Routines: 4.192, Routinen: 4.252,
+    Mappings: 4.73, Zuordnungen: 6.417,
+    History: 3.463, Verlauf: 3.398,
+    Settings: 3.974, Optionen: 4.39, Mehr: 2.471,
+    Setup: 2.814, Einrichtung: 5.433,
+    Strict: 2.588, Strikt: 2.577,
+    "Strict in-place": 6.753, "Strikter Modus": 7.064,
+    "Log out": 3.71, Abmelden: 4.944,
   };
   it("the room of a label is what it needs, and hardly more", () => {
     expect(Object.keys(LABEL_ROOM).sort()).toEqual(Object.keys(NEEDS).sort());

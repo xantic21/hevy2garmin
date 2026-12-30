@@ -7,7 +7,7 @@ const file = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 /** The portfolio's shared files are copied unchanged; a new edition brings new hashes here. */
 describe("the shared design files", () => {
   it.each([
-    ["scripts/ui-text/text-probe.js", "658111a80ef44681d7dddb6b087f7144e615cc018d4f71c1ebff06d71628e814"],
+    ["scripts/ui-text/text-probe.js", "de8737f0053a0552a3c14e98eb5849fc7b43833b7512cec47cba719736d4390d"],
     ["styles/fonts/Inter.woff2", "fcdd8d3ab20df75b06745c841ccd1898133f5b913d20d6fdf2004c11d3b594ee"],
     ["styles/fonts/inter.css", "1c1f3d03f50018e925d0f504cf587e85fb5c904e7890199728f4806dd6c6a66b"],
     ["styles/fonts/OFL.txt", "bcd12439556d658ea9fabace61410ce95415275700f5de0e58c6a7b19e263e98"],

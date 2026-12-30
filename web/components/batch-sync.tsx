@@ -181,7 +181,7 @@ export function BatchSync({ ready, onServer = false, strict = false, held = null
       </div>
 
       {confirm && (
-        <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
+        <p className="mt-3 rounded-lg border border-warm/40 bg-warm-bg p-3 text-xs text-warm">
           {strict
             ? t.warnMergeAll
             : t.warnUploadAll}
@@ -189,7 +189,7 @@ export function BatchSync({ ready, onServer = false, strict = false, held = null
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+        <p className="mt-3 rounded-lg border border-danger/40 bg-danger-bg p-3 text-sm text-danger" role="alert">
           {error}
         </p>
       )}

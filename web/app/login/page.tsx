@@ -58,7 +58,7 @@ function LoginForm() {
       <h1 className="oui-title mb-1">{t.loginTitle}</h1>
       <p className="mb-6 text-sm text-text-secondary">{t.loginIntro}</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <label htmlFor="login-password" className="text-sm font-semibold text-text">
+        <label htmlFor="login-password" className="text-sm font-medium text-text">
           {t.password}
         </label>
         <input

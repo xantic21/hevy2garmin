@@ -41,7 +41,7 @@ export function MappingsTable({
       `/mappings?edit=${encodeURIComponent(e.name)}&cat=${e.category}&sub=${e.subcategory}`,
     );
     if (typeof document !== "undefined") {
-      document.getElementById("mapping-form")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      document.getElementById("mapping-form")?.scrollIntoView({ block: "center" });
     }
   }
 
@@ -79,7 +79,7 @@ export function MappingsTable({
           {e.name}
         </button>
         {e.source === "custom" && (
-          <span className="ml-2 rounded-full bg-teal/15 px-1.5 py-0.5 text-xs font-medium text-on-teal-bg">
+          <span className="ml-2 rounded-full bg-teal-bg px-1.5 py-0.5 text-xs font-medium text-on-teal-bg">
             {t.customBadge}
           </span>
         )}
@@ -119,7 +119,7 @@ export function MappingsTable({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <label className="block w-full text-sm font-semibold text-text sm:w-auto">
+        <label className="block w-full text-sm font-medium text-text sm:w-auto">
         {t.search}
         <input
           type="search"
@@ -174,14 +174,14 @@ export function MappingsTable({
                 const toggle = () => setOpen(isOpen ? null : e.name);
                 return (
                   <Fragment key={e.name}>
-                    <tr onClick={toggle} className="cursor-pointer hover:bg-surface-active/40">
+                    <tr onClick={toggle} className="cursor-pointer hover:bg-surface-hover">
                       <td className="px-4 py-2 font-medium text-text">{nameButton(e, detailId)}</td>
                       <td className="px-4 py-2 text-text-secondary">{categoryName(e.category)}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-text-muted">{e.category}</td>
                       <td className="px-4 py-2 text-right tabular-nums text-text-muted">{e.subcategory}</td>
                     </tr>
                     {isOpen && (
-                      <tr id={detailId} className="bg-surface/60">
+                      <tr id={detailId} className="bg-surface">
                         <td colSpan={4} className="px-4 py-3">
                           {details(e)}
                         </td>

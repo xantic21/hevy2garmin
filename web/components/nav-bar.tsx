@@ -23,23 +23,27 @@ const NAV_ITEMS = [
 const IN_SETTINGS: readonly string[] = ["/mappings", "/setup"];
 const PHONE_ITEMS = NAV_ITEMS.filter((item) => !IN_SETTINGS.includes(item.href));
 
+/** The active entry's container stands behind its icon; where a low or narrow bar hides the icon, behind the whole entry. */
+const WHOLE_ENTRY =
+  "low:max-[479px]:rounded-full low:max-[479px]:bg-teal-bg low:max-[479px]:text-on-teal-bg group-data-compact:max-[479px]:rounded-full group-data-compact:max-[479px]:bg-teal-bg group-data-compact:max-[479px]:text-on-teal-bg";
+
 /**
  * The room of each label in em: what it needs in Inter and in the fonts that stand in for it until its
- * file is there, whichever is widest, in bold. The bars then wrap in the same places before and after;
+ * file is there, whichever is widest, in its own weight. The bars then wrap in the same places before and after;
  * a label that grew by one pixel pushed "Log out" into a second row, and the whole page down.
  */
 export const LABEL_ROOM: Record<string, number> = {
-  hevy2garmin: 6.2,
-  Dashboard: 5.35, "Übersicht": 4.85,
-  Workouts: 4.75, Training: 4.05,
-  Routines: 4.35, Routinen: 4.4,
-  Mappings: 4.9, Zuordnungen: 6.65,
-  History: 3.6, Verlauf: 3.6,
-  Settings: 4.15, Optionen: 4.55, Mehr: 2.6,
-  Setup: 2.95, Einrichtung: 5.7,
-  Strict: 2.75, Strikt: 2.75,
-  "Strict in-place": 7, "Strikter Modus": 7.3,
-  "Log out": 3.75, Abmelden: 5.05,
+  hevy2garmin: 6.1,
+  Dashboard: 5.25, "Übersicht": 4.7,
+  Workouts: 4.6, Training: 3.9,
+  Routines: 4.2, Routinen: 4.3,
+  Mappings: 4.75, Zuordnungen: 6.45,
+  History: 3.5, Verlauf: 3.4,
+  Settings: 4, Optionen: 4.4, Mehr: 2.5,
+  Setup: 2.85, Einrichtung: 5.45,
+  Strict: 2.6, Strikt: 2.6,
+  "Strict in-place": 6.8, "Strikter Modus": 7.1,
+  "Log out": 3.75, Abmelden: 4.95,
 };
 
 function Label({ text, className = "", hidden }: { text: string; className?: string; hidden?: true }) {
@@ -96,7 +100,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
         className={`hidden tall-md:flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2 lg:gap-4 lg:px-6 bg-surface border-b border-border-subtle ${topStays ? "sticky top-0 z-40" : ""}`}
       >
         <div className="flex flex-wrap items-center gap-3">
-          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-bold tracking-tight text-text">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-lg font-semibold tracking-tight text-text">
             <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
             <Label text="hevy2garmin" />
           </IntentLink>
@@ -116,9 +120,9 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
               key={href}
               href={href}
               aria-current={isActive(href) ? "page" : undefined}
-              className={`inline-flex min-h-12 items-center rounded-full px-2 lg:px-3 text-sm transition-colors ${
+              className={`inline-flex min-h-12 items-center rounded-full px-2 lg:px-3 text-sm font-medium transition-colors duration-feedback ${
                 isActive(href)
-                  ? "bg-teal-bg text-on-teal-bg font-semibold"
+                  ? "bg-teal-bg text-on-teal-bg"
                   : "text-text-secondary hover:text-text hover:bg-surface-hover"
               }`}
             >
@@ -143,7 +147,7 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
           320 px phone, and the bar clipped it off the right edge. */}
       <header className="tall-md:hidden flex flex-wrap items-center justify-between gap-x-1 gap-y-2 border-b border-border-subtle bg-surface px-4 py-1">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-bold tracking-tight text-text">
+          <IntentLink href="/dashboard" className="inline-flex min-h-12 items-center gap-2 text-base font-semibold tracking-tight text-text">
             <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
             <Label text="hevy2garmin" />
           </IntentLink>
@@ -187,14 +191,15 @@ export function NavBar({ authEnabled = false, strictMode = true }: { authEnabled
             aria-current={isActiveOnPhone(href) ? "page" : undefined}
             // A short label that differs from the page's name ("Mehr") keeps the name for screen readers.
             aria-label={label === "settings" && t.settingsPhone !== t.settings ? `${t.settingsPhone}: ${t.settings}` : undefined}
-            className={`flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:justify-center low:py-0 low:min-[480px]:flex-row low:min-[480px]:gap-1 low:min-[480px]:px-1 group-data-compact:min-h-[48px] group-data-compact:justify-center group-data-compact:py-0 group-data-compact:min-[480px]:flex-row group-data-compact:min-[480px]:gap-1 group-data-compact:min-[480px]:px-1 ${
-              isActiveOnPhone(href) ? "text-teal" : "text-text-muted"
+            // The entries reach the edges of the screen: the focus ring stands inside them.
+            className={`focus-visible:-outline-offset-2! flex min-h-12 min-w-12 flex-auto flex-col items-center gap-0.5 py-1 low:min-h-[48px] low:justify-center low:py-0 low:min-[480px]:flex-row low:min-[480px]:gap-1 low:min-[480px]:px-1 group-data-compact:min-h-[48px] group-data-compact:justify-center group-data-compact:py-0 group-data-compact:min-[480px]:flex-row group-data-compact:min-[480px]:gap-1 group-data-compact:min-[480px]:px-1 ${
+              isActiveOnPhone(href) ? `text-teal ${WHOLE_ENTRY}` : "text-text-muted"
             }`}
           >
             <span className={`flex h-8 w-12 min-[340px]:w-14 items-center justify-center rounded-full low:h-[32px] low:w-[32px] low:max-[479px]:hidden group-data-compact:h-[32px] group-data-compact:w-[32px] group-data-compact:max-[479px]:hidden ${isActiveOnPhone(href) ? "bg-teal-bg text-on-teal-bg" : ""}`}>
               <NavIcon d={icon} />
             </span>
-            <Label text={t[label === "settings" ? "settingsPhone" : label]} className={`whitespace-nowrap text-[0.8125rem] leading-tight ${isActiveOnPhone(href) ? "font-bold" : "font-medium"}`} />
+            <Label text={t[label === "settings" ? "settingsPhone" : label]} className="whitespace-nowrap text-[0.8125rem] font-medium leading-tight" />
           </IntentLink>
         ))}
       </nav>

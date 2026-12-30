@@ -128,8 +128,8 @@ async function loadRoutines(): Promise<RoutinesData> {
 function StatusPill({ status, language }: { status: string; language: Language }) {
   const t = training[language];
   const map: Record<string, { cls: string; label: string }> = {
-    success: { cls: "bg-success/15 text-success", label: t.statusSynced },
-    failed: { cls: "bg-danger/15 text-danger", label: t.statusFailed },
+    success: { cls: "bg-success-bg text-success", label: t.statusSynced },
+    failed: { cls: "bg-danger-bg text-danger", label: t.statusFailed },
     skipped: { cls: "bg-surface-active text-text-muted", label: t.statusSkipped },
   };
   const s = map[status] ?? { cls: "bg-surface-active text-text-secondary", label: t.statusOther(status) };
@@ -143,7 +143,7 @@ function StatusPill({ status, language }: { status: string; language: Language }
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border border-border bg-surface-elevated p-4">
-      <div className="text-2xl font-bold tabular-nums text-text">{value}</div>
+      <div className="text-2xl font-semibold tabular-nums text-text">{value}</div>
       <div className="mt-0.5 text-xs text-text-muted">{label}</div>
     </div>
   );
@@ -186,7 +186,7 @@ export default async function RoutinesPage() {
       )}
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}
