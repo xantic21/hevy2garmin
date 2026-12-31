@@ -199,3 +199,31 @@ describe("sync start date", () => {
     expect(writes.find((w) => w.key === "sync_window")?.value.start_date).toBe("");
   });
 });
+
+// Audit H-20: a date that does not exist, or a negative set time, is refused, not stored.
+describe("POST /api/settings: impossible values", () => {
+  it.each([
+    ["a day February lacks", { sync_window: { start_date: "2026-02-31" } }],
+    ["a thirteenth month", { sync_window: { start_date: "2026-13-45" } }],
+    ["a negative set time", { timing: { working_set_seconds: -5 } }],
+  ])("answers 400 to %s", async (_name, body) => {
+    writes.length = 0;
+    expect((await POST(req(body))).status).toBe(400);
+    expect(writes).toEqual([]);
+  });
+
+  it("still takes a real date", async () => {
+    expect((await POST(req({ sync_window: { start_date: "2028-02-29" } }))).status).toBe(200);
+  });
+});
+
+describe("POST /api/settings refuses what it cannot keep as sent", () => {
+  it.each([[20260901], [null], [["2026-09-01"]]])("a sync start date that is no text: %s", async (start_date) => {
+    expect((await POST(req({ sync_window: { start_date } }))).status).toBe(400);
+    expect(saved("sync_window")).toBeUndefined();
+  });
+  it("a set or rest time above the limit, instead of shortening it", async () => {
+    expect((await POST(req({ timing: { rest_between_sets_seconds: 3601 } }))).status).toBe(400);
+    expect(saved("timing")).toBeUndefined();
+  });
+});

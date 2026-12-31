@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
 import { demoDashboard } from "@/lib/demo-data";
 import { DatabaseDownPage } from "@/components/database-down";
+import { restoredWorkoutIds } from "@/lib/restored";
 import { ifNoTable } from "@/lib/missing-table";
 import { loadGarminConnection, loadHevyConnection } from "@/lib/connections";
 import { SyncPanel } from "@/components/sync-panel";
@@ -18,6 +19,7 @@ import { UpdateBanner } from "@/components/update-banner";
 import { StrictPanel, type StrictStatusView } from "@/components/strict-panel";
 import { strictModeActive } from "@/lib/strict-mode";
 import { strictStatus } from "@/lib/strict-sync";
+import { goLiveSteps } from "@/lib/go-live-steps";
 import { automaticSyncSentence } from "@/lib/automatic-sync-state";
 import { withIdentifiers } from "@/components/identifiers";
 import { formatDate } from "@/lib/format-date";
@@ -113,14 +115,17 @@ async function loadDashboard(): Promise<DashboardData> {
   try {
     // A missing table degrades to a sane default. Any other failure means the database did not
     // answer, and the catch below says so rather than showing an empty account (#765).
+    // A merge that was undone counts and reads as restored, not merged.
+    const restored = await restoredWorkoutIds(sql);
+    const undone = [...restored];
     const [hevyConn, garminConn, counts, recent, syncLog, autoSync, pendingRow, routinesRow, timeZone] = await Promise.all([
       loadHevyConnection(sql),
       loadGarminConnection(sql),
       sql`
         SELECT
-          count(*) FILTER (WHERE COALESCE(status, 'success') = 'success')::int AS total,
+          count(*) FILTER (WHERE COALESCE(status, 'success') = 'success' AND NOT (hevy_id = ANY(${undone}::text[])))::int AS total,
           count(*) FILTER (
-            WHERE COALESCE(status, 'success') = 'success'
+            WHERE COALESCE(status, 'success') = 'success' AND NOT (hevy_id = ANY(${undone}::text[]))
               AND synced_at >= (now() - interval '7 days')
           )::int AS week,
           count(*) FILTER (WHERE status = 'manual')::int AS marked,
@@ -162,11 +167,9 @@ async function loadDashboard(): Promise<DashboardData> {
 
     return {
       dbConfigured: true,
-      // See lib/connections.ts for which row means what. The `recent` fallbacks keep a user who
-      // synced under an older build showing as connected even if their credential row is odd.
-      hevyConnected: hevyConn.connected || recent.length > 0,
-      garminConnected:
-        garminConn.connected || recent.some((r) => r.garmin_activity_id != null),
+      // Only the stored or configured login counts: an old sync says nothing about today's (lib/connections.ts).
+      hevyConnected: hevyConn.connected,
+      garminConnected: garminConn.connected,
       totalSynced: counts[0]?.total ?? 0,
       syncedThisWeek: counts[0]?.week ?? 0,
       markedSynced: counts[0]?.marked ?? 0,
@@ -181,7 +184,7 @@ async function loadDashboard(): Promise<DashboardData> {
         calories: Number(r.calories) || 0,
         avg_hr: r.avg_hr != null ? Number(r.avg_hr) : null,
         garmin_activity_id: r.garmin_activity_id ?? null,
-        status: r.status,
+        status: restored.has(r.hevy_id) ? "restored" : r.status,
         sync_method: r.sync_method ?? null,
       })),
       syncLog: syncLog.map((r) => ({
@@ -201,6 +204,15 @@ async function loadDashboard(): Promise<DashboardData> {
     console.error("[loadDashboard] the database did not answer:", (error as Error)?.message ?? error);
     return { ...EMPTY, dbConfigured: true, dbDown: true };
   }
+}
+
+/** Audit H-25: why "Start live sync" and "Sync all" would be refused right now. */
+function heldReason(s: StrictStatusView, language: Language): string | null {
+  const t = dashboard[language];
+  if (s.control.frozen || s.envStop) return t.heldStopped;
+  if (s.writeBlock.blocked) return t.heldBlocked;
+  const steps = goLiveSteps(s, language);
+  return steps.length ? t.heldRelease(steps.join("; ")) : null;
 }
 
 function ConnectionBadge({ label, connected, language }: { label: string; connected: boolean; language: Language }) {
@@ -235,7 +247,7 @@ function StatCard({
   return (
     <div className="rounded-xl bg-surface-elevated border border-border p-4">
       <div className="break-words text-xs text-text-muted">{label}</div>
-      <div className={`mt-1 text-3xl font-bold ${accent}`}>{value}</div>
+      <div className={`mt-1 text-3xl font-semibold tabular-nums ${accent}`}>{value}</div>
     </div>
   );
 }
@@ -257,6 +269,7 @@ export default async function DashboardPage() {
   const date = (value: string | null) => formatDate(value, data.timeZone, "dateTime", "—", language);
   if (data.dbDown) return <DatabaseDownPage title={t.title} />;
   const strict = strictModeActive();
+  const held = strict && data.strict ? heldReason(data.strict, language) : null;
 
   return (
     <main className="oui-page max-w-5xl">
@@ -271,7 +284,7 @@ export default async function DashboardPage() {
       {!strict && <UpdateBanner />}
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}
@@ -282,10 +295,8 @@ export default async function DashboardPage() {
         <ConnectionBadge label="Garmin Connect" connected={data.garminConnected} language={language} />
       </section>
 
-      {strict && <StrictPanel initial={data.strict ?? null} />}
-
       {data.dbConfigured && (!data.hevyConnected || !data.garminConnected) && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm/10 p-4">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warm/40 bg-warm-bg p-4">
           <p className="text-sm text-warm">
             {!data.hevyConnected && !data.garminConnected
               ? t.connectBoth
@@ -302,8 +313,16 @@ export default async function DashboardPage() {
         </div>
       )}
 
+      {/* Audit H-17: the main action first, then what waits for review, then the protection details. */}
+      {strict && (
+        <div className="mb-6">
+          <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
+        </div>
+      )}
+      {strict && <StrictPanel initial={data.strict ?? null} connected={data.hevyConnected && data.garminConnected} timeZone={data.timeZone ?? null} />}
+
       {/* Stat cards */}
-      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3">
+      <section className="mb-8 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-3 sm:grid-cols-[repeat(auto-fit,minmax(min(100%,max(9.5rem,30%)),1fr))]">
         <StatCard label={t.onGarmin} value={num(data.totalSynced)} accent="text-teal" />
         <StatCard label={t.markedSynced} value={num(data.markedSynced)} accent="text-warm" />
         <StatCard label={t.skipped} value={num(data.skipped)} accent="text-text-muted" />
@@ -330,9 +349,14 @@ export default async function DashboardPage() {
 
       {/* Sync controls (preview is dry-run; live upload is gated) */}
       <div className="mb-8 flex flex-col gap-4">
-        <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />
-        <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} />
-        <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} />
+        {!strict && <SyncPanel ready={data.hevyConnected && data.garminConnected} strict={strict} />}
+        {(held || !(data.hevyConnected && data.garminConnected)) && (
+          <p id="sync-held" className="text-sm text-warning">
+            {data.hevyConnected && data.garminConnected ? held : t.connectFirst}
+          </p>
+        )}
+        <SyncLoop ready={data.hevyConnected && data.garminConnected} strict={strict} held={held} />
+        <BatchSync ready={data.hevyConnected && data.garminConnected} onServer={serverSyncSchedule() != null} strict={strict} held={held} />
       </div>
 
       <div className="mb-8">
@@ -377,7 +401,7 @@ export default async function DashboardPage() {
                   <div className="break-words text-sm font-medium text-text" data-user-title>
                     {w.title || t.untitled}
                   </div>
-                  <div className="mt-0.5 text-xs text-text-muted">
+                  <div className="mt-0.5 text-xs tabular-nums text-text-muted">
                     {date(w.synced_at)}
                     {w.calories > 0 && <span>&nbsp;· {t.kcal(num(w.calories))}</span>}
                     {w.avg_hr != null && <span>&nbsp;· {t.bpmAvg(num(w.avg_hr))}</span>}
@@ -403,7 +427,7 @@ export default async function DashboardPage() {
           <ul aria-label={t.syncLog} className="divide-y divide-border rounded-xl border border-border bg-surface-elevated text-sm @[48rem]:hidden">
             {data.syncLog.map((entry) => (
               <li key={entry.id} className="px-3 py-3">
-                <div className="text-text-secondary">{date(entry.time)}</div>
+                <div className="tabular-nums text-text-secondary">{date(entry.time)}</div>
                 <div className="text-text-muted">{syncTriggerLabel(entry.trigger, language)}</div>
                 <dl className="mt-1 flex flex-wrap gap-x-4">
                   {([[t.synced, entry.synced, "text-success"], [t.skipped, entry.skipped, "text-text-muted"], [t.failed, entry.failed, entry.failed > 0 ? "text-danger" : "text-text-muted"]] as const).map(([name, count, color]) => (
@@ -432,7 +456,7 @@ export default async function DashboardPage() {
               <tbody className="divide-y divide-border">
                 {data.syncLog.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-4 py-2 text-text-secondary">{date(entry.time)}</td>
+                    <td className="px-4 py-2 tabular-nums text-text-secondary">{date(entry.time)}</td>
                     <td className="px-4 py-2 text-text-secondary">{syncTriggerLabel(entry.trigger, language)}</td>
                     <td className="px-4 py-2 text-right text-success">{num(entry.synced)}</td>
                     <td className="px-4 py-2 text-right text-text-muted">{num(entry.skipped)}</td>

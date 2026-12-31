@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
-import { formatDisplayNumber } from "@/lib/language";
+import { formatDisplayNumber, type Language } from "@/lib/language";
 import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface BatchResult {
@@ -21,8 +22,33 @@ interface BatchResult {
   error?: string;
   /** Strict live batch: one entry per workout tried, `more` while candidates remain. */
   runs?: Array<{ status: string; error?: string | null; strict?: { reason?: string | null; garminUnavailable?: string } }>;
+  /** Strict preview: the next workout, and how many were passed over on the way to it. */
+  preview?: StrictPreview;
+  passed?: number;
   more?: boolean;
+  /** Strict live batch: workouts left out because an earlier write needs a person. */
+  needPerson?: number;
   tried?: string[];
+}
+
+interface StrictPreview {
+  workout?: { title?: string | null } | null;
+  strict?: { status?: string; reason?: string | null; incomplete?: boolean; needPerson?: number } | null;
+}
+
+/** Audit H-03: the strict preview looks at one workout, so it names it and gives no total. */
+export function strictPreview(p: StrictPreview, passed: number, language: Language): string {
+  const t = dashboard[language];
+  const num = (n: number) => formatDisplayNumber(n, language);
+  if (p.strict?.status === "dry_run") return t.previewNext(p.workout?.title || "—");
+  if (p.strict?.status === "none") {
+    if (p.strict.incomplete) return t.loopStop.incomplete;
+    const n = p.strict.needPerson ?? 0;
+    const left = n ? ` ${t.needPerson(n, num(n))}` : "";
+    if (passed) return t.previewNoneNow(passed, num(passed)) + left;
+    return left ? t.loopStop.passed_over + left : t.nothingToSync;
+  }
+  return t.previewNoneNow(passed + 1, num(passed + 1));
 }
 
 /** Strict: why a batch stopped (a go-live gate, a freeze, an open write, Garmin unreadable). */
@@ -41,7 +67,7 @@ export function stopReason(runs: BatchResult["runs"]): string | null {
  * behind an inline confirmation, and the server independently requires
  * authorization.
  */
-export function BatchSync({ ready, onServer = false, strict = false }: { ready: boolean; onServer?: boolean; strict?: boolean }) {
+export function BatchSync({ ready, onServer = false, strict = false, held = null }: { ready: boolean; onServer?: boolean; strict?: boolean; held?: string | null }) {
   const router = useRouter();
   const language = useLanguage();
   const t = dashboard[language];
@@ -88,15 +114,18 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
       }
       setResult(d);
       setConfirm(false);
-      if (live) router.refresh();
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
+      if (live) router.refresh();
     }
   }
 
   const stoppedReason = stopReason(result?.runs);
+  // The engine's own reason stands folded under the sentence (audit H-09).
+  const previewStatus = result?.preview?.strict?.status;
+  const technical = stoppedReason ?? (previewStatus && previewStatus !== "none" && previewStatus !== "dry_run" ? result?.preview?.strict?.reason : null);
 
   return (
     <section className="rounded-xl border border-border bg-surface-elevated p-5">
@@ -122,8 +151,8 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
             <button
               type="button"
               onClick={() => setConfirm(true)}
-              disabled={busy !== null || !ready}
-              title={ready ? undefined : t.connectFirst}
+              disabled={busy !== null || !ready || held !== null}
+              aria-describedby={!ready || held !== null ? "sync-held" : undefined}
               className="oui-button oui-button-primary"
             >
               {t.syncAll}
@@ -152,7 +181,7 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
       </div>
 
       {confirm && (
-        <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
+        <p className="mt-3 rounded-lg border border-warm/40 bg-warm-bg p-3 text-xs text-warm">
           {strict
             ? t.warnMergeAll
             : t.warnUploadAll}
@@ -160,18 +189,21 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+        <p className="mt-3 rounded-lg border border-danger/40 bg-danger-bg p-3 text-sm text-danger" role="alert">
           {error}
         </p>
       )}
 
+      <div role="status">
       {result && (
         <div className="mt-4 rounded-lg border border-border bg-surface p-4 text-sm">
           {result.mode === "preview" && (
             <span className="text-text">
-              {result.candidates === 0
-                ? t.nothingToSync
-                : t.wouldSync(result.candidates ?? 0, num(result.candidates ?? 0))}
+              {result.preview?.strict
+                ? strictPreview(result.preview, result.passed ?? 0, language)
+                : result.candidates === 0
+                  ? t.nothingToSync
+                  : t.wouldSync(result.candidates ?? 0, num(result.candidates ?? 0))}
             </span>
           )}
           {result.mode === "dispatch" && (
@@ -187,11 +219,14 @@ export function BatchSync({ ready, onServer = false, strict = false }: { ready: 
                 result.totalDeferred ? num(result.totalDeferred) : null,
                 result.totalError ? num(result.totalError) : null,
               )}
-              {stoppedReason ? ` ${serverMessage(stoppedReason, language)}` : ""}
+              {stoppedReason ? ` ${t.batchStopped}` : ""}
+              {result.needPerson ? ` ${t.needPerson(result.needPerson, num(result.needPerson))}` : ""}
             </span>
           )}
+          {technical && <EngineReason label={t.technicalDetails} text={serverMessage(technical, language)} />}
         </div>
       )}
+      </div>
     </section>
   );
 }

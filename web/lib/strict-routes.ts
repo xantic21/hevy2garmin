@@ -118,7 +118,7 @@ export async function runStrictNext(
   };
   for (let i = 0; i < MAX_CANDIDATES_PER_REQUEST; i++) {
     if (i > 0 && Date.now() - started > budgetMs) {
-      return idle({ ...passedOver.at(-1)!, status: "none", reason: "time budget of this request spent; the next run continues" });
+      return idle({ ...passedOver.at(-1)!, status: "none", reason: "time budget of this request spent; the next run continues", incomplete: true });
     }
     const r = await runStrictSync(sql, { ...o, fetchWorkouts, excludeHevyIds: tried });
     if (r.status === "none") return idle(r);
@@ -127,7 +127,7 @@ export async function runStrictNext(
     tried.push(r.hevyId);
     passedOver.push(r);
   }
-  return idle({ ...passedOver.at(-1)!, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}` });
+  return idle({ ...passedOver.at(-1)!, status: "none", reason: `no actionable workout among the next ${MAX_CANDIDATES_PER_REQUEST}`, incomplete: true });
 }
 
 /** Whether a run should stop asking Garmin: a rate limit, or a second failed listing. */
@@ -199,6 +199,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
         dryRun: true,
         mode: "preview",
         candidates: result.status === "none" ? 0 : 1 + passedOver.length,
+        passed: passedOver.length,
         preview: strictView(result),
         strict: true,
       });
@@ -216,6 +217,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
     const fetchWorkouts = hevyWorkoutsOnce({ dryRun: false });
     let more = false;
     let stopped = false;
+    let needPerson: number | undefined;
     const garminDown = garminDownDetector();
     for (let i = 0; i < 50; i++) {
       if (Date.now() - started > budgetMs) {
@@ -223,7 +225,10 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
         break;
       }
       const r = await runStrictSync(sql, { dryRun: false, trigger: "batch", fetchWorkouts, excludeHevyIds: [...tried] });
-      if (r.status === "none") break;
+      if (r.status === "none") {
+        needPerson = r.needPerson;
+        break;
+      }
       runs.push(r);
       if (r.hevyId) tried.push(r.hevyId);
       // A global stop (freeze, unreconciled write, uncertain outcome, Garmin unreadable) ends the batch.
@@ -241,6 +246,7 @@ export async function strictBatchRoute(request: Request): Promise<NextResponse> 
       // More candidates may remain: the client calls again with `exclude: tried`.
       more: more && !stopped,
       tried,
+      needPerson,
       totalSynced: count("synced"),
       totalSkipped: count("already_synced") + count("pending"),
       totalDeferred: count("blocked") + count("needs_review"),

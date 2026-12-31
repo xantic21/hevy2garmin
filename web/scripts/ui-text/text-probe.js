@@ -1,4 +1,4 @@
-// xantform · text and control probe for web surfaces (rules T-1, T-4 to T-7, A-3, A-4, L-1, L-5, L-7 and L-12 of ../UI_STANDARD.md).
+// xantform · text and control probe for web surfaces (rules T-1 to T-7, A-3, A-4, L-1, L-5, L-7 and L-12 of ../UI_STANDARD.md).
 // Canonical copy: xantic21/henning-hub, docs/brand/xantform/ui/text-probe.js. A product copies this file unchanged into its
 // browser suite. No network, no dependency, no change to the page except scrolling in covered().
 //
@@ -7,8 +7,14 @@
 //   await page.evaluate(() => xfText.sizes())        {path: {size, text}}; take it at 100 % and at 150 or 200 %
 //   await page.evaluate(([a, b, f]) => xfText.growth(a, b, f), [at100, at200, 2])
 //   await page.evaluate(() => xfText.covered())      text that a fixed bar hides even at the end of the page
+//   await page.evaluate(() => xfText.font())         the shared font: its file is loaded and is the shared one, every own text and
+//                                                    control uses it, every own character is in it (T-3), and only the weights
+//                                                    400, 500 and 600 are drawn, a title in 600 (T-2); call it after
+//                                                    document.fonts.ready, not in a run with another font on purpose
 //   xfText.fixtures                                  pages with one deliberate error each; every suite runs them once:
 //                                                    the named rule must be reported, "ok" pages must report nothing
+//   xfText.fontFixtures(url)                         the same for font(); url is the font file of the product as a data: address; count
+//                                                    is the exact number of findings, where one is named
 //
 // Text that a person or another service wrote may break inside a very long word. Its element carries data-outside-text.
 // Controls are compared in groups: a tablist, a radiogroup, a group or fieldset of options, the drawn tiles of a navigation, a bar
@@ -18,7 +24,11 @@
 // - boxes drawn by ::before or ::after, by a neighbor in the same grid cell, by filter: drop-shadow() or by border-image, table
 //   rows, and SVG text on an SVG shape
 // - text placed with position absolute, relative or sticky over a box further out
-// - text of ::before, ::after and textareas, and closed dialogs or details (open them first)
+// - text of ::before, ::after and textareas, and closed dialogs or details (open them first). font() reads ::before, ::after, list
+//   marks, placeholders, options and buttons made of an input; what stands in a field counts as a text from outside
+// - for font(): text in a canvas or in a picture, italic text, whether a text that is no title has the weight of its role (400 for
+//   sentences, 500 for labels, 600 for buttons), a title beside a larger text in the same heading (only the largest one counts), a file that comes too late for font-display: optional, own marks inside data-outside-text, the symbols of an own @counter-style, and ::before, ::after and controls
+//   in shadow DOM or on an element with display: contents
 // - controls in tables and in shadow DOM, a choice without one of the roles above, the distance to a control in another
 //   container, fields that stand 48 px or more apart, and a button beside the label instead of the field
 // - the width of options that do not share one track (single buttons may have their own width)
@@ -535,6 +545,84 @@
   const growth = (small, large, factor) => Object.keys(small).filter((k) => large[k] && large[k].size < small[k].size * factor * 0.98)
     .map((k) => ({rule: 'growth', text: small[k].text, where: k, detail: `${small[k].size} -> ${large[k].size} px, expected ${(small[k].size * factor).toFixed(1)}`}));
 
+  // The shared font (T-3). An installed font of the same name does not count: the page must have loaded the file itself. SHARED holds the
+  // characters of the file (fonts/fonts.json; a central test compares the two). A character that a font of the system draws is allowed only
+  // in a text from outside. A joiner is never drawn and needs none; U+FE0F asks for the emoji font.
+  const SHARED = [[32,126],[160,328],[330,383],[536,539],[710,733],[768,780],[913,929],[931,969],[8208,8231],[8239,8250],[8304,8305],[8308,8334],[8364],[8467],[8470],[8482],[8592,8601],[8617,8618],[8624,8625],[8627,8629],[8634,8635],[8706],[8709,8710],[8719],[8721,8722],[8730],[8734],[8747],[8776],[8800],[8804,8805],[9650,9651],[9654,9655],[9658,9661],[9664,9665],[9668,9671],[9674,9675],[9679],[9733],[9888],[10003]];
+  const has = (ch) => { const c = ch.codePointAt(0); return (/\p{Default_Ignorable_Code_Point}/u.test(ch) && c !== 0xfe0f) || SHARED.some(([a, b = a]) => c >= a && c <= b); };
+  // The width of a text in em per weight, without kerning, as the shared file has it (fonts/fonts.json; a central test compares the two).
+  const SAMPLE = {"text": "Die Woche 0123456789 Qgy", "em": {"400": 13.602, "600": 13.947, "700": 14.119}};
+  const plain = (name) => name.trim().replace(/^(['"])(.*)\1$/, '$2').toLowerCase();
+  // The text that a pseudo element draws: its strings and counters up to the slash, behind which stands the name for screen readers.
+  // Pictures are no text; a counter stands for its first value.
+  const painted = (content) => {
+    let out = '';
+    for (const [all, text] of content.replace(/\b(?:url|type)\((?:"(?:[^"\\]|\\.)*"|[^)"]*)\)/g, '').matchAll(/"((?:[^"\\]|\\.)*)"|\bcounters?\((?:"[^"]*"|[^)"])*\)|\//g)) {
+      if (all === '/') break;
+      out += text !== undefined ? text.replace(/\\(.)/g, '$1') : /\bdisclosure-closed\b/.test(all) ? '▸' : /\bdisclosure-open\b/.test(all) ? '▾' : /, *none\)$/.test(all) ? '' : '1';
+    }
+    return out;
+  };
+  // Font rules of the page that take an installed font, also inside @media, @layer, @supports and imported sheets.
+  const installed = (rules, family) => [...rules].flatMap((x) => {
+    if (x instanceof CSSFontFaceRule) return plain(x.style.getPropertyValue('font-family')) === family && /\blocal\(/.test(x.style.getPropertyValue('src')) ? [x] : [];
+    try { return installed((x.styleSheet || x).cssRules || [], family); } catch { return []; }
+  });
+  // The three weights of T-2. A person who asks the system for bolder text gets it: measure without that setting.
+  const WEIGHTS = ['400', '500', '600'], HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+  function font({family = 'Inter'} = {}) {
+    const found = [], seen = new Set(), own = plain(family);
+    const add = (rule, text, el, detail) => { const k = `${rule}|${path(el)}|${detail}`; if (!seen.has(k)) { seen.add(k); found.push({rule, text, where: path(el), detail}); } };
+    const first = (s) => s.fontFamily.split(',')[0];
+    // What a person types into an empty field gets its weight, too; a button without a text draws no letter.
+    const uses = (s, text, el, what = '', letters = true) => {
+      if (plain(first(s)) !== own) add('font', text, el, `${what}drawn in ${first(s).trim()}`);
+      if (!letters) return;
+      if (!WEIGHTS.includes(s.fontWeight)) add('weight', text, el, `${what}drawn in the weight ${s.fontWeight}`);
+      if (/["']wght["']/.test(s.fontVariationSettings)) add('weight', text, el, `${what}the weight comes from font-variation-settings`);
+    };
+    const marks = (text, el) => { if (!el.closest('[data-outside-text]')) for (const ch of text) if (!/\s/.test(ch) && !has(ch)) add('glyph', text, el, `${family} has no U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`); };
+    if ([...document.styleSheets, ...document.adoptedStyleSheets].some((s) => { try { return installed(s.cssRules, own).length; } catch { return false; } })) add('font', '', document.body, `the rule of ${family} takes an installed font with local()`);
+    if (![...document.fonts].some((f) => plain(f.family) === own && f.status === 'loaded')) add('font', '', document.body, `no font file named ${family} is loaded`);
+    else {
+      const c = document.createElement('canvas').getContext('2d');
+      for (const [weight, em] of Object.entries(SAMPLE.em)) {
+        c.font = `${weight} 1000px "${family}"`;
+        c.fontKerning = 'none';
+        const w = c.measureText(SAMPLE.text).width / 1000;
+        if (Math.abs(w / em - 1) > 0.003) add('font', '', document.body, `${family} ${weight} is not the shared file: ${w.toFixed(3)} em instead of ${em}`);
+      }
+    }
+    const titles = new Map();
+    for (const w of words()) {
+      uses(css(w.el), w.text, w.el);
+      marks(w.text, w.el);
+      const h = w.el.closest(HEADING), size = parseFloat(css(w.el).fontSize);
+      if (h && !(titles.get(h)?.size > size)) titles.set(h, {size, texts: [...(titles.get(h)?.size === size ? titles.get(h).texts : []), {text: w.text, weight: css(w.el).fontWeight}]});
+    }
+    // The largest text of a heading is its title; a badge or an addition in the same heading may be lighter.
+    for (const [h, {texts}] of titles) for (const {text, weight} of texts) if (weight !== '600') add('weight', text, h, `title drawn in the weight ${weight}`);
+    for (const e of document.querySelectorAll('*')) {
+      if (!e.checkVisibility || !shown(e) || readerOnly(e)) continue;
+      for (const pseudo of ['::before', '::after', '::marker']) {
+        const s = getComputedStyle(e, pseudo), text = pseudo === '::marker' && css(e).display !== 'list-item' ? '' : painted(pseudo === '::marker' && s.content === 'normal' ? css(e).listStyleType : s.content);
+        if (!text.trim() || s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') continue;
+        uses(s, text, e, `${pseudo} `);
+        marks(text, e);
+      }
+    }
+    // The browser gives form controls a font of its own unless the page passes its font on.
+    for (const e of document.querySelectorAll('button,input,select,textarea')) {
+      if (!shown(e) || readerOnly(e) || /^(checkbox|radio|range|color|image)$/.test(e.type)) continue;
+      const text = e.value || e.textContent.trim();
+      uses(css(e), text, e, 'control ', text !== '' || !/^(button|submit|reset)$/.test(e.type));
+      if (/^(button|submit|reset)$/.test(e.type) && e.localName === 'input') marks(e.value, e);
+      if (e.localName === 'select') for (const o of e.querySelectorAll('option,optgroup')) marks(o.label, o);
+      if (e.placeholder && !e.value) { uses(getComputedStyle(e, '::placeholder'), e.placeholder, e, 'placeholder '); marks(e.placeholder, e); }
+    }
+    return found;
+  }
+
   const page = (body, style = '') => `<!doctype html><html lang="de"><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;font:1rem/1.5 sans-serif}h1{font-size:1.5rem;line-height:1.25;margin:0}button,select{font:inherit}${style}</style><body>${body}`;
   const G = 'display:grid;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;width:320px';
   const B = (text, style = '', more = '') => `<button ${more} style="min-height:48px;${style}">${text}</button>`;
@@ -545,7 +633,9 @@
   // A field with a symbol at the left and an arrow at the right.
   const S = '<svg class="s" viewBox="0 0 24 24" width="24" height="24"><path d="M4 4h16v16H4z"/></svg>', IN = '.w{position:relative;width:200px;margin:8px}.w .s{position:absolute;left:12px;top:12px}.w .v{position:absolute;right:12px;top:20px}';
   const I = (d, more = '') => `<div class="w">${N}${S}<svg class="v" ${more} viewBox="0 0 12 8" width="12" height="8"><path d="${d}"/></svg></div>`;
-  const fixtures = [
+  // An entry with `each` holds several pages of the same kind.
+  const each = (list) => list.flatMap(({each: many, ...f}) => (many ? f.html.map((html, i) => ({...f, name: `${f.name} (${i + 1})`, html})) : [f]));
+  const fixtures = each([
     {name: 'whole words wrap', rule: 'ok', html: page('<h1>Plan der Woche</h1><p style="width:120px">Alle Kurse und Tests stehen im Plan der Woche. Garmin-Daten und Schlaf-Werte auch.</p><button>Daten sichern</button>')},
     {name: 'lists, gauges and bound marks', rule: 'ok', html: page('<ul><li>Alle Kurse</li></ul><ol start="3"><li value="7">Alle Tests</li></ol><progress value="3" max="9">3</progress><meter value="0.4">4</meter><p style="width:110px">Heute frei\u00a0· Morgen Lauf\u00a0– dann Pause</p>')},
     {name: 'mark behind a word on two lines, marks in preformatted and outside text', rule: 'ok', html: page('<p style="width:110px">Latte-Art-Training · Mahlgrad</p><pre>Rezept\n- Mahlgrad\n– Menge</pre><p data-outside-text style="width:72px">Heute frei · Morgen Lauf</p>')},
@@ -756,6 +846,51 @@
     {name: 'content under a bar', rule: 'covered', html: page('<main style="height:1500px;position:relative"><p style="position:absolute;bottom:0;margin:0">Letzter Eintrag</p></main><nav style="position:fixed;inset:auto 0 0;height:56px;background:#fff">Start</nav>')},
     {name: 'title capped before it has grown', rule: 'growth', html: page('<h1>Plan</h1>', 'h1{font-size:min(1.5rem,30px)}')},
     {name: 'text in fixed pixels', rule: 'growth', html: page('<p style="font-size:16px">Plan</p>')},
-  ].flatMap(({each, ...f}) => (each ? f.html.map((html, i) => ({...f, name: `${f.name} (${i + 1})`, html})) : [f]));
-  globalThis.xfText = {check, sizes, growth, covered, fixtures};
+  ]);
+  const fontFixtures = (url) => {
+    const inter = (body, style = '', src = url, family = 'Inter') => page(body, `@font-face{font-family:Inter;src:url("${src}")}body,button,input,select,textarea{font-family:${family},sans-serif}h1,h2{font-weight:600}${style}`);
+    const local = (src) => inter(all).replace('src:url(', `src:${src},url(`);
+    const all = '<h1>Plan der Woche</h1><p>Öl, Maß, 3\u00a0–\u00a05\u00a0km ≥ 2 → Größe</p><button>Sichern</button><input value="Bohne"><select><option>Phase</option></select>';
+    const standIn = '@font-face{font-family:"Inter fallback Arial";src:local("Arial"),local("Liberation Sans");size-adjust:106.23%}body,button,input,select,textarea{font-family:Inter,"Inter fallback Arial",sans-serif}';
+    return each([
+      {name: 'every text in the shared font', rule: 'ok', html: inter(all)},
+      {name: 'the shared style sheet, whose stand-ins are installed fonts', rule: 'ok', html: inter(all, standIn)},
+      {name: 'what nobody sees in another font: hidden parts in front of a text, closed elements, a text for screen readers', rule: 'ok', html: inter(`${all}<p class="h">Lauf</p><p class="o">Rad</p><details><summary>Mehr</summary><p class="g">Alt</p></details><span class="r">Nur vorgelesen</span>`,
+        '.h::before{content:"▸";font-family:Georgia;display:none}.o::before{content:"▸";font-family:Georgia;visibility:hidden}.g::before{content:"▸";font-family:Georgia}.r::before{content:"▸";font-family:Georgia}.r{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}')},
+      {name: 'a list mark on an element that is no list item, a picture and a number in front of a text', rule: 'ok', html: inter(`${all}<p class="m">Lauf</p><p class="i">Rad</p><p class="c">Eins</p>`,
+        '.m{list-style-type:"▸ "}.i::before{content:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%278%27 height=%278%27/%3E");font-family:Georgia}.c::before{counter-increment:c;content:counter(c) ". "}')},
+      {name: 'outside text with a character that the file lacks, also typed into fields', rule: 'ok', html: inter('<p data-outside-text>日本 🏁 Lauf</p><input value="日本"><textarea>🏁</textarea><select><option data-outside-text>日本</option></select>')},
+      {name: 'controls without a text, and hidden ones, in the font of the browser', rule: 'ok', html: inter(`${all}<div class="b"><input type="checkbox"><input type="radio"><input type="range"><input type="color"><input type="hidden" value="x"><button hidden>Alt</button></div>`, '.b *{font:menu}')},
+      {name: 'marks of the file and drawn boxes in front of a text, bullets, a name only for screen readers', rule: 'ok', html: inter('<p class="m">Heute</p><p class="q">Morgen</p><p class="n">Alt</p><ul><li>Lauf</li></ul><ol><li>Rad</li></ol>', '.m::before{content:"→ "}.q::before{content:"";width:8px;height:8px;display:inline-block}.n::before{content:"• " / "✕"}')},
+      {name: 'family name in small letters', rule: 'ok', html: inter(all, '', url, 'inter')},
+      {name: 'system font', rule: 'font', html: inter(all, '', url, 'system-ui')},
+      {name: 'font file missing, or loaded under another name', rule: 'font', each: true, html: [inter(all, '', 'data:font/woff2;base64,AAAA'), inter(all).replace('font-family:Inter;', 'font-family:Other;').replace('<h1>', '<h1 style="font-family:Inter,Other">')]},
+      {name: 'installed font instead of the file, before it, and under a media query', rule: 'font', each: true, html: [inter(all).replace(/src:url\([^)]*\)/, 'src:local("Inter Regular"),local("DejaVu Sans"),local("Arial")'), local('local("Inter Regular")'), inter(all, '@media all{@font-face{font-family:Inter;src:local("Inter")}}')]},
+      {name: 'another file under the same name, one that is only 1 % wider, a file without its bold weights, a file without digits', rule: 'font', each: true, html: [inter(all).replace('font-family:Inter;', 'font-family:Inter;size-adjust:104%;'), inter(all).replace('font-family:Inter;', 'font-family:Inter;size-adjust:101%;'), inter(all).replace('font-family:Inter;', 'font-family:Inter;font-weight:400;'), inter(all).replace('font-family:Inter;', 'font-family:Inter;unicode-range:U+41-7A;')]},
+      {name: 'text in front of, behind and beside another text, placeholder, options and fields in another font', rule: 'font', each: true, html: [
+        inter(all, 'p::before{content:"Heute ";font-family:Georgia}'), inter(all, 'p::after{content:" Heute";font-family:Georgia}'), inter(`${all}<ul><li>Lauf</li></ul>`, 'li{list-style-type:"– "}li::marker{font-family:Georgia}'),
+        inter(all, 'p::before{counter-increment:c;content:counter(c);font-family:Georgia}'),
+        inter(`${all}<input placeholder="Suchen">`, '::placeholder{font-family:Georgia}'), inter(`${all}<select style="font:menu"><option>Phase</option></select>`), inter(`${all}<textarea style="font:menu">Notiz</textarea>`)]},
+      {name: 'own mark in front of, behind and beside a text, in a placeholder, an option and a button that the file lacks', rule: 'glyph', each: true, html: [
+        inter(all, 'p::before{content:"\\25B8 "}'), inter(all, 'p::after{content:" " attr(data-mark)}').replace('<p>', '<p data-mark="▾">'), inter(`${all}<ul><li>Lauf</li></ul>`, 'li{list-style-type:"▸ "}'),
+        inter(all, 'p::before{content:"▸";content:counter(list-item,disclosure-closed) / ""}'), inter(all, 'p::before{content:"\\22 \\2715"}'), inter(`${all}<select><optgroup label="✕ Phase"><option>Eins</option></optgroup></select>`),
+        inter(`${all}<input placeholder="✕ Suchen">`), inter(`${all}<select><option>✕ Phase</option></select>`), inter(`${all}<input type="button" value="✕ Weg">`)]},
+      {name: 'the three weights, a badge in a heading, a marked title of another element, a smaller text before the title, a button that is only a symbol', rule: 'ok', html: inter(`${all}<h2>Heute <small class="l">Neu</small></h2><h2><small class="l">Neu</small> Morgen</h2><button style="font-weight:700" aria-label="Schließen"><svg width="8" height="8"></svg></button><p><strong class="l">Rad</strong> am Abend</p><div role="heading" aria-level="3" class="t">Morgen</div>`, '.l{font-weight:500}small{font-size:.8rem}.t{font-weight:600}')},
+      {name: 'a weight outside the three: the default of the browser for strong, lighter, in between, in a control, in an empty field, in front of a text, through the axis', rule: 'weight', each: true, html: [
+        inter(all, 'p{font-weight:300}'), inter(`${all}<input class="e">`, '.e{font-weight:700}'),
+        inter(`${all}<p><strong>Rad</strong></p>`), inter(all, 'p{font-weight:550}'), inter(all, 'input{font-weight:700}'), inter(all, 'p::before{content:"Heute ";font-weight:700}'), inter(all, 'p{font-variation-settings:"wght" 680}')]},
+      {name: 'a title in the weight of a text, on every level, also with a lighter badge, in one half and by its role', rule: 'weight', each: true, html: [
+        ...[3, 4, 5, 6].map((n) => inter(`${all}<h${n}>Heute</h${n}>`, `h${n}{font-weight:500}`)),
+        inter(`${all}<h2><span class="l">Heute</span> <span>frei</span></h2>`, '.l{font-weight:400}'), inter(`${all}<h2><span>Heute</span> <span class="l">frei</span></h2>`, '.l{font-weight:400}'),
+        inter(all, 'h1{font-weight:500}'), inter(`${all}<h2><span class="l">Heute</span> <small class="t">Neu</small></h2>`, '.l{font-weight:400}.t{font-weight:600;font-size:.8rem}'), inter(`${all}<div role="heading" aria-level="2">Heute</div>`)]},
+      {name: 'one heading in another font', rule: 'font', html: inter(`${all}<h2>Heute</h2>`, 'h2{font-family:Georgia}')},
+      {name: 'identifier in another font', rule: 'font', html: inter(`${all}<code>86ac173c</code>`)},
+      {name: 'text from outside in another font', rule: 'font', html: inter(`${all}<p data-outside-text style="font-family:Arial">Lauf</p>`)},
+      {name: 'field with the font of the browser', rule: 'font', html: inter(`${all}<input value="Mahlgrad" style="font:menu">`)},
+      {name: 'own marks that the file lacks', rule: 'glyph', count: 3, html: inter(`${all}<p>Heute ✕▸※</p>`)},
+      {name: 'own mark as an emoji', rule: 'glyph', html: inter(`${all}<p>Achtung ⚠\ufe0f</p>`)},
+      {name: 'range with a word joiner', rule: 'ok', html: inter('<p>3–\u20605 km</p>')},
+    ]);
+  };
+  globalThis.xfText = {check, sizes, growth, covered, font, fixtures, fontFixtures};
 })();

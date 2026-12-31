@@ -43,9 +43,15 @@ const PAIRS: [string, string][] = [
   // C-7: text on the accent container is "on container", never the accent itself.
   ["on-teal-bg", "teal-bg"],
   ["on-teal-bg", "teal-hover"],
+  // Pressed.
+  ["on-accent", "on-teal-bg"],
+  ["on-teal-bg", "teal-dim"],
+  ["surface", "danger"],
   ["success", "success-bg"],
   ["warning", "warning-bg"],
   ["warning", "warm-bg"],
+  ["warm", "warm-bg"],
+  ["text-muted", "warm-bg"],
   ["danger", "danger-bg"],
 ];
 
@@ -55,8 +61,8 @@ describe.each(MODES)("the colour roles, %s", (mode) => {
     expect(contrast(token("accent-signal", mode), token("surface", mode))).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(TEXT)("--color-%s reads as text (4.5:1) on canvas and card", (role) => {
-    for (const surface of ["canvas", "surface"]) expect(contrast(token(role, mode), token(surface, mode))).toBeGreaterThanOrEqual(4.5);
+  it.each(TEXT)("--color-%s reads as text (4.5:1) on canvas, card and quiet row", (role) => {
+    for (const surface of ["canvas", "surface", "surface-subtle"]) expect(contrast(token(role, mode), token(surface, mode))).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(PAIRS)("--color-%s reads on --color-%s", (text, area) => {

@@ -67,10 +67,10 @@ export function formatDate(
     formatters.set(key, f);
   }
   // The day stays on its month's line.
-  if (language === "en") return f.format(d).replace(/^([A-Z][a-z]{2}) (?=\d)/, "$1\u00a0");
+  if (language === "en") return f.format(d).replace(/^([A-Z][a-z]{2}) (?=\d)/, "$1\u00a0").replace(/ (?=UTC$)/, "\u00a0");
   // Explicit parts follow the German date convention with deterministic punctuation.
   const parts = Object.fromEntries(f.formatToParts(d).map(({ type, value }) => [type, value]));
   const day = `${parts.day}.${parts.month}.${style === "dateTime" ? "" : parts.year}`;
   if (style === "date") return day;
-  return `${day}, ${parts.hour}:${parts.minute}${zone === FALLBACK_TIME_ZONE ? " UTC" : ""}`;
+  return `${day}, ${parts.hour}:${parts.minute}${zone === FALLBACK_TIME_ZONE ? "\u00a0UTC" : ""}`;
 }

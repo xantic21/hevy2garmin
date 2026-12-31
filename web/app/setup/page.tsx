@@ -120,7 +120,7 @@ function SetPasswordFirst({ language }: { language: Language }) {
       </header>
       <section
         data-testid="set-password-first"
-        className="rounded-xl border border-warm/40 bg-warm/10 p-5 text-sm text-text"
+        className="rounded-xl border border-warm/40 bg-warm-bg p-5 text-sm text-text"
       >
         <ol className="list-decimal space-y-2 pl-5">
           {/* Vercel's own menu names stay as Vercel writes them. */}
@@ -158,7 +158,7 @@ export default async function SetupPage() {
       </header>
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}

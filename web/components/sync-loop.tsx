@@ -10,11 +10,13 @@ import {
   type LoopState,
   type SyncOneLike,
 } from "@/lib/sync-loop";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
 import { formatDisplayNumber } from "@/lib/language";
 import { serverMessage } from "@/lib/i18n/server-messages";
+import { stoppedLine } from "@/lib/strict-preview";
 
 /**
  * Live "Sync all" for the dashboard — ports the Python syncNow() loop. Clicking
@@ -42,7 +44,8 @@ async function recordRun(state: LoopState): Promise<void> {
       body: JSON.stringify({
         synced: state.synced,
         skipped: state.skipped,
-        failed: state.errorKind ? 1 : 0,
+        failed: state.errorKind && state.stop?.kind !== "blocked" ? 1 : 0,
+        refused: state.stop?.kind === "blocked",
       }),
     });
   } catch {
@@ -50,7 +53,7 @@ async function recordRun(state: LoopState): Promise<void> {
   }
 }
 
-export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: boolean }) {
+export function SyncLoop({ ready, strict = false, held = null }: { ready: boolean; strict?: boolean; held?: string | null }) {
   const router = useRouter();
   const language = useLanguage();
   const t = dashboard[language];
@@ -105,11 +108,13 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
       // panel with dozens of one-line entries instead, so the totals go once,
       // here, where the run actually ends.
       await recordRun(cur);
-      if (cur.synced > 0) router.refresh();
+      // Also after a run that stopped itself: the open entries and the held buttons are news then.
+      router.refresh();
     }
   }
 
   const pct = loopPercent(state);
+  const why = stoppedLine(state.stop?.code);
   const onGarmin = state.total > 0 ? state.total - state.remaining : state.synced;
 
   return (
@@ -135,8 +140,8 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            disabled={!ready}
-            title={!ready ? t.connectFirst : undefined}
+            disabled={!ready || held !== null}
+            aria-describedby={!ready || held !== null ? "sync-held" : undefined}
             className="oui-button oui-button-primary"
           >
             {t.syncAllNow}
@@ -158,9 +163,10 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
 
       {(running || state.started || state.done) && (
         <div className="mt-3" aria-live="polite">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
+          {/* Strict mode gives no count of what is left, so no bar and no "pending". */}
+          {!strict && <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
             <div
-              className="h-full rounded-full bg-teal transition-all duration-300"
+              className="h-full rounded-full bg-teal transition-[width] duration-value"
               style={{ width: `${pct}%` }}
               role="progressbar"
               aria-label={t.progress}
@@ -168,15 +174,25 @@ export function SyncLoop({ ready, strict = false }: { ready: boolean; strict?: b
               aria-valuemin={0}
               aria-valuemax={100}
             />
-          </div>
+          </div>}
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums text-text-secondary">
-            <span className="whitespace-nowrap">{t.onGarminCount} <span className="font-semibold text-text">{num(onGarmin)}</span></span>
-            <span className="whitespace-nowrap">{t.pendingCount} <span className="font-semibold text-text">{num(state.remaining)}</span></span>
+            {!strict && <span className="whitespace-nowrap">{t.onGarminCount} <span className="font-semibold text-text">{num(onGarmin)}</span></span>}
+            {!strict && <span className="whitespace-nowrap">{t.pendingCount} <span className="font-semibold text-text">{num(state.remaining)}</span></span>}
             <span className="whitespace-nowrap">{t.syncedCount} <span className="font-semibold text-success">{num(state.synced)}</span></span>
             {state.skipped > 0 && <span className="whitespace-nowrap">{t.skippedCount} <span className="font-semibold text-text-muted">{num(state.skipped)}</span></span>}
             {running && state.currentTitle && <span className="text-text-muted">· {state.currentTitle}…</span>}
           </div>
-          {state.done && state.message && (
+          {state.done && state.stop && (
+            <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
+              {why ? serverMessage(why, language) : t.loopStop[state.stop.kind]}
+              {state.stop.passed > 0 && ` ${t.loopPassedOver(state.stop.passed, num(state.stop.passed))}`}
+              {!!state.stop.needPerson && ` ${t.needPerson(state.stop.needPerson, num(state.stop.needPerson))}`}
+            </p>
+          )}
+          {state.done && state.stop?.reason && state.stop.kind !== "incomplete" && (
+            <EngineReason label={t.technicalDetails} text={serverMessage(state.stop.reason, language)} />
+          )}
+          {state.done && !state.stop && state.message && (
             <p className={`mt-2 text-xs ${state.errorKind ? "text-danger" : "text-text-secondary"}`} role={state.errorKind ? "alert" : undefined}>
               {serverMessage(state.errorKind ? errorText(state.errorKind, state.message) : state.message, language)}
             </p>

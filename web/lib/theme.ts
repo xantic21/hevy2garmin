@@ -3,7 +3,7 @@ export type ThemeChoice = "auto" | "light" | "dark";
 
 export const THEME_KEY = "h2g-theme";
 /** Browser chrome colour per mode: the canvas of xantform.css. */
-export const THEME_COLOR = { light: "#f3f6f5", dark: "#141b1b" } as const;
+export const THEME_COLOR = { light: "#f6fbf9", dark: "#141b1b" } as const;
 
 export function parseTheme(value: unknown): ThemeChoice {
   return value === "light" || value === "dark" ? value : "auto";

@@ -7,15 +7,26 @@
  * Synthetic data only. Runs with TEST_DATABASE_URL (CI: the empty-database
  * job's Postgres); skipped otherwise.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+
+// The pages are rendered outside a running Next server.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 import postgres from "postgres";
 import { deleteActivity, sha256Canonical, STRICT_FIRST_SYNC_REQUIRED, StrictModeViolation, uploadFit } from "hevy2garmin";
 import type { GarminClient } from "garmin-auth";
 import { SCHEMA_STATEMENTS } from "./schema";
 import type { Sql } from "./pending-store";
 import { createScratchDatabase } from "./test-scratch-db";
-import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictStatus, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_MANUAL_PLAN_REQUIRED, STRICT_MANUAL_TARGET_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
+import { ensureStrictFirewall, runStrictSync, strictReconcile, strictRestore, strictNeedPerson, strictStatus, STRICT_BATCH_AUTOMATIC_REQUIRED, STRICT_MANUAL_PLAN_REQUIRED, STRICT_MANUAL_TARGET_REQUIRED, STRICT_START_DATE_REQUIRED } from "./strict-sync";
 import { strictEvidence } from "./strict-evidence";
+import { restoredWorkoutIds } from "./restored";
+import { runStrictNext, strictView } from "./strict-routes";
+import { initialLoopState, stepLoop } from "./sync-loop";
+import { strictPreview } from "../components/batch-sync";
+import { dashboard } from "./i18n/dashboard";
+import { training } from "./i18n/training";
 import { syncOneWorkout } from "./sync-one";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -30,7 +41,7 @@ function garminServer() {
     sets: [] as unknown[],
     calories: 380,
   };
-  const behaviour = { dropNames: false, ignoreMetadata: false };
+  const behaviour = { dropNames: false, ignoreMetadata: false, refuseSets: false };
   const requests: Array<{ method: string; path: string }> = [];
   const detail = () => ({
     activityId: activity.activityId,
@@ -56,6 +67,7 @@ function garminServer() {
       return json({ activityId: activity.activityId, exerciseSets: activity.sets });
     }
     if (u.pathname === `/activity-service/activity/${activity.activityId}/exerciseSets` && effective === "PUT") {
+      if (behaviour.refuseSets) return json({ message: "refused" }, 400);
       const sent = (JSON.parse(String(init?.body)) as { exerciseSets: Array<Record<string, unknown>> }).exerciseSets;
       activity.sets = behaviour.dropNames
         ? sent.map((x) => ({ ...x, exercises: ((x.exercises as Array<Record<string, unknown>>) ?? []).map((e) => ({ ...e, name: null })) }))
@@ -348,6 +360,8 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(puts()).toBe(writesBefore); // evidence reads only
 
       const r = await strictRestore(sql, { journalId: m.journalId, source: "original", confirm: true }, async () => client, { verifyDelayMs: 0, rateLimit: FAST });
+      // Audit H-05: the lists no longer call this workout merged.
+      expect([...(await restoredWorkoutIds(sql))]).toEqual([m.hevyId]);
       expect(r.status).toBe("restored");
       const e2 = await strictEvidence(sql, m.journalId, async () => client);
       expect((e2 as Evidence).bundle.verdict).toMatchObject({ ok: true, expected: "original" });
@@ -398,6 +412,80 @@ describe.skipIf(!url)("strict in-place merge end to end (Postgres + firewall + H
       expect(st.recentMerges).toEqual([]);
       expect(st.reviewBindings.map((b) => b.hevyId)).toContain(workout.id);
       expect(st.firstSyncVerified).toBe(false);
+      // Undone either way: the lists call it restored (audit H-05).
+      expect([...(await restoredWorkoutIds(sql))]).toEqual([workout.id]);
+      // The panel names the workout and its start, also without a ledger row (audit H-09).
+      await db`DELETE FROM synced_workouts WHERE hevy_id = ${workout.id}`;
+      await db`UPDATE strict_journal SET intended = intended - 'activityName'`;
+      const [review] = (await strictStatus(sql)).reviewBindings;
+      expect([review.title, review.startTime]).toEqual([workout.title, workout.start_time]);
+    });
+
+    it("the pages call an undone merge restored, do not count it, and offer only a heart rate that is there", async () => {
+      expect((await run(false)).status).toBe("synced");
+      vi.doMock("./db", () => ({ getDb: () => sql }));
+      const pages = await Promise.all([import("../app/dashboard/page"), import("../app/history/page"), import("../app/workouts/page")]);
+      const read = async () => (await Promise.all(pages.map(async (p) => renderToStaticMarkup(await p.default())))).map((h) => h.replace(/<[^>]+>/g, "|"));
+      const onGarmin = (html: string) => /On Garmin\|+(\d+)\|/.exec(html)?.[1];
+
+      let [dash, history, workouts] = await read();
+      expect(onGarmin(dash)).toBe("1");
+      for (const page of [dash, history, workouts]) expect(page).not.toContain("Restored");
+      expect(workouts).not.toContain(training.en.showHr);
+
+      await db`INSERT INTO hr_cache (hevy_id, data) VALUES (${workout.id}, '[]')`;
+      const { journalId } = (await strictStatus(sql)).recentMerges[0];
+      expect((await strictRestore(sql, { journalId, source: "original", confirm: true }, async () => client, { verifyDelayMs: 0, rateLimit: FAST })).status).toBe("restored");
+      [dash, history, workouts] = await read();
+      await db`DELETE FROM hr_cache WHERE hevy_id = ${workout.id}`;
+      expect(onGarmin(dash)).toBe("0");
+      for (const page of [dash, history, workouts]) expect(page).toContain("Restored");
+      expect(workouts).toContain(training.en.showHr);
+      expect(history).toContain(training.en.resolved(0));
+      expect(history).toContain(training.en.restoredCount(1));
+
+      // The list and its heading count the same rows, also when the restored workout has none.
+      await db`DELETE FROM synced_workouts WHERE hevy_id = ${workout.id}`;
+      [, history] = await read();
+      expect(history).toContain(training.en.resolved(0));
+      expect(history).not.toContain(training.en.restoredCount(1));
+    });
+
+    /** The dashboard's two ways to ask for the next workout, on the engine's real answer. */
+    const ask = async () => {
+      const { result, passedOver } = await runStrictNext(sql, { dryRun: true, trigger: "manual", fetchWorkouts: async () => [workout] as never, garminClientFactory: async () => client, timing: { verifyDelayMs: 0, rateLimit: FAST } });
+      const answer = JSON.parse(JSON.stringify({ ...strictView(result), passedOver: passedOver.map((r) => strictView(r)) }));
+      return { result, state: stepLoop({ ...initialLoopState }, { httpStatus: 200, result: answer }).state, preview: strictPreview(answer, passedOver.length, "en") };
+    };
+
+    it("with everything merged, live sync and batch preview say so", async () => {
+      expect((await run(false)).status).toBe("synced");
+      const { result, state, preview } = await ask();
+      expect(result.status).toBe("none");
+      expect(result.reason).toBeTruthy(); // the clean end names a reason, which must not read as unfinished
+      expect([state.done, state.stop, state.message]).toEqual([true, null, "All caught up."]);
+      expect(preview).toBe(dashboard.en.nothingToSync);
+      // Nor does the list on Workouts count the merged one as needing a person (audit N37).
+      expect((await strictStatus(sql)).bindings).toMatchObject({ verified: 1 });
+      expect(await strictNeedPerson(sql)).toBe(0);
+    });
+
+    it.each(["refused by Garmin", "undone"])("a workout %s is not \"all caught up\": both name it", async (how) => {
+      if (how === "undone") {
+        expect((await run(false)).status).toBe("synced");
+        const { journalId } = (await strictStatus(sql)).recentMerges[0];
+        expect((await strictRestore(sql, { journalId, source: "original", confirm: true }, async () => client, { verifyDelayMs: 0, rateLimit: FAST })).status).toBe("restored");
+      } else {
+        server.behaviour.refuseSets = true;
+        expect((await run(false)).status).toBe("failed");
+      }
+      const listed = (await strictStatus(sql)).reviewBindings.length;
+      expect(listed).toBe(1);
+      expect(await strictNeedPerson(sql)).toBe(listed);
+      const { state, preview } = await ask();
+      expect(state.stop).toMatchObject({ kind: "passed_over", needPerson: listed });
+      expect(state.message).toBeNull();
+      expect(preview).toBe(`${dashboard.en.loopStop.passed_over} ${dashboard.en.needPerson(1, "1")}`);
     });
 
     it("a live manual sync names its workout and confirms its preview's plan, or nothing happens", async () => {

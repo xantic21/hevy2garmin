@@ -33,9 +33,18 @@ const demo = ["1", "true", "yes", "on"].includes((process.env.DEMO_MODE ?? "").t
 const nextConfig: NextConfig = {
   ...(basePath ? { basePath } : {}),
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  poweredByHeader: false,
   async headers() {
-    if (!demo) return [];
+    const everywhere = {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "same-origin" },
+      ],
+    };
+    if (!demo) return [everywhere];
     return [
+      everywhere,
       {
         source: "/:path((?!api/|_next/).*)",
         headers: [

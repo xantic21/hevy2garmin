@@ -26,7 +26,7 @@ const en = {
   notSet: "not set",
   /** Names of stored config keys; a key not listed is shown in sentence case. */
   configNames: {
-    auto_sync: "Auto-sync",
+    auto_sync: "Automatic sync",
     display_units: "Display units",
     hr_fusion: "HR fusion",
     merge_settings: "Merge settings",
@@ -64,16 +64,17 @@ const en = {
   kilograms: "Kilograms (kg)",
   pounds: "Pounds (lbs)",
   unitHint: "Used for your body weight and Garmin workout notes. Save to apply to future syncs and resyncs.",
-  githubToken: "GitHub token (auto-sync on your fork)",
+  githubToken: "GitHub token (automatic sync on your fork)",
   tokenSaved: "A token is saved; enter a new one to replace it. ",
   tokenNeeded: "A classic token starts with ghp_ and needs the repo and workflow scopes. ",
-  tokenStored: "Stored in your database, same row the Python dashboard uses. Needed to enable auto-sync on Vercel.",
-  autoSync: "Auto-sync",
+  tokenStored: "Stored in your database, same row the Python dashboard uses. Needed to enable automatic sync on Vercel.",
+  autoSync: "Automatic sync",
   /** The two halves stand around the setting's name. */
+  unitStrictHint: "Used for the weights in Garmin workout notes. Save to apply to future syncs.",
   strictAutoBefore: "The owner switches automatic sync on with ",
   strictAutoAfter: " on the server. GitHub Actions sync is never used.",
   serverSchedule: (schedule: string) =>
-    `This server syncs ${schedule}, and the Hevy webhook syncs each finished workout. The schedule is part of the server's deployment.`,
+    `This server syncs ${schedule}, and the Hevy webhook syncs each finished workout. The schedule is part of the server's setup.`,
   autoSyncHint: "Poll Hevy and push new workouts on a schedule.",
   interval: "Interval",
   intervalValue: (minutes: number) => {
@@ -95,7 +96,7 @@ const en = {
   timezone: "Timezone (IANA)",
   timezoneHint: "For example: Europe/Athens. Stamps local time into the FIT so Strava shows the correct workout time.",
   timezoneStrictHint: "For example: Europe/Athens. This app shows dates and times in this time zone. In strict mode it is not sent to Garmin.",
-  syncFrom: "Sync workouts from",
+  syncFrom: "Sync start date",
   syncFromHint:
     "Workouts that started before this day (UTC) are never offered for sync. Useful if you logged older sessions in Garmin by hand. Leave it empty to consider your whole Hevy history.",
   hide: "Hide",
@@ -145,7 +146,7 @@ const en = {
 
   unsyncTitle: "Unsync all workouts",
   unsyncHint: (count: number, shown: string) =>
-    `Clears the synced ledger (${shown}\u00a0record${count === 1 ? "" : "s"}) so every workout can be synced again. Garmin activities are not deleted.`,
+    `Clears the sync records (${shown}\u00a0record${count === 1 ? "" : "s"}) so every workout can be synced again. Garmin activities are not deleted.`,
   nothingSynced: "Nothing is synced yet",
   unsyncAll: "Unsync all",
   clearing: "Clearing…",
@@ -176,7 +177,7 @@ const de: typeof en = {
   off: "Aus",
   notSet: "nicht gesetzt",
   configNames: {
-    auto_sync: "Auto-Sync",
+    auto_sync: "Automatischer Sync",
     display_units: "Anzeigeeinheiten",
     hr_fusion: "Fusion der Herzfrequenz",
     merge_settings: "Vereinen",
@@ -214,15 +215,16 @@ const de: typeof en = {
   kilograms: "Kilogramm (kg)",
   pounds: "Pfund (lbs)",
   unitHint: "Wird für dein Körpergewicht und die Workout-Notizen bei Garmin verwendet. Speichere, damit sie bei künftigen und erneuten Sync-Läufen gilt.",
-  githubToken: "GitHub-Token (Auto-Sync in deinem Fork)",
+  githubToken: "GitHub-Token (automatischer Sync in deinem Fork)",
   tokenSaved: "Ein Token ist gespeichert; gib ein neues ein, um es zu ersetzen. ",
   tokenNeeded: "Ein klassisches Token beginnt mit ghp_ und braucht die Scopes repo und workflow. ",
-  tokenStored: "Wird in deiner Datenbank gespeichert, in derselben Zeile, die auch das Python-Dashboard nutzt. Nötig, um den Auto-Sync auf Vercel zu aktivieren.",
-  autoSync: "Auto-Sync",
+  tokenStored: "Wird in deiner Datenbank gespeichert, in derselben Zeile, die auch das Python-Dashboard nutzt. Nötig, um den automatischen Sync auf Vercel zu aktivieren.",
+  autoSync: "Automatischer Sync",
+  unitStrictHint: "Wird für die Gewichte in den Workout-Notizen bei Garmin verwendet. Speichere, damit es bei künftigen Sync-Läufen gilt.",
   strictAutoBefore: "Der Eigentümer schaltet den automatischen Sync mit ",
   strictAutoAfter: " auf dem Server ein. Der Sync über GitHub Actions wird nie verwendet.",
   serverSchedule: (schedule) =>
-    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes abgeschlossene Workout. Der Zeitplan ist Teil des Server-Deployments.`,
+    `Dieser Server synchronisiert ${germanSchedule(schedule)}, und der Hevy-Webhook synchronisiert jedes abgeschlossene Workout. Der Zeitplan ist Teil der Server-Einrichtung.`,
   autoSyncHint: "Ruft Hevy nach Zeitplan ab und überträgt neue Workouts.",
   interval: "Intervall",
   intervalValue: (minutes) => {
@@ -244,7 +246,7 @@ const de: typeof en = {
   timezone: "Zeitzone (IANA)",
   timezoneHint: "Zum Beispiel: Europe/Athens. Schreibt die Ortszeit in die FIT-Datei, damit Strava die richtige Workout-Zeit anzeigt.",
   timezoneStrictHint: "Zum Beispiel: Europe/Athens. In dieser Zeitzone zeigt diese App Datum und Uhrzeit an. Im strikten Modus wird sie nicht an Garmin gesendet.",
-  syncFrom: "Workouts synchronisieren ab",
+  syncFrom: "Startdatum für den Sync",
   syncFromHint:
     "Workouts, die vor diesem Tag (UTC) begonnen haben, werden nie zum Sync angeboten. Nützlich, wenn du ältere Einheiten von Hand in Garmin erfasst hast. Lass das Feld leer, um deinen gesamten Hevy-Verlauf zu berücksichtigen.",
   hide: "Ausblenden",

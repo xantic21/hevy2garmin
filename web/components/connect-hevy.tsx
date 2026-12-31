@@ -62,7 +62,7 @@ export function ConnectHevy({ connected }: { connected: boolean }) {
       <p className="text-xs text-text-muted">
         {connected ? t.hevyConnected : t.hevyPaste}
       </p>
-      <label className="block text-sm font-semibold text-text">
+      <label className="block text-sm font-medium text-text">
         {t.hevyKey}
         <input
         type="password"

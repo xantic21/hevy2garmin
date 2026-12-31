@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     }
   }
 
-  let body: { synced?: unknown; skipped?: unknown; failed?: unknown; trigger?: unknown } = {};
+  let body: { synced?: unknown; skipped?: unknown; failed?: unknown; trigger?: unknown; refused?: unknown } = {};
   try {
     const text = await request.text();
     if (text) body = JSON.parse(text);
@@ -56,7 +56,8 @@ export async function POST(request: Request) {
 
   // A run that did nothing at all is not worth a row. It would push real runs
   // off the panel's ten-row window for no information.
-  if (synced + skipped + failed === 0) {
+  const refused = body.refused === true;
+  if (synced + skipped + failed === 0 && !refused) {
     return NextResponse.json({ ok: true, recorded: false });
   }
 
@@ -68,6 +69,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: `DB unavailable: ${error}` }, { status: 503 });
   }
 
-  await recordSyncRun(postgresSyncStore(sql), { synced, skipped, failed }, "manual");
+  await recordSyncRun(postgresSyncStore(sql), { synced, skipped, failed }, refused ? "manual · refused" : "manual");
   return NextResponse.json({ ok: true, recorded: true, synced, skipped, failed });
 }

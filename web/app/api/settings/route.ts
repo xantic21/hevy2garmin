@@ -34,6 +34,15 @@ function isObj(v: unknown): v is Obj {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+/** YYYY-MM-DD that the calendar has: "2026-02-31" would count as 3 March. */
+function isCalendarDate(v: string): boolean {
+  const day = new Date(`${v}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(day.getTime()) && day.toISOString().startsWith(v);
+}
+
+/** The longest set or rest time the settings accept. */
+const MAX_SECONDS = 3600;
+
 /** Clamp an integer to [lo, hi], or undefined when not a finite number. */
 function clampInt(v: unknown, lo: number, hi: number): number | undefined {
   const n = Math.round(Number(v));
@@ -145,11 +154,21 @@ export async function POST(request: Request) {
   }
 
   const sw = isObj(body.sync_window) ? (body.sync_window as Obj).start_date : undefined;
-  if (typeof sw === "string" && sw.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(sw.trim())) {
+  if (sw !== undefined && typeof sw !== "string") {
+    return NextResponse.json({ error: "The sync start date must be text: YYYY-MM-DD, or empty." }, { status: 400 });
+  }
+  if (typeof sw === "string" && sw.trim() && !isCalendarDate(sw.trim())) {
     return NextResponse.json(
       { error: `${sw.trim()} is not a date. Use YYYY-MM-DD, for example 2026-09-01.` },
       { status: 400 },
     );
+  }
+
+  if (isObj(body.timing) && Object.values(body.timing as Obj).some((v) => Number(v) < 0)) {
+    return NextResponse.json({ error: "Set and rest times cannot be negative." }, { status: 400 });
+  }
+  if (isObj(body.timing) && Object.values(body.timing as Obj).some((v) => Number(v) > MAX_SECONDS)) {
+    return NextResponse.json({ error: "Set and rest times cannot be longer than 3600 seconds." }, { status: 400 });
   }
 
   const tz = isObj(body.user_profile) ? (body.user_profile as Obj).timezone : undefined;

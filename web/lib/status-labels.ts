@@ -7,14 +7,16 @@
  * own activity (sync_method 'strict_inplace').
  */
 
+import type { StrictReasonCode } from "hevy2garmin";
 import { DEFAULT_LANGUAGE, type Language } from "./language";
 
 const DE_LABELS = {
   Merged: "Vereint", Matched: "Zugeordnet", Uploaded: "Hochgeladen",
-  "Marked as synced": "Als synchronisiert markiert", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
+  "Marked as synced": "Als synchronisiert markiert", Restored: "Zurückgesetzt", Skipped: "Übersprungen", Failed: "Fehlgeschlagen",
   Manual: "Manuell", Scheduled: "Geplant", Webhook: "Webhook", "Batch sync": "Sammel-Sync",
   Synced: "Synchronisiert", Preview: "Vorschau", Deferred: "Zurückgestellt",
-  "Waiting for the watch activity": "Wartet auf die Uhrenaktivität", "Needs review": "Prüfung erforderlich",
+  Waiting: "Wartet", "Waiting for the watch activity": "Wartet auf die Uhrenaktivität", "Workout still running": "Workout läuft noch",
+  "Garmin not readable": "Garmin nicht lesbar", "Activity missing": "Aktivität fehlt", "Not finished": "Nicht abgeschlossen", "Needs review": "Prüfung erforderlich",
   "Outcome uncertain": "Ergebnis unklar", "Nothing to do": "Nichts zu tun", Error: "Fehler",
 };
 /** Every label of this file: the type check fails when one has no German text. */
@@ -36,6 +38,8 @@ export function ledgerStatusLabel(status: string, syncMethod?: string | null, la
       if (syncMethod === "strict_inplace" || syncMethod === "merge") return localized("Merged", language);
       if (syncMethod === "match") return localized("Matched", language);
       return localized("Uploaded", language);
+    case "restored":
+      return localized("Restored", language);
     case "manual":
       return localized("Marked as synced", language);
     case "skipped":
@@ -53,10 +57,11 @@ export function ledgerStatusClass(status: string): string {
 }
 
 const LEDGER_STATUS_CLASS: Record<string, string> = {
-  success: "bg-success/15 text-success",
-  manual: "bg-warm/15 text-warm",
+  success: "bg-success-bg text-success",
+  manual: "bg-warm-bg text-warm",
   skipped: "bg-surface-active text-text-muted",
-  failed: "bg-danger/15 text-danger",
+  restored: "bg-warm-bg text-warm",
+  failed: "bg-danger-bg text-danger",
 };
 
 /** The outcome after the dot in a sync_log.trigger (lib/strict-routes.ts AutomaticOutcome, among others). */
@@ -88,11 +93,34 @@ const TRIGGER_LABEL: Record<string, Label> = {
   batch: "Batch sync",
 };
 
-/** The pill text for a sync route's answer (lib/strict-routes.ts strictView, or the legacy engine's). */
-export function syncResultLabel(status: string, strict: boolean, language: Language = DEFAULT_LANGUAGE): string {
+/** The pill text for a sync route's answer (lib/strict-routes.ts strictView, or the legacy engine's), and the engine's code if it has one. */
+export function syncResultLabel(status: string, strict: boolean, language: Language = DEFAULT_LANGUAGE, code?: unknown): string {
   if (status === "synced") return localized(strict ? "Merged" : "Synced", language);
+  if (typeof code === "string" && Object.hasOwn(CODE_LABEL, code)) return localized(CODE_LABEL[code as StrictReasonCode], language);
+  // The legacy engine waits for one thing only, the watch activity; the strict one names it by its code.
+  if (strict && status === "merge_pending") return localized("Waiting", language);
   return named(SYNC_RESULT_LABEL, status, language);
 }
+
+/** One pill per code, so that it never contradicts the sentence beside it (audit N41). The Record makes a new code a compile error here. */
+const CODE_LABEL: Record<StrictReasonCode, Label> = {
+  stopped: "Deferred",
+  server_stop: "Deferred",
+  open_write: "Deferred",
+  not_released: "Deferred",
+  not_ready: "Deferred",
+  preview_needed: "Deferred",
+  plan_changed: "Deferred",
+  busy: "Deferred",
+  changed_meanwhile: "Deferred",
+  legacy_pending: "Deferred",
+  partly_written: "Not finished",
+  not_recorded: "Not finished",
+  not_finished: "Workout still running",
+  no_activity: "Waiting for the watch activity",
+  activity_gone: "Activity missing",
+  garmin_unreadable: "Garmin not readable",
+};
 
 const SYNC_RESULT_LABEL: Record<string, Label> = {
   dry_run: "Preview",

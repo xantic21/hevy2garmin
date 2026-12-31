@@ -38,7 +38,7 @@ describe("runStrictNext", () => {
     const hevy = vi.fn(async () => [{ id: "w1" }]);
     const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: hevy as never });
     expect(passedOver).toHaveLength(10);
-    expect(result.status).toBe("none");
+    expect(result).toMatchObject({ status: "none", incomplete: true }); // the limit, not the end of the list
     expect(run).toHaveBeenCalledTimes(10);
     expect(hevy).toHaveBeenCalledTimes(1);
   });
@@ -54,7 +54,7 @@ describe("runStrictNext", () => {
     const { result, passedOver } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
     expect(run).toHaveBeenCalledTimes(2);
     expect(passedOver).toHaveLength(2);
-    expect(result).toMatchObject({ status: "none", reason: expect.stringMatching(/time budget/) });
+    expect(result).toMatchObject({ status: "none", reason: expect.stringMatching(/time budget/), incomplete: true });
   });
 
   it("stops at the first workout Garmin cannot be read for", async () => {
@@ -81,6 +81,12 @@ describe("runStrictNext", () => {
     expect(automaticTally(runOutcome(result), passedOver.length)).toEqual({ synced: 0, skipped: 1, failed: 0 });
   });
 
+  it("the clean end is complete", async () => {
+    run.mockImplementation(async () => ({ ...pending("w1"), status: "none", hevyId: null, reason: "no unsynced finished workout" }));
+    const { result } = await runStrictNext({} as never, { dryRun: false, trigger: "cron", fetchWorkouts: (async () => []) as never });
+    expect(result.incomplete).toBeUndefined();
+  });
+
   it("logs an unreadable Garmin as its own outcome, not as waiting", () => {
     expect(runOutcome({ status: "pending", garminUnavailable: "listing" })).toBe("garmin unavailable");
     expect(runOutcome({ status: "pending" })).toBe("waiting");
@@ -93,6 +99,13 @@ describe("runStrictNext", () => {
     const res = await strictBatchRoute(new Request("http://x/api/sync", { method: "POST", body: JSON.stringify({ live: true }) }));
     expect(await res.json()).toMatchObject({ more: false, tried: ["w1"] });
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("\"Sync all\" passes on how many workouts were left out for a person", async () => {
+    for (const name of ["VERCEL", "HEVY2GARMIN_SECRET", "H2G_SECRET", "H2G_PASSWORD", "H2G_PASSWORD_HASH"]) vi.stubEnv(name, "");
+    run.mockImplementation(async () => ({ ...pending("w1"), status: "none", hevyId: null, needPerson: 1 }));
+    const res = await strictBatchRoute(new Request("http://x/api/sync", { method: "POST", body: JSON.stringify({ live: true }) }));
+    expect(await res.json()).toMatchObject({ runs: [], needPerson: 1 });
   });
 
   it("caps Garmin's rate-limit backoff well inside the 60 s function", () => {

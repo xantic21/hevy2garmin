@@ -17,11 +17,14 @@ export function useFitsAsBar(ref: RefObject<HTMLElement | null>, pathname: strin
     const bar = ref.current;
     if (!bar || typeof ResizeObserver === "undefined") return;
     const measure = () => {
+      // Audit H-18: judged in its full layout; a bar that does not fit takes the compact one.
+      bar.removeAttribute("data-compact");
       const height = bar.getBoundingClientRect().height;
       // The layout viewport: it stays put when a phone hides its address bar.
       const view = document.documentElement.clientHeight;
       const next = window.innerHeight >= LOW_WINDOW && height <= view * BAR_SHARE;
       setFits(next);
+      if (height && !next) bar.setAttribute("data-compact", "");
       // Height 0: the bar belongs to the other breakpoint.
       if (space && height) document.documentElement.style.setProperty(space, next ? `${height + 16}px` : "0px");
     };

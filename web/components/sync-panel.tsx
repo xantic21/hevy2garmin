@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
-import { previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
+import { isMerged, outcomeLine, previewLine, type PreviewLike } from "@/lib/strict-preview";
 import { syncResultLabel } from "@/lib/status-labels";
 import { dashboard } from "@/lib/i18n/dashboard";
 import { useLanguage } from "@/components/language-provider";
@@ -36,12 +37,12 @@ interface SyncResult {
 }
 
 const STATUS_STYLE: Record<string, string> = {
-  synced: "bg-success/15 text-success",
-  dry_run: "bg-teal/15 text-on-teal-bg",
+  synced: "bg-success-bg text-success",
+  dry_run: "bg-teal-bg text-on-teal-bg",
   skipped: "bg-surface-active text-text-muted",
-  deferred: "bg-warm/15 text-warm",
+  deferred: "bg-warm-bg text-warm",
   none: "bg-surface-active text-text-muted",
-  error: "bg-danger/15 text-danger",
+  error: "bg-danger-bg text-danger",
 };
 
 /**
@@ -70,13 +71,21 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
   // Strict mode: "Sync now" confirms the previewed workout and plan, nothing else.
   const previewed = strict && result?.status === "dry_run" && result.workout?.hevy_id && result.planSha256 ? { hevyId: result.workout.hevy_id, planSha256: result.planSha256 } : null;
 
-  const line = result ? (result.dryRun ? previewSummary(result) : strictOutcome(result)) : null;
+  // After a confirm that did not end in a merge, "Preview" looks at the same workout again, not at the next one (audits N33, N39).
+  const [again, setAgain] = useState<string | undefined>();
+
+  const needPerson = result?.strict?.status === "none" ? result.strict.needPerson ?? 0 : 0;
+  const line = needPerson
+    ? { text: `${t.loopStop.passed_over} ${t.needPerson(needPerson, num(needPerson))}`, detail: null }
+    : result ? (result.dryRun ? previewLine(result) : outcomeLine(result)) : null;
 
   async function run(live: boolean) {
     setBusy(live ? "live" : "preview");
     setError(null);
     try {
-      const url = live && strict && previewed ? `/api/sync/${encodeURIComponent(previewed.hevyId)}?live=1` : `/api/sync-one${live ? "?live=1" : ""}`;
+      const target = live ? previewed?.hevyId : again;
+      if (live) setAgain(target); // also when no answer comes back
+      const url = `${target ? `/api/sync/${encodeURIComponent(target)}` : "/api/sync-one"}${live ? "?live=1" : ""}`;
       const res = await fetch(withBasePath(url), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -88,12 +97,13 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
         return;
       }
       setResult(d);
+      setAgain(live && !isMerged(d) ? target : undefined);
       setConfirmLive(false);
-      if (live && d.status === "synced") router.refresh();
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
     } finally {
       setBusy(null);
+      if (live) router.refresh();
     }
   }
 
@@ -122,7 +132,7 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
               type="button"
               onClick={() => setConfirmLive(true)}
               disabled={busy !== null || !ready || (strict && !previewed)}
-              title={!ready ? t.connectFirst : strict && !previewed ? t.previewFirst : undefined}
+              title={ready && strict && !previewed ? t.previewFirst : undefined}
               className="oui-button oui-button-primary"
             >
               {t.syncNow}
@@ -150,8 +160,10 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
         </div>
       </div>
 
+      {!ready && <p className="mt-3 text-sm text-warning">{t.connectFirst}</p>}
+
       {confirmLive && (
-        <p className="mt-3 rounded-lg border border-warm/40 bg-warm/10 p-3 text-xs text-warm">
+        <p className="mt-3 rounded-lg border border-warm/40 bg-warm-bg p-3 text-xs text-warm">
           {strict
             ? t.warnMergeOne
             : t.warnUploadOne}
@@ -159,11 +171,12 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
       )}
 
       {error && (
-        <p className="mt-3 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger" role="alert">
+        <p className="mt-3 rounded-lg border border-danger/40 bg-danger-bg p-3 text-sm text-danger" role="alert">
           {error}
         </p>
       )}
 
+      <div role="status">
       {result && (
         <div className="mt-4 rounded-lg border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -172,12 +185,14 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
                 STATUS_STYLE[result.status] ?? "bg-surface-active text-text-secondary"
               }`}
             >
-              {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language)}
+              {result.dryRun ? t.preview : syncResultLabel(result.status, strict, language, result.strict?.code)}
             </span>
             <span className="text-sm text-text">
-              {line !== null ? serverMessage(line, language) : (t.decisions[result.dedupDecision] ?? result.dedupDecision)}
+              {line !== null ? serverMessage(line.text, language) : (t.decisions[result.dedupDecision] ?? result.dedupDecision)}
             </span>
           </div>
+
+          {line?.detail && <EngineReason label={t.technicalDetails} text={serverMessage(line.detail, language)} />}
 
           {result.workout && (
             <div className="mt-3 text-sm">
@@ -201,11 +216,14 @@ export function SyncPanel({ ready, strict = false }: { ready: boolean; strict?: 
             </div>
           )}
 
-          <div className="mt-2 text-xs text-text-muted">
-            {t.leftToConsider(result.remaining, num(result.remaining))}
-          </div>
+          {!strict && (
+            <div className="mt-2 text-xs text-text-muted">
+              {t.leftToConsider(result.remaining, num(result.remaining))}
+            </div>
+          )}
         </div>
       )}
+      </div>
     </section>
   );
 }
