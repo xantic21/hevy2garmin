@@ -1,8 +1,8 @@
 /**
- * Two layout rules the text probe does not measure, for a11y-scan.mjs:
- * every column of a table is reachable without sideways scrolling (narrow
- * screens list the rows instead), and a closed selection shows its value in the
- * middle of its box.
+ * Layout rules the text probe does not measure, for a11y-scan.mjs: every column
+ * of a table is reachable without sideways scrolling (narrow screens list the
+ * rows instead), and a closed selection shows its value in the middle of its box,
+ * clear of its arrow.
  */
 
 /** Tables that are wider than the box they scroll in. */
@@ -16,6 +16,18 @@ export async function tablesReachable(page) {
         return over > 1 ? [`"${name}": ${Math.round(over)} px of the table are only reached by scrolling sideways`] : [];
       }
       return [];
+    }),
+  );
+}
+
+/** Selections whose value may run under their arrow: the room at the end is smaller than the arrow and its distance. */
+export async function selectsClear(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("select")].flatMap((select) => {
+      const box = getComputedStyle(select), arrow = getComputedStyle(select, "::picker-icon");
+      if (box.appearance !== "base-select" || !select.getClientRects().length) return [];
+      const room = parseFloat(box.paddingInlineEnd), needed = parseFloat(arrow.insetInlineEnd) + parseFloat(arrow.width);
+      return room >= needed ? [] : [`<select> "${select.selectedOptions[0]?.textContent.trim().slice(0, 40)}": ${Math.round(room)} px for an arrow that takes ${Math.round(needed)} px`];
     }),
   );
 }

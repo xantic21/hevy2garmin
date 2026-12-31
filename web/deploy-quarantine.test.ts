@@ -176,3 +176,42 @@ describe("runtime quarantine (re-audit #2: the build gate alone can be bypassed 
     await expect(again.register()).rejects.toThrow(/HEVY_API_KEY/);
   });
 });
+
+describe("on Vercel without a clear VERCEL_ENV (audit H-12)", () => {
+  const unclear: Array<Record<string, string>> = [
+    { VERCEL: "1" },
+    { VERCEL_GIT_COMMIT_SHA: "a".repeat(40) },
+    { VERCEL: "1", VERCEL_ENV: "Production" },
+    { VERCEL: "1", VERCEL_ENV: "staging" },
+    { VERCEL_ENV: "development" },
+  ];
+
+  it.each(unclear)("does not serve: %j", async (env) => {
+    const { quarantineViolation } = await import("./lib/deploy-quarantine");
+    expect(quarantineViolation({ ...env, H2G_PRODUCTION_CUTOVER: "approved-by-owner" })).toMatch(/VERCEL_ENV/);
+  });
+
+  it.each(unclear)("does not build: %j", async (env) => {
+    vi.resetModules();
+    for (const [k, v] of Object.entries({ VERCEL: "", VERCEL_ENV: "", H2G_STAGING: "", H2G_PRODUCTION_CUTOVER: "approved-by-owner", ...env })) vi.stubEnv(k, v);
+    await expect(import("./next.config")).rejects.toThrow(/not approved/);
+    vi.unstubAllEnvs();
+  });
+
+  it("serves outside Vercel as before", async () => {
+    const { quarantineViolation } = await import("./lib/deploy-quarantine");
+    expect(quarantineViolation({})).toBeNull();
+    expect(quarantineViolation({ VERCEL: "" })).toBeNull();
+  });
+});
+
+describe("what counts as running on Vercel", () => {
+  it("is what Vercel sets, not any variable with that prefix (a self-hosted server may hold a token)", async () => {
+    const { quarantineViolation } = await import("./lib/deploy-quarantine");
+    expect(quarantineViolation({ VERCEL_TOKEN: "x" }, null)).toBeNull();
+    expect(quarantineViolation({ VERCEL_PROJECT_ID: "x", VERCEL_ORG_ID: "y" }, null)).toBeNull();
+    for (const marker of ["VERCEL", "VERCEL_URL", "VERCEL_REGION", "VERCEL_DEPLOYMENT_ID", "VERCEL_GIT_COMMIT_SHA"]) {
+      expect(quarantineViolation({ [marker]: "1" }, null), marker).toMatch(/neither production nor preview/);
+    }
+  });
+});

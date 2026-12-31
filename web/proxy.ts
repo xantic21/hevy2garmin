@@ -240,14 +240,24 @@ function strictLocked(pathname: string, method: string): boolean {
     navigation is not covered. The server-side half is lib/worker-block.ts. */
 export const DIRECT_LOGIN_CSP = "connect-src 'self'; form-action 'self'";
 
+/** The whole policy, built only here: a second header of the same name would replace it. The
+    page's one font comes from this server (styles/fonts), so no other source is allowed. */
+export function contentSecurityPolicy(directLogin: boolean): string {
+  const always = "frame-ancestors 'self'; font-src 'self'";
+  return directLogin ? `${always}; ${DIRECT_LOGIN_CSP}` : always;
+}
+
 export async function proxy(req: NextRequest, event?: NextFetchEvent) {
   // The quarantine on every request, before anything else runs (instrumentation can be bypassed by a prebuilt deploy).
   const quarantined = quarantineViolation();
-  if (quarantined) return NextResponse.json({ ok: false, quarantine: true, error: quarantined }, { status: 503 });
+  if (quarantined) return withPolicy(NextResponse.json({ ok: false, quarantine: true, error: quarantined }, { status: 503 }));
   // Optional visit counter: does nothing unless COLLECTOR_URL and COLLECTOR_TOKEN are set.
   countVisit(req, event);
-  const res = await gate(req);
-  if (directGarminLogin()) res.headers.set("Content-Security-Policy", DIRECT_LOGIN_CSP);
+  return withPolicy(await gate(req));
+}
+
+function withPolicy(res: NextResponse): NextResponse {
+  res.headers.set("Content-Security-Policy", contentSecurityPolicy(directGarminLogin()));
   return res;
 }
 

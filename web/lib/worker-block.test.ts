@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { NextRequest } from "next/server";
 import { installWorkerBlock, isWorkerHost } from "./worker-block";
-import { proxy, DIRECT_LOGIN_CSP } from "../proxy";
+import { proxy, contentSecurityPolicy, DIRECT_LOGIN_CSP } from "../proxy";
 
 /**
  * The Worker block (H2G_DIRECT_GARMIN_LOGIN). Three guards, tested here:
@@ -173,14 +173,15 @@ describe("the browser-side CSP header", () => {
     process.env.H2G_DIRECT_GARMIN_LOGIN = "true";
     for (const path of ["/login", "/setup", "/api/settings"]) {
       const res = await proxy(new NextRequest(`http://h${path}`));
-      expect(res.headers.get("content-security-policy")).toBe(DIRECT_LOGIN_CSP);
+      expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(true));
     }
     expect(DIRECT_LOGIN_CSP).toBe("connect-src 'self'; form-action 'self'");
+    expect(contentSecurityPolicy(true)).toBe("frame-ancestors 'self'; font-src 'self'; connect-src 'self'; form-action 'self'");
   });
 
-  it("is absent while the flag is off, so the Worker path is unchanged", async () => {
+  it("keeps only the frame and font rules while the flag is off, so the Worker path is unchanged", async () => {
     const res = await proxy(new NextRequest("http://h/login"));
-    expect(res.headers.get("content-security-policy")).toBeNull();
+    expect(res.headers.get("content-security-policy")).toBe("frame-ancestors 'self'; font-src 'self'");
   });
 });
 

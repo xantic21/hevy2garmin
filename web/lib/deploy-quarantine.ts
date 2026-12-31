@@ -15,6 +15,7 @@
  *  - Synthetic staging refuses to run with any real-credential variable set.
  */
 
+import vercelMarkers from "./vercel-markers.json";
 import goStamp from "./go-deploy-stamp.json";
 
 type Env = Record<string, string | undefined>;
@@ -53,6 +54,11 @@ export const STAGING_OWN_SECRETS = ["H2G_PASSWORD", "H2G_PASSWORD_HASH", "H2G_SE
 export function quarantineViolation(env: Env = process.env, approved: string | null = goStamp.commit): string | null {
   const vercelEnv = (env.VERCEL_ENV ?? "").trim();
   const staging = (env.H2G_STAGING ?? "").trim() === "synthetic";
+  // Audit H-12: anything that looks like Vercel must say which of the two it is.
+  const onVercel = vercelMarkers.some((k) => (env[k] ?? "").trim() !== "");
+  if (onVercel && vercelEnv !== "production" && vercelEnv !== "preview") {
+    return "this deployment is quarantined: it runs on Vercel, but VERCEL_ENV is neither production nor preview";
+  }
   if (vercelEnv === "production") {
     if (staging) return "synthetic staging must never run as a Vercel production deployment";
     const legacy = LEGACY_MODE_ENV.filter((k) => (env[k] ?? "").trim() !== "");

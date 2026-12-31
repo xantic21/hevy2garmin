@@ -37,7 +37,7 @@ describe("RestoreChoice", () => {
   it("offers both backups by name and a Cancel", () => {
     expect([...buttons(() => {}).keys()]).toEqual(["Restore original…", "Restore pre-write state…", "Cancel"]);
     const html = renderToStaticMarkup(createElement(RestoreChoice, { journalId: "j1", disabled: false, onChoose: () => {} }));
-    expect(html).toContain('role="group" aria-label="Restore journal j1"');
+    expect(html).toContain('role="group" aria-label="Restore write j1"');
   });
 
   it("each button reports its own choice; Cancel reports none", () => {

@@ -11,11 +11,12 @@ const en = {
   untitledWorkout: "Untitled workout",
 
   // Workouts page
+  recordedWorkouts: "Synced and in progress",
   workoutsTitle: common.en.workouts,
-  workoutsIntro: "Terminal and in-flight workouts recorded in the database.",
+  workoutsIntro: "Finished and unfinished workouts recorded in the database.",
   workoutsHelp:
     "Sync an unsynced workout from the To sync list, resolve an in-flight one with Mark as synced\u00a0/ Skip\u00a0/ Abandon, and expand a Garmin-matched workout to see its cached heart-rate.",
-  workoutsStrictHelp: "Sync an unsynced workout from the To sync list and expand a Garmin-matched workout to see its cached heart-rate. An upload still in flight from before strict mode is kept as evidence.",
+  workoutsStrictHelp: "Sync an unsynced workout from the To sync list. An upload still in flight from before strict mode is kept as evidence.",
   noWorkoutsRecorded: "No workouts recorded yet.",
   workoutsWillAppear: "Synced and pending workouts will appear here.",
 
@@ -37,7 +38,7 @@ const en = {
   resyncWarning:
     "This replaces the exercises, sets, name and description of this Garmin activity with the current Hevy version. Any changes made to them in Garmin Connect will be lost. Heart rate and other watch data are kept. For activities hevy2garmin uploaded, duration and calories keep their original values.",
   unsync: "Unsync",
-  unsyncWarning: "Remove this from the synced ledger so it can be synced again? The Garmin activity itself is not deleted.",
+  unsyncWarning: "Remove this from the sync records so it can be synced again? The Garmin activity itself is not deleted.",
   strictInFlight:
     "A legacy upload from before strict mode is still in flight for this workout. Strict mode quarantines it: it is never retried, finalized or deleted automatically. Check the activity on Garmin Connect; the record stays as evidence until a person resolves it.",
   inFlight:
@@ -61,7 +62,7 @@ const en = {
   routinesIntro: "Hevy routines synced to Garmin as planned workouts.",
   routinesStrictIntro: "Your Hevy routines, to look at. Routines synced to Garmin before strict mode are listed below.",
   routinesStrictNote:
-    "Strict in-place mode: routines are listed, but nothing is created, scheduled or removed on Garmin from here. Routine writes are a separate path that is not qualified for this deployment.",
+    "Strict in-place mode: routines are listed, but nothing is created, scheduled or removed on Garmin from here. Routine writes are a separate path that is not qualified for this server.",
   routinesHelp: "Sync a Hevy routine to Garmin as a planned workout and add it to a calendar date. Synced routines are listed below.",
   syncedRoutines: "Synced routines",
   withSchedule: "With a schedule",
@@ -148,9 +149,10 @@ const en = {
   historyTitle: "Sync history",
   resolved: (n: number) => `${n} ${n === 1 ? "workout" : "workouts"} resolved`,
   showingRecent: (n: number) => `showing the ${n} most recent`,
+  restoredCount: (n: number) => `${n}\u00a0restored`,
   noWorkoutsSynced: "No workouts synced yet.",
   goTo: "Go to",
-  andClickSync: "and click Sync.",
+  andClickSync: "and run a sync there.",
   colTitle: "Title",
   colCalories: "Calories",
   colAvgHr: "Avg\u00a0HR",
@@ -188,11 +190,12 @@ const de: typeof en = {
   noDatabase: `${common.de.noDatabase} Es wird der leere Zustand angezeigt.`,
   untitledWorkout: "Workout ohne Titel",
 
+  recordedWorkouts: "Synchronisiert und in Arbeit",
   workoutsTitle: common.de.workouts,
   workoutsIntro: "Abgeschlossene und noch laufende Workouts, die in der Datenbank erfasst sind.",
   workoutsHelp:
     "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“, kläre ein laufendes mit „Als synchronisiert markieren“, „Überspringen“ oder „Verwerfen“ und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen.",
-  workoutsStrictHelp: "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“ und klappe ein Garmin zugeordnetes Workout auf, um seine im Cache gespeicherte Herzfrequenz zu sehen. Ein aus der Zeit vor dem strikten Modus noch laufender Upload bleibt als Nachweis erhalten.",
+  workoutsStrictHelp: "Synchronisiere ein noch nicht synchronisiertes Workout aus der Liste „Noch ohne Sync“. Ein aus der Zeit vor dem strikten Modus noch laufender Upload bleibt als Nachweis erhalten.",
   noWorkoutsRecorded: "Noch keine Workouts erfasst.",
   workoutsWillAppear: "Synchronisierte und ausstehende Workouts erscheinen hier.",
 
@@ -238,7 +241,7 @@ const de: typeof en = {
   routinesIntro: "Hevy-Routinen, die als geplante Workouts mit Garmin synchronisiert werden.",
   routinesStrictIntro: "Deine Hevy-Routinen zum Ansehen. Darunter stehen Routinen, die vor dem strikten Modus mit Garmin synchronisiert wurden.",
   routinesStrictNote:
-    "Strikter Modus: Routinen werden aufgelistet, aber von hier aus wird bei Garmin nichts angelegt, geplant oder entfernt. Das Schreiben von Routinen ist ein eigener Weg, der für dieses Deployment nicht qualifiziert ist.",
+    "Strikter Modus: Routinen werden aufgelistet, aber von hier aus wird bei Garmin nichts angelegt, geplant oder entfernt. Das Schreiben von Routinen ist ein eigener Weg, der für diesen Server nicht qualifiziert ist.",
   routinesHelp:
     "Synchronisiere eine Hevy-Routine als geplantes Workout mit Garmin und trage sie an einem Kalenderdatum ein. Synchronisierte Routinen stehen unten.",
   syncedRoutines: "Synchronisierte Routinen",
@@ -324,9 +327,10 @@ const de: typeof en = {
   historyTitle: "Sync-Verlauf",
   resolved: (n) => `${num(n)}\u00a0${n === 1 ? "Workout" : "Workouts"} erledigt`,
   showingRecent: (n) => `angezeigt werden die neuesten ${num(n)}`,
+  restoredCount: (n) => `${num(n)}\u00a0zurückgesetzt`,
   noWorkoutsSynced: "Noch keine Workouts synchronisiert.",
   goTo: "Öffne",
-  andClickSync: "und klicke auf „Sync“.",
+  andClickSync: "und starte dort einen Sync.",
   colTitle: "Titel",
   colCalories: "Kalorien",
   colAvgHr: "Ø\u00a0Herzfrequenz",

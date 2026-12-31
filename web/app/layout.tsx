@@ -7,6 +7,8 @@ import { withBasePath } from "@/lib/base-path";
 import { clientErrorScript } from "@/lib/visit-counter";
 import { THEME_COLOR, themeScript } from "@/lib/theme";
 import { LanguageProvider } from "@/components/language-provider";
+import { KeepFieldInView } from "@/components/keep-field-in-view";
+import { FONT_URL } from "@/lib/font";
 import { messages } from "@/lib/i18n";
 import { requestLanguage } from "@/lib/i18n/server";
 import "./globals.css";
@@ -58,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           site it would stay empty. Next's `manifest` metadata field cannot set that in production.
         */}
         <link rel="manifest" href={withBasePath("/manifest.webmanifest")} crossOrigin="use-credentials" />
+        <link rel="preload" href={FONT_URL} as="font" type="font/woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         {/* Optional error reports: forwarded only when a collector is configured. */}
         <script dangerouslySetInnerHTML={{ __html: clientErrorScript(withBasePath("/api/client-error")) }} />
@@ -65,10 +68,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-canvas text-text min-h-screen antialiased">
         <LanguageProvider language={language}>
         {stagingMode() && (
-          <div role="status" className="bg-warm-bg px-4 py-2 text-center text-sm font-semibold text-text">
+          <div role="status" className="bg-warm-bg px-4 py-2 text-center text-sm font-medium text-text">
             {messages(language).common.staging}
           </div>
         )}
+        <KeepFieldInView />
         <NavBar authEnabled={authEnabled()} strictMode={strictModeActive()} />
         <div className="pb-[var(--nav-space,6rem)] tall-md:pb-0">{children}</div>
         </LanguageProvider>

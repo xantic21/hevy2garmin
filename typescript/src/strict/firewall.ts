@@ -1,6 +1,6 @@
 /**
  * Strict mode's network boundary: a default-deny firewall in front of every
- * request this process sends to Garmin.
+ * request this process sends to Garmin, and in front of every write to Hevy.
  *
  * Every Garmin call in this engine and in `garmin-auth` goes through the
  * global `fetch`, so wrapping it once at process start covers the sync engine,
@@ -10,15 +10,17 @@
  * boundary, not just UI or mergeOnly").
  *
  * Policy, decided per request BEFORE any byte leaves the process:
- *   - Non-Garmin hosts pass through untouched (Hevy, the database, GitHub).
+ *   - Hevy's API is only read: anything but a plain GET or HEAD is refused.
+ *   - Other hosts pass through untouched (the database, GitHub).
  *   - Garmin reads (GET/HEAD, no method override) pass.
- *   - Authentication (SSO, DI token exchange/refresh, OAuth service) passes:
- *     it changes no activity.
+ *   - The listed sign-in requests (SSO login and code check, DI token, OAuth
+ *     exchange) pass: they change no activity. Nothing else on those hosts does.
  *   - Exactly two writes can pass, and only inside a capability scope opened
  *     for that one activity id (`withGarminWriteCapability`):
  *       PUT /activity-service/activity/{id}/exerciseSets  body.activityId == id
  *       PUT /activity-service/activity/{id}               body keys ⊆
  *           {activityId, activityName, description}, body.activityId == id
+ *     Both only over https to Garmin's API host, and they follow no redirect.
  *   - Everything else is refused with StrictModeViolation, the network is never
  *     touched: FIT uploads, every DELETE, workout/calendar writes, gear, any
  *     other activity field, and any write outside its scope.
@@ -75,12 +77,27 @@ const scopeStore = shared.scopes;
 /** Garmin's own hosts: garmin.com, garmin.cn and every subdomain. */
 const GARMIN_HOST = /(^|\.)garmin\.(com|cn)$/i;
 /**
- * The self-test host: classified as Garmin, but in the RFC 2606 `.invalid`
- * TLD, which never resolves. A firewall that is missing from the chain makes
- * the self-test fail with a DNS error, so no real request can ever leave.
+ * The self-test hosts: classified as Garmin and as Hevy, but in the RFC 2606
+ * `.invalid` TLD, which never resolves. A firewall that is missing from the chain
+ * makes the self-test fail with a DNS error, so no real request can ever leave.
  */
 export const FIREWALL_SELFTEST_HOST = "h2g-firewall-selftest.invalid";
+export const FIREWALL_SELFTEST_HEVY_HOST = "h2g-firewall-selftest-hevy.invalid";
+/** Hevy's API and every other host of that domain. The engine can edit a workout there; strict mode only reads. */
+const HEVY_HOST = /(^|\.)hevyapp\.com$/;
+const isHevy = (host: string) => HEVY_HOST.test(host) || host === FIREWALL_SELFTEST_HEVY_HOST;
 const AUTH_HOSTS = /^(sso|diauth)\.garmin\.(com|cn)$/i;
+/** Every request the sign-in code sends that is not a read: exact host and path. */
+const AUTH_ENDPOINTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^sso\.garmin\.(com|cn)$/, "/mobile/api/login"],
+  [/^sso\.garmin\.(com|cn)$/, "/mobile/api/mfa/verifyCode"],
+  [/^sso\.garmin\.(com|cn)$/, "/portal/api/login"],
+  [/^sso\.garmin\.(com|cn)$/, "/portal/api/mfa/verifyCode"],
+  [/^diauth\.garmin\.(com|cn)$/, "/di-oauth2-service/oauth/token"],
+  [/^connectapi\.garmin\.(com|cn)$/, "/oauth-service/oauth/exchange/user/2.0"],
+];
+/** The one host the engine writes to. Compared as sent: no port, no trailing dot. */
+const WRITE_HOST = /^connectapi\.garmin\.(com|cn)$/;
 const SETS_PATH = /^\/activity-service\/activity\/(\d+)\/exerciseSets\/?$/;
 const ACTIVITY_PATH = /^\/activity-service\/activity\/(\d+)\/?$/;
 const METADATA_KEYS = new Set(["activityId", "activityName", "description"]);
@@ -101,22 +118,17 @@ function urlOf(input: unknown): URL | null {
 /** Lower-case, trailing dots removed: `connectapi.garmin.com.` is the same host. */
 const hostOf = (url: URL) => url.hostname.toLowerCase().replace(/\.+$/, "");
 
-function headerOf(headers: unknown, name: string): string | null {
+/**
+ * One header as fetch would send it (a Map, pairs, any casing, a name given
+ * twice); undefined when the container cannot be read at all.
+ */
+function headerOf(headers: unknown, name: string): string | null | undefined {
   if (!headers) return null;
-  const wanted = name.toLowerCase();
-  if (typeof (headers as Headers).get === "function") return (headers as Headers).get(name);
-  if (Array.isArray(headers)) {
-    for (const pair of headers) {
-      if (Array.isArray(pair) && String(pair[0]).toLowerCase() === wanted) return String(pair[1]);
-    }
-    return null;
+  try {
+    return new Headers(headers as ConstructorParameters<typeof Headers>[0]).get(name);
+  } catch {
+    return undefined;
   }
-  if (typeof headers === "object") {
-    for (const [k, v] of Object.entries(headers as Record<string, unknown>)) {
-      if (k.toLowerCase() === wanted) return v == null ? null : String(v);
-    }
-  }
-  return null;
 }
 
 function jsonBody(init: RequestInit | undefined): Record<string, unknown> | null {
@@ -130,6 +142,15 @@ function jsonBody(init: RequestInit | undefined): Record<string, unknown> | null
   }
 }
 
+/** `value` names exactly this activity: the number itself, or its digits. */
+const isActivityId = (value: unknown, id: number) => value === id || value === String(id);
+
+/** An activity id anywhere inside `value` that is not `id`. An empty one names no activity. */
+function namesOtherActivity(value: unknown, id: number): boolean {
+  if (!value || typeof value !== "object") return false;
+  return Object.entries(value).some(([key, v]) => (/^activity_?id$/i.test(key) && v != null && !isActivityId(v, id)) || namesOtherActivity(v, id));
+}
+
 /**
  * Classify one request. Pure; exported so the policy itself is unit-tested.
  * A `Request` object passed as `input` with no `init` is classified from its
@@ -141,11 +162,21 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   // Default deny: a target that cannot be inspected cannot be shown to be harmless.
   if (!url) return { kind: "forbidden", reason: "request target is not inspectable" };
   const host = hostOf(url);
-  if (!GARMIN_HOST.test(host) && host !== FIREWALL_SELFTEST_HOST) return { kind: "not_garmin" };
+  const hevy = isHevy(host);
+  if (!hevy && !GARMIN_HOST.test(host) && host !== FIREWALL_SELFTEST_HOST) return { kind: "not_garmin" };
 
   const req = input && typeof input === "object" && "method" in (input as object) ? (input as Request) : null;
   const method = String(init?.method ?? req?.method ?? "GET").toUpperCase();
-  const overrideRaw = headerOf(init?.headers ?? req?.headers, "X-HTTP-Method-Override");
+  const headers = init?.headers ?? req?.headers;
+  const overrideRaw = headerOf(headers, "X-HTTP-Method-Override");
+  if (overrideRaw === undefined) return { kind: "forbidden", reason: "request headers are not inspectable" };
+  // Other ways to name a method than the one judged here: nothing sends them.
+  if (headerOf(headers, "X-HTTP-Method") != null || headerOf(headers, "X-Method-Override") != null || url.searchParams.has("_method")) {
+    return { kind: "forbidden", reason: "a second way of naming the method" };
+  }
+  // An encoded separator, a doubly encoded one or a path parameter may be read
+  // further on as another path than the one judged here.
+  if (/%2f|%5c|%25|;/i.test(url.pathname)) return { kind: "forbidden", reason: "encoded path separator or path parameter" };
   const override = overrideRaw == null ? null : overrideRaw.trim().toUpperCase();
   const isRead = (method === "GET" || method === "HEAD") && (override == null || override === "GET" || override === "HEAD");
   // A write is a PUT only when what goes on the wire is PUT, or POST tunnelling
@@ -153,11 +184,11 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
   const isPut = (method === "PUT" && (override == null || override === "PUT")) || (method === "POST" && override === "PUT");
   const effective = isPut ? "PUT" : (override ?? method);
 
-  if (AUTH_HOSTS.test(host)) return { kind: "auth" };
-  if (url.pathname.startsWith("/oauth-service/oauth/") || url.pathname.startsWith("/di-oauth2-service/oauth/")) {
+  if (hevy) return isRead ? { kind: "not_garmin" } : { kind: "forbidden", reason: "Hevy is only read in strict mode" };
+  if (isRead) return AUTH_HOSTS.test(host) ? { kind: "auth" } : { kind: "read" };
+  if (method === "POST" && override == null && AUTH_ENDPOINTS.some(([h, path]) => h.test(host) && url.pathname === path)) {
     return { kind: "auth" };
   }
-  if (isRead) return { kind: "read" };
 
   if (isPut) {
     const sets = SETS_PATH.exec(url.pathname);
@@ -166,11 +197,13 @@ export function classifyGarminRequest(input: unknown, init?: RequestInit): Garmi
     if (match) {
       const id = Number(match[1]);
       if (!Number.isSafeInteger(id) || id <= 0) return { kind: "forbidden", reason: "invalid activity id" };
+      if (url.protocol !== "https:" || !WRITE_HOST.test(url.host)) return { kind: "forbidden", reason: "writes go only to Garmin's API host over https" };
       const body = jsonBody(init);
       if (!body) return { kind: "forbidden", reason: "write body is not inspectable JSON" };
-      if (Number(body.activityId) !== id) {
+      if (!isActivityId(body.activityId, id)) {
         return { kind: "forbidden", reason: "body activityId does not match the path" };
       }
+      if (namesOtherActivity(body, id)) return { kind: "forbidden", reason: "the body names another activity" };
       if (sets) return { kind: "write", write: "exercise_sets", activityId: id };
       const extra = Object.keys(body).filter((k) => !METADATA_KEYS.has(k));
       if (extra.length) return { kind: "forbidden", reason: `activity fields not allowed: ${extra.join(", ")}` };
@@ -230,7 +263,8 @@ export function isStrictModeViolation(e: unknown): boolean {
 
 function block(input: unknown, init: RequestInit | undefined, reason: string): never {
   const url = urlOf(input);
-  if (!url || hostOf(url) !== FIREWALL_SELFTEST_HOST) {
+  const host = url && hostOf(url);
+  if (host !== FIREWALL_SELFTEST_HOST && host !== FIREWALL_SELFTEST_HEVY_HOST) {
     shared.blocked += 1;
     shared.recent.unshift({
       at: new Date().toISOString(),
@@ -243,7 +277,7 @@ function block(input: unknown, init: RequestInit | undefined, reason: string): n
     });
     shared.recent.length = Math.min(shared.recent.length, 20);
   }
-  throw new StrictModeViolation(`Garmin request refused by strict mode firewall: ${reason}`);
+  throw new StrictModeViolation(host && isHevy(host) ? `Hevy request refused by strict mode firewall: ${reason}` : `Garmin request refused by strict mode firewall: ${reason}`);
 }
 
 /** Wrap a fetch with the strict policy. The wrapped fetch is never called for a refused request. */
@@ -266,7 +300,8 @@ export function createStrictFetch(base: typeof fetch): typeof fetch {
           return block(input, init, `capability is for activity ${scope.activityId}, not ${verdict.activityId}`);
         }
         if (!scope.allow.has(verdict.write)) return block(input, init, `${verdict.write} not granted by capability`);
-        return (shared.transport ?? base)(input, init);
+        // A redirect would send the write on to a target nobody judged.
+        return (shared.transport ?? base)(input, { ...init, redirect: "error" });
       }
     }
   }) as typeof fetch;
@@ -315,15 +350,18 @@ export function installStrictGarminFirewall(target: { fetch: typeof fetch } = gl
 }
 
 /**
- * Prove, without any network access, that `target.fetch` refuses a FIT upload.
- * It sends a request to the never-resolving self-test host: refused by the
- * firewall → enforced; anything else (a DNS failure, a response) → not.
+ * Prove, without any network access, that `target.fetch` refuses a FIT upload
+ * and a write to Hevy. It sends both to never-resolving self-test hosts: refused
+ * by the firewall → enforced; anything else (a DNS failure, a response) → not.
  */
 export async function firewallSelfTest(target: { fetch: typeof fetch } = globalThis): Promise<boolean> {
-  try {
-    await target.fetch(`https://${FIREWALL_SELFTEST_HOST}/upload-service/upload/.fit`, { method: "POST", body: "selftest" });
-    return false;
-  } catch (e) {
-    return isStrictModeViolation(e);
+  for (const url of [`https://${FIREWALL_SELFTEST_HOST}/upload-service/upload/.fit`, `https://${FIREWALL_SELFTEST_HEVY_HOST}/v1/workouts`]) {
+    try {
+      await target.fetch(url, { method: "POST", body: "selftest" });
+      return false;
+    } catch (e) {
+      if (!isStrictModeViolation(e)) return false;
+    }
   }
+  return true;
 }

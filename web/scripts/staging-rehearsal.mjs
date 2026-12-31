@@ -75,7 +75,7 @@ const MANUAL_PLAN = "a live manual sync needs the plan from its preview: preview
 // The go-live path (the reasons are the dashboard's own, lib/strict-sync.ts and the engine).
 const FIRST_SYNC = "automatic and batch syncs start only after a first verified manual sync";
 const START_DATE = "set a sync start date in Settings first: automatic and batch syncs never sweep the whole history";
-const BATCH_FLAG = "Sync all stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)";
+const BATCH_FLAG = "batch sync stays off until the owner enables automatic sync (H2G_STRICT_AUTOMATIC)";
 const syncAll = () => call("POST", "/api/sync", { live: true });
 const syncAllReason = (r) => r.data?.runs?.[0]?.strict?.reason ?? null;
 const startDate = (d) => call("POST", "/api/settings", { sync_window: { start_date: d } });
@@ -94,6 +94,10 @@ async function cron(path = "/api/cron/sync", method = "GET") {
 
 async function main() {
   // 0. Is this a synthetic staging deployment? (unauthenticated: the proxy answers 401 everywhere but login)
+  // The header as a browser gets it, after the framework has merged everything (audit H-23).
+  const page = await fetch(`${base}/login`, { headers: headers(), redirect: "manual" });
+  const csp = page.headers.get("content-security-policy") ?? "";
+  check("sign-in page forbids foreign frames, in one policy header", page.status === 200 && /^frame-ancestors 'self'(;|$)/.test(csp) && !csp.includes("default-src 'none',") && csp.split("frame-ancestors").length === 2, { status: page.status, csp });
   const login = await call("POST", "/api/login", { password });
   if (!check("sign in to the staging dashboard", login.status === 200 && cookie, { status: login.status })) return;
   const staging = await call("GET", "/api/staging/status");
@@ -123,6 +127,9 @@ async function main() {
   check("firewall installed (network-free self-test)", st.firewall?.installed === true, st.firewall);
   check("ledger schema ready", st.schema?.ready === true, st.schema);
   check("automatic sync off", st.automaticEnabled === false, st.automaticEnabled);
+  const dash = await fetch(`${base}/dashboard`, { headers: headers({ "accept-language": "en" }), redirect: "manual" });
+  const dashHtml = await dash.text();
+  check("simulated accounts read as connected", dash.status === 200 && dashHtml.includes("Batch sync") && !dashHtml.includes("Connect Hevy and Garmin first"), { status: dash.status });
   check("no stored credential", st.credentials?.rows === 0, st.credentials);
   check("go-live: no verified merge yet", st.firstSyncVerified === false, st.firstSyncVerified);
 

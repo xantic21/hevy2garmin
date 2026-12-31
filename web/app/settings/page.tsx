@@ -141,6 +141,8 @@ function fmtValue(value: unknown, language: Language): string {
   if (typeof value === "number" && language !== "en") return formatDisplayNumber(value, language, { useGrouping: false, maximumFractionDigits: 10 });
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
   if (typeof value === "object") return JSON.stringify(value);
+  // A stored calendar day reads like every other date here.
+  if (typeof value === "string" && /^\d{4}-\d\d-\d\d$/.test(value)) return formatDate(value, "UTC", "date", value, language);
   return String(value);
 }
 
@@ -149,7 +151,7 @@ function StatusPill({ status, language }: { status: string; language: Language }
   return (
     <span
       className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        connected ? "bg-success/15 text-success" : "bg-surface-active text-text-muted"
+        connected ? "bg-success-bg text-success" : "bg-surface-active text-text-muted"
       }`}
     >
       {settings[language].statusNames[status] ?? status}
@@ -202,7 +204,7 @@ export default async function SettingsPage() {
       {!demoMode() && <LanguageChoiceField initial={await requestLanguageChoice()} />}
 
       {!data.dbConfigured && (
-        <div className="mb-6 rounded-lg border border-warm/40 bg-warm/10 p-4 text-sm text-warm">
+        <div className="mb-6 rounded-lg border border-warm/40 bg-warm-bg p-4 text-sm text-warm">
           {t.noDatabase}
         </div>
       )}
@@ -224,9 +226,9 @@ export default async function SettingsPage() {
                     <StatusPill status={p.status} language={language} />
                   </div>
                   <dl className="mt-3 space-y-3 text-sm text-text-secondary">
-                    <div><dt className="font-semibold">{t.auth}</dt><dd>{p.auth_type || "—"}</dd></div>
-                    <div><dt className="font-semibold">{t.connected}</dt><dd className="tabular-nums">{fmtDate(p.connected_at)}</dd></div>
-                    <div><dt className="font-semibold">{t.expires}</dt><dd className="tabular-nums">{fmtDate(p.expires_at)}</dd></div>
+                    <div><dt className="font-medium">{t.auth}</dt><dd>{p.auth_type || "—"}</dd></div>
+                    <div><dt className="font-medium">{t.connected}</dt><dd className="tabular-nums">{fmtDate(p.connected_at)}</dd></div>
+                    <div><dt className="font-medium">{t.expires}</dt><dd className="tabular-nums">{fmtDate(p.expires_at)}</dd></div>
                   </dl>
                 </li>
               ))}
@@ -318,7 +320,7 @@ export default async function SettingsPage() {
                   <h3 className="text-sm font-semibold text-text">
                     {configName(c.key, language)}
                   </h3>
-                  <span className="text-xs text-text-muted">
+                  <span className="text-xs tabular-nums text-text-muted">
                     {fmtDate(c.updated_at)}
                   </span>
                 </div>
@@ -329,7 +331,7 @@ export default async function SettingsPage() {
                       className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"
                     >
                       <dt className="text-text-muted">{configName(k, language)}</dt>
-                      <dd className="ml-auto min-w-0 text-right font-medium text-text-secondary">
+                      <dd className="ml-auto min-w-0 text-right font-medium tabular-nums text-text-secondary">
                         {fmtValue(v, language)}
                       </dd>
                     </div>

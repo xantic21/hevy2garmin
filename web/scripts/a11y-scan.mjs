@@ -27,8 +27,9 @@ import { createRequire } from "node:module";
 import { chromium } from "@playwright/test";
 import { open, signIn } from "./browser-target.mjs";
 import { checkDialogs } from "./dialog-checks.mjs";
-import { selectsCentred, tablesReachable } from "./layout-checks.mjs";
-import { checkFixtures, checkStates, checkText, matrix, setText } from "./ui-text/check.mjs";
+import { writesWaiting } from "./writes-waiting.mjs";
+import { selectsCentred, selectsClear, tablesReachable } from "./layout-checks.mjs";
+import { checkControls, checkFixtures, checkLateFont, checkStates, checkText, keepsTyping, matrix, REAL_WIDTHS, setText, TEXT_FIELDS } from "./ui-text/check.mjs";
 
 const require = createRequire(import.meta.url);
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -192,6 +193,38 @@ async function scan(page) {
  * The UI rules' text matrix (ui-text/check.mjs): every page, one browser, once per
  * language. The browser's language (Accept-Language) picks the dashboard's.
  */
+/**
+ * Every kind of control focused and pressed, in both looks, and every text field while the window, the
+ * text size and the look change (design rules, edition 1.4, section 7 and L-13).
+ */
+async function controlsAndTyping(browser) {
+  const found = [];
+  let fields = 0;
+  const kinds = { light: new Set(), dark: new Set() };
+  for (const colorScheme of ["light", "dark"]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme });
+    const page = await context.newPage();
+    await open(page, base, "/login", { waitUntil: "networkidle" });
+    await signIn(page, base, password);
+    for (const path of pages) {
+      await open(page, base, path, { waitUntil: "networkidle" });
+      if (colorScheme === "light") {
+        const count = await page.locator(TEXT_FIELDS).count();
+        for (let i = 0; i < count; i++, fields++) found.push(...(await keepsTyping(page, page.locator(TEXT_FIELDS).nth(i))).map((f) => `${path} field ${i + 1}: ${f}`));
+        // What was typed above is no state a person comes back to.
+        if (count) await open(page, base, path, { waitUntil: "networkidle" });
+      }
+      found.push(...(await checkControls(page, kinds[colorScheme])).map((f) => `${colorScheme} ${path}: ${f}`));
+    }
+    await context.close();
+  }
+  // The kinds and fields the rehearsed pages have: fewer means that a page did not show them.
+  if (Math.min(kinds.light.size, kinds.dark.size) < 20) found.push(`only ${kinds.light.size} and ${kinds.dark.size} kinds of control`);
+  if (fields < 8) found.push(`only ${fields} text fields`);
+  console.log(found.length ? `FAIL  controls and typing  ${found.join("; ")}` : `PASS  controls and typing (${kinds.light.size} kinds of control in two looks, ${fields} text fields through 7 changes)`);
+  return found.length;
+}
+
 async function textMatrix(browser, locale) {
   const fixtures = await checkFixtures(browser);
   console.log(fixtures.failed.length ? `FAIL  ${locale} text probe negative tests: ${fixtures.failed.join("; ")}` : `PASS  ${locale} text probe turns red on each of its deliberate errors (${fixtures.count} pages)`);
@@ -241,16 +274,19 @@ async function textMatrix(browser, locale) {
   const states = await checkStates(browser, base, session, pages, locale);
   if (states.views) console.log(states.found.length ? `FAIL  ${locale} text in loading, error and offline states: ${states.found.length} finding(s)` : `PASS  ${locale} text in loading, error and offline states (${states.views} views)`);
   for (const line of states.found) console.log(`        ${line}`);
+  const late = await checkLateFont(browser, base, session, pages, locale);
+  console.log(late.found.length ? `FAIL  ${locale} late font: ${late.found.length} finding(s)` : `PASS  ${locale} late font: readable before it, no jump when it arrives (${late.views} views at ${late.widths.join(", ")} px, stand-in ${late.standIn})`);
+  for (const line of late.found) console.log(`        ${line}`);
   report.results.text = { ...report.results.text, [locale]: [...found].map(([id, at]) => ({ id, at })) };
   console.log(found.size ? `FAIL  ${locale} text matrix: ${found.size} finding(s)` : `PASS  ${locale} text matrix (${matrix.length} views of ${pages.length + 1} pages)`);
   for (const [id, at] of [...found].sort()) console.log(`        ${id}  [${at.length}× ${at.slice(0, 4).join(", ")}]`);
-  return found.size + fixtures.failed.length + states.found.length;
+  return found.size + fixtures.failed.length + states.found.length + late.found.length;
 }
 
 const report = { target: base, at: new Date().toISOString(), axe: axeVersion(), results: {}, incomplete: {} };
 let failures = 0;
 let undecided = 0;
-const browser = await chromium.launch(process.env.H2G_A11Y_CHROMIUM ? { executablePath: process.env.H2G_A11Y_CHROMIUM } : {});
+const browser = await chromium.launch({ args: [REAL_WIDTHS], ...(process.env.H2G_A11Y_CHROMIUM ? { executablePath: process.env.H2G_A11Y_CHROMIUM } : {}) });
 try {
   for (const vp of viewports) {
     const context = await browser.newContext({ viewport: vp.viewport, isMobile: vp.isMobile, hasTouch: vp.hasTouch, colorScheme: vp.colorScheme ?? "light" });
@@ -281,6 +317,7 @@ try {
       const layout = async (id, help, nodes) => nodes.length && result.violations.push({ id, impact: "serious", wcag: true, help, nodes: nodes.slice(0, 8) });
       await layout("ui-columns-reachable", "No column is reached only by scrolling sideways", await tablesReachable(p));
       await layout("ui-select-centred", "A selection's value stands in the middle of its box", await selectsCentred(p));
+      await layout("ui-select-arrow", "A selection's value stands clear of its arrow", await selectsClear(p));
       return result;
     };
     await open(page, base, "/login", { waitUntil: "networkidle" });
@@ -311,15 +348,20 @@ try {
   // Every dialog is also measured narrow at twice the text size.
   const inDialog = async (label) => {
     await page.setViewportSize({ width: 320, height: 900 });
-    // In the same wide face as the large-text views, so that the result does not depend on the machine's own font.
+    // First as the page stands, in the shared font; then in the same wide face as the large-text views.
+    const own = (await checkText(page, 100)).found;
     const wide = await page.addStyleTag({ content: '* { font-family: "DejaVu Sans" !important }' });
+    await page.evaluate(() => (document.documentElement.dataset.wideFace = ""));
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
     // The bar lets go of the edge a moment after the text has grown.
     await page.waitForTimeout(250);
-    const { found } = await checkText(page, 100);
+    const found = [...own, ...(await checkText(page, 100)).found];
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (sideways > 1) found.push({ rule: "reflow", text: "page", detail: `${sideways} px wider than the screen` });
-    await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+      delete document.documentElement.dataset.wideFace;
+    });
     await wide.evaluate((node) => node.remove());
     await page.setViewportSize({ width: 390, height: 844 });
     return found.map((f) => `${label} dialog: ${f.rule} "${f.text.slice(0, 40)}" (${f.detail})`);
@@ -328,7 +370,21 @@ try {
   report.results.dialogs = broken;
   failures += broken.length;
   console.log(broken.length ? `FAIL  dialogs  ${broken.join("; ")}` : "PASS  dialogs");
+  // The Routines search field ends where the list below it ends (audit H-06).
+  const apart = [];
+  for (const width of [360, 412, 600]) {
+    await page.setViewportSize({ width, height: 832 });
+    await open(page, base, "/routines", { waitUntil: "networkidle" });
+    const field = await page.getByRole("searchbox").first().boundingBox();
+    const main = await page.locator("main").evaluate((m) => m.getBoundingClientRect().right - parseFloat(getComputedStyle(m).paddingRight));
+    if (!field) apart.push(`${width}: no search field`);
+    else if (Math.abs(field.x + field.width - main) > 1) apart.push(`${width}: the field ends at ${Math.round(field.x + field.width)}, the list at ${Math.round(main)}`);
+  }
+  failures += apart.length;
+  console.log(apart.length ? `FAIL  routines search  ${apart.join("; ")}` : "PASS  routines search");
   await context.close();
+  failures += await controlsAndTyping(browser);
+  failures += await writesWaiting(browser, base, password);
   for (const locale of ["en-US", "de-DE"]) failures += await textMatrix(browser, locale);
 } finally {
   await browser.close();

@@ -131,3 +131,83 @@ describe("errorText", () => {
     expect(errorText("generic", null)).toBe(errorHint("generic"));
   });
 });
+
+// The strict routes answer with a `strict` result attached and no count of what
+// is left (audit H-01): "all caught up" only when the engine found nothing and
+// passed nothing over.
+describe("stepLoop: strict answers", () => {
+  const strict = (status: string, engine: string, over: Record<string, unknown> = {}) =>
+    ok({
+      status,
+      remaining: 0,
+      passedOver: [],
+      workout: { title: "Push" },
+      error: null,
+      strict: { status: engine, reason: null, writes: 0 },
+      ...over,
+    });
+
+  it("goes on after a merge and ends caught up only when nothing is left", () => {
+    const s = drive([strict("synced", "synced"), strict("synced", "synced"), strict("none", "none", { workout: null })]);
+    expect([s.synced, s.done, s.message, s.errorKind, s.stop]).toEqual([2, true, "All caught up.", null, null]);
+  });
+
+  it.each([
+    ["failed", "failed", "failed"],
+    ["processing", "uncertain", "uncertain"],
+    ["needs_review", "needs_review", "needs_review"],
+    ["deferred", "blocked", "blocked"],
+    ["merge_pending", "pending", "pending"],
+  ])("stops on %s and never says caught up", (status, engine, kind) => {
+    const s = drive([strict(status, engine, { strict: { status: engine, reason: "synthetic reason", writes: 0 } })]);
+    expect(s.done).toBe(true);
+    expect(s.message).not.toBe("All caught up.");
+    expect(s.stop).toEqual({ kind, reason: "synthetic reason", passed: 0 });
+    expect(s.skipped).toBe(0);
+    expect(Boolean(s.errorKind)).toBe(kind !== "pending");
+  });
+
+  it("a workout left out for a person is named, not passed off as caught up", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no unsynced finished workout", writes: 0, needPerson: 2 } })]);
+    expect([s.stop, s.errorKind, s.message]).toEqual([{ kind: "passed_over", reason: null, passed: 0, needPerson: 2 }, null, null]);
+  });
+
+  it("an incomplete pass (time budget, candidate limit) is not caught up", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no actionable workout among the next 10", writes: 0, incomplete: true } })]);
+    expect(s.stop?.kind).toBe("incomplete");
+    expect(s.message).not.toBe("All caught up.");
+  });
+
+  it("is caught up after the engine's clean end, which names a reason too", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no unsynced finished workout", writes: 0 } })]);
+    expect([s.stop, s.message]).toEqual([null, "All caught up."]);
+  });
+
+  it("names the workouts it passed over", () => {
+    const s = drive([strict("none", "none", { passedOver: [{ strict: { status: "pending", writes: 0 } }, { strict: { status: "pending", writes: 0 } }] })]);
+    expect(s.stop).toEqual({ kind: "passed_over", reason: null, passed: 2 });
+  });
+
+  // Audit N37: one count must not hide the other.
+  it("keeps the workouts that need a person when others were passed over", () => {
+    const s = drive([strict("none", "none", { strict: { status: "none", reason: "no unsynced finished workout", writes: 0, needPerson: 2 }, passedOver: [{ strict: { status: "pending", writes: 0 } }] })]);
+    expect(s.stop).toEqual({ kind: "passed_over", reason: null, passed: 1, needPerson: 2 });
+  });
+
+  it("keeps the engine's code of a refusal, a wait or a half-finished merge (audits N33, N39)", () => {
+    for (const [engine, code] of [["blocked", "busy"], ["pending", "no_activity"], ["failed", "partly_written"]] as const) {
+      expect(drive([strict("deferred", engine, { strict: { status: engine, code, reason: "x", writes: 0 } })]).stop).toEqual({ kind: engine, reason: "x", passed: 0, code });
+    }
+    expect(drive([strict("error", "failed", { strict: { status: "failed", reason: "x", writes: 0 } })]).stop).toEqual({ kind: "failed", reason: "x", passed: 0 });
+    // Not that of a later workout, when an earlier one is the cause of the stop.
+    const written = { strict: { status: "needs_review", reason: "read-back differs", writes: 1 } };
+    expect(drive([strict("deferred", "pending", { strict: { status: "pending", code: "no_activity", reason: "x", writes: 0 }, passedOver: [written] })]).stop).toEqual({ kind: "needs_review", reason: "read-back differs", passed: 0 });
+  });
+
+  it("stops when a passed-over workout was written and needs review", () => {
+    const s = drive([strict("synced", "synced", { passedOver: [{ strict: { status: "needs_review", reason: "read-back differs", writes: 1 } }] })]);
+    expect([s.synced, s.done, s.stop?.kind, s.errorKind]).toEqual([1, true, "needs_review", "generic"]);
+    // The workout that caused the stop was not passed over.
+    expect(s.stop?.passed).toBe(0);
+  });
+});

@@ -49,7 +49,7 @@ export function DangerZone({ syncedCount }: { syncedCount: number }) {
   }
 
   return (
-    <div className="rounded-xl border border-danger/40 bg-danger/5 p-4">
+    <div className="rounded-xl border border-danger/40 bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-danger">{t.unsyncTitle}</h3>

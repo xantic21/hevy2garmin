@@ -170,12 +170,12 @@ export async function clearFailures(sql: Sql, clientKey: string): Promise<void> 
   await removeExpired(sql, PREFIX + clientKey);
 }
 
-/** Human "1 min 30 sec" style cooldown label — matches the Python format_cooldown. */
+/** Human "1 min 30 sec" style cooldown label, as the Python format_cooldown gives it; a number stays with its unit. */
 export function formatCooldown(seconds: number): string {
-  if (seconds <= 0) return "0 sec";
+  if (seconds <= 0) return "0\u00a0sec";
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  if (m && s) return `${m} min ${s} sec`;
-  if (m) return `${m} min`;
-  return `${s} sec`;
+  if (m && s) return `${m}\u00a0min ${s}\u00a0sec`;
+  if (m) return `${m}\u00a0min`;
+  return `${s}\u00a0sec`;
 }

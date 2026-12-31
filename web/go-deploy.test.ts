@@ -188,8 +188,29 @@ describe("the owner's GO", () => {
   });
 
   it("leaves builds that are not Vercel production to the quarantine, without reading anything", async () => {
-    for (const env of [{}, { VERCEL_ENV: "preview" }, { VERCEL_ENV: "development" }] as Array<Record<string, string>>) {
+    for (const env of [{}, { VERCEL_ENV: "preview" }, { VERCEL: "1", VERCEL_ENV: "preview" }] as Array<Record<string, string>>) {
       expect(await build({}, env)).toEqual({ code: 0, stamped: [] });
+    }
+  });
+
+  it.each([
+    { VERCEL: "1" },
+    { VERCEL_GIT_COMMIT_SHA: SHA },
+    { VERCEL: "1", VERCEL_ENV: "Production" },
+    { VERCEL: "1", VERCEL_ENV: "staging" },
+    { VERCEL_ENV: "development" },
+  ] as Array<Record<string, string>>)("refuses a build on Vercel that does not say production or preview: %j", async (env) => {
+    quiet();
+    expect(await build(good(), env)).toEqual({ code: 1, stamped: [] });
+  });
+
+  it("the call checks every push run of the commit, not only ci.yml", async () => {
+    quiet();
+    const other = { id: 6, path: ".github/workflows/other.yml", event: "push", head_branch: "main", head_sha: SHA, status: "completed", conclusion: "success", run_attempt: 1 };
+    for (const [fault, code] of [[{}, 0], [{ conclusion: "failure" }, 1], [{ status: "in_progress" }, 1], [{ run_attempt: 2 }, 1], [{ head_sha: "b".repeat(40) }, 1]] as const) {
+      const answers = good();
+      answers[RUNS] = { total_count: 2, workflow_runs: [answers[RUNS].workflow_runs[0], { ...other, ...fault }] };
+      expect(await call(answers), JSON.stringify(fault)).toBe(code);
     }
   });
 

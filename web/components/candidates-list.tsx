@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { EngineReason } from "@/components/technical-details";
 import { withBasePath } from "@/lib/base-path";
-import { confirmablePlan, previewSummary, strictOutcome, type PreviewLike } from "@/lib/strict-preview";
+import { confirmablePlan, outcomeLine, previewLine, type PreviewLike } from "@/lib/strict-preview";
 import { formatDate } from "@/lib/format-date";
 import { useLanguage } from "@/components/language-provider";
+import { dashboard } from "@/lib/i18n/dashboard";
 import { strict } from "@/lib/i18n/strict";
+import { formatDisplayNumber } from "@/lib/language";
 import { serverMessage } from "@/lib/i18n/server-messages";
 
 interface Candidate {
@@ -30,7 +33,8 @@ interface SyncResult {
 
 const btn = "oui-button oui-button-tonal";
 
-function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: string) => void; timeZone: string | null }) {
+/** One workout with its Preview and Sync. `children` replaces the title and the time (the strict panel's unfinished entries). */
+export function CandidateRow({ c, onSynced, timeZone, children }: { c: Candidate; onSynced?: (id: string) => void; timeZone: string | null; children?: ReactNode }) {
   const language = useLanguage();
   const t = strict[language];
   const router = useRouter();
@@ -57,29 +61,31 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
       }
       setResult(d);
       setConfirm(false);
-      if (live && d.status === "synced") {
-        onSynced(c.hevy_id);
-        router.refresh();
-      }
+      if (live && d.status === "synced") onSynced?.(c.hevy_id);
       return d;
     } catch (err) {
       setError(serverMessage(err instanceof Error ? err.message : String(err), language));
       return null;
     } finally {
       setBusy(null);
+      if (live) router.refresh();
     }
   }
 
-  const line = result ? (result.dryRun ? previewSummary(result) : strictOutcome(result)) : null;
+  const line = result ? (result.dryRun ? previewLine(result) : outcomeLine(result)) : null;
 
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
-          <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
-          <div className="mt-0.5 whitespace-nowrap text-xs text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
+          {children ?? (
+            <>
+              <div className="break-words text-sm font-medium text-text" data-user-title>{c.title || t.untitled}</div>
+              <div className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-text-muted">{formatDate(c.start_time, timeZone, "dateTime", "—", language)}</div>
+            </>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={() => run(false)} disabled={busy !== null} className={btn}>
             {busy === "preview" ? t.previewing : t.preview}
           </button>
@@ -89,7 +95,8 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
               onClick={async () => {
                 // Preview first, so the confirm carries the plan it showed. A strict
                 // preview without a plan offers no confirm: its reason is shown instead.
-                const p = result?.planSha256 ? result : await run(false);
+                // A refused confirm carries the old plan too, so only a preview counts (audit N33).
+                const p = result && "planSha256" in confirmablePlan(result) ? result : await run(false);
                 if (p && !("refusal" in confirmablePlan(p))) setConfirm(true);
               }}
               disabled={busy !== null}
@@ -114,15 +121,18 @@ function CandidateRow({ c, onSynced, timeZone }: { c: Candidate; onSynced: (id: 
           )}
         </div>
       </div>
+      <div role="status">
       {result && !error && (
         <div className="mt-1.5 text-xs text-text-secondary">
           {result.dryRun ? t.previewPrefix : ""}
-          {line !== null ? serverMessage(line, language) : (t.decision[result.dedupDecision] ?? result.dedupDecision)}
+          {line !== null ? serverMessage(line.text, language) : (t.decision[result.dedupDecision] ?? result.dedupDecision)}
           {result.status === "synced" && result.garminActivityId
             ? `\u00a0· Garmin\u00a0${result.garminActivityId}`
             : ""}
+          {line?.detail && <EngineReason label={t.details} text={serverMessage(line.detail, language)} />}
         </div>
       )}
+      </div>
       {error && (
         <div className="mt-1.5 text-xs text-danger" role="alert">
           {error}
@@ -143,6 +153,7 @@ export function CandidatesList({ timeZone = null }: { timeZone?: string | null }
   const t = strict[language];
   const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [needPerson, setNeedPerson] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   // A demo is not a failure, so it must not be phrased as one (#634).
   const [demo, setDemo] = useState(false);
@@ -151,10 +162,11 @@ export function CandidatesList({ timeZone = null }: { timeZone?: string | null }
     let alive = true;
     fetch(withBasePath("/api/candidates"))
       .then((r) => r.json())
-      .then((d: { candidates?: Candidate[]; error?: string; demo?: boolean }) => {
+      .then((d: { candidates?: Candidate[]; error?: string; demo?: boolean; needPerson?: number }) => {
         if (d.demo) setDemo(true);
         if (!alive) return;
         setCandidates(Array.isArray(d.candidates) ? d.candidates : []);
+        setNeedPerson(d.needPerson ?? 0);
         if (d.error) setNote(d.error);
         setPhase("ready");
       })
@@ -183,7 +195,9 @@ export function CandidatesList({ timeZone = null }: { timeZone?: string | null }
             ? t.demoList
             : note
               ? t.loadFailed(serverMessage(note, language))
-              : t.allSynced}
+              : needPerson
+                ? `${dashboard[language].loopStop.passed_over} ${dashboard[language].needPerson(needPerson, formatDisplayNumber(needPerson, language))}`
+                : t.allSynced}
         </div>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-elevated">

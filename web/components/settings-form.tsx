@@ -1,6 +1,7 @@
 "use client";
 
 import { Identifier } from "@/components/identifiers";
+import { FoldArrow } from "@/components/fold-arrow";
 import { withIdentifiers } from "@/components/identifiers";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -58,12 +59,12 @@ const labelCls = "mb-1 block text-xs text-text-muted";
 const controlCls =
   "w-full rounded-lg border border-border-input bg-surface px-3 py-2 text-sm text-text focus:border-teal focus:outline-none";
 
-function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+function Toggle({ label, checked, onChange, hint, disabled = false }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
   return (
     <div className={cardCls}>
       <label className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-text">{label}</span>
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-teal" />
+        <span className="text-sm font-medium text-text">{label}</span>
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-teal" />
       </label>
       {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}
     </div>
@@ -192,6 +193,9 @@ export function SettingsForm(p: Props) {
     }
   }
 
+  // Audit H-26: a locked field looks locked, like the matching rules.
+  const lockedCls = p.strict ? `${cardCls} opacity-60` : cardCls;
+
   return (
     <form onSubmit={submit} className="space-y-6">
       <div className={cardCls}>
@@ -201,7 +205,7 @@ export function SettingsForm(p: Props) {
           <option value="kg">{t.kilograms}</option>
           <option value="lb">{t.pounds}</option>
         </select>
-        <p className="mt-2 text-xs text-text-muted">{t.unitHint}</p>
+        <p className="mt-2 text-xs text-text-muted">{p.strict ? t.unitStrictHint : t.unitHint}</p>
       </div>
       {!p.serverSchedule && !p.strict && <div className={cardCls}>
         <label className={labelCls} htmlFor="github_pat">{t.githubToken}</label>
@@ -213,7 +217,7 @@ export function SettingsForm(p: Props) {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {p.strict ? (
           <div className={cardCls}>
-            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
+            <span className="text-sm font-medium text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
               {withIdentifiers(p.automaticSentence ?? "")}
             </p>
@@ -225,7 +229,7 @@ export function SettingsForm(p: Props) {
           </div>
         ) : p.serverSchedule ? (
           <div className={cardCls}>
-            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
+            <span className="text-sm font-medium text-text">{t.autoSync}</span>
             <p className="mt-0.5 text-xs text-text-muted">
               {t.serverSchedule(p.serverSchedule)}
             </p>
@@ -233,7 +237,7 @@ export function SettingsForm(p: Props) {
         ) : (
         <div className={cardCls}>
           <label className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-text">{t.autoSync}</span>
+            <span className="text-sm font-medium text-text">{t.autoSync}</span>
             <input type="checkbox" checked={autoSync} onChange={(e) => setAutoSync(e.target.checked)} className="h-4 w-4 accent-teal" />
           </label>
           <p className="mb-2 mt-0.5 text-xs text-text-muted">{t.autoSyncHint}</p>
@@ -243,36 +247,41 @@ export function SettingsForm(p: Props) {
           </select>
         </div>
         )}
-        <Toggle label={t.hrFusion} checked={hrFusion} onChange={setHrFusion} hint={p.strict ? t.hrFusionStrictHint : t.hrFusionHint} />
+        <Toggle label={t.hrFusion} checked={hrFusion} onChange={setHrFusion} disabled={p.strict} hint={p.strict ? t.hrFusionStrictHint : t.hrFusionHint} />
       </div>
 
       {/* Profile */}
       <div>
         <h3 className="mb-2 text-sm font-semibold text-text">{t.profile}</h3>
+        {/* Why the fields below are locked, said before them. */}
+        {p.strict && <p className="mb-3 text-xs text-text-muted">{t.strictCalories}</p>}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-4">
-          <div className={cardCls}>
+          {/* Audit H-26: what strict mode does not use cannot be edited there. */}
+          <fieldset disabled={p.strict} className="contents">
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-weight">{t.bodyWeight(unit === "lb" ? "lbs" : "kg")}</label>
             <input id="sf-weight" type="number" min={weightFromKg(1, unit)} max={weightFromKg(499, unit)} step="any" value={weight} onChange={(e) => setWeightEntry({ value: e.target.value, unit })} placeholder={unit === "lb" ? "180" : "80"} className={controlCls} />
           </div>
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-birthyear">{t.birthYear}</label>
             <input id="sf-birthyear" type="number" min={1900} max={2025} step={1} value={birthYear} onChange={(e) => setBirthYear(e.target.value)} placeholder="1990" className={controlCls} />
           </div>
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-sex">{t.sex}</label>
             <select id="sf-sex" value={sex} onChange={(e) => setSex(e.target.value)} className={controlCls}>
               <option value="male">{t.male}</option>
               <option value="female">{t.female}</option>
             </select>
           </div>
-          <div className={cardCls}>
+          <div className={lockedCls}>
             <label className={labelCls} htmlFor="sf-vo2max">VO₂max</label>
             <input id="sf-vo2max" type="number" min={1} max={99} step={0.1} value={vo2max} onChange={(e) => setVo2max(e.target.value)} placeholder="45" className={controlCls} />
           </div>
-          <div className="col-span-full flex flex-wrap items-center gap-3">
+          </fieldset>
+          {!p.strict && <div className="col-span-full flex flex-wrap items-center gap-3">
             <button type="button" onClick={pullFromGarmin} disabled={pulling} className="oui-button oui-button-tonal">{pulling ? t.pulling : t.pull}</button>
             {pullMsg && <span className="text-xs text-text-muted">{pullMsg}</span>}
-          </div>
+          </div>}
         </div>
         <div className={`${cardCls} mt-4`}>
           <label className={labelCls} htmlFor="sf-timezone">{t.timezone}</label>
@@ -291,9 +300,7 @@ export function SettingsForm(p: Props) {
             {t.syncFromHint}
           </p>
         </div>
-        {p.strict ? (
-          <p className="mt-3 text-xs text-text-muted">{t.strictCalories}</p>
-        ) : (
+        {!p.strict && (
           <button type="button" onClick={() => setShowCalc((v) => !v)} className="oui-button oui-button-text mt-3">
             {showCalc ? t.hide : t.howCalories}
           </button>
@@ -301,10 +308,10 @@ export function SettingsForm(p: Props) {
         {showCalc && (
           <div className="mt-2 rounded-lg border border-border bg-surface p-3 text-xs text-text-secondary">
             <p>{t.caloriesIntro}</p>
-            <p className="my-1 font-mono text-xs break-words text-text">
+            <p className="my-1 text-xs break-words text-text">
               {t.caloriesMale}
             </p>
-            <p className="font-mono text-xs break-words text-text">
+            <p className="text-xs break-words text-text">
               {t.caloriesFemale}
             </p>
             <p className="mt-1">{t.caloriesInputs}</p>
@@ -318,7 +325,7 @@ export function SettingsForm(p: Props) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {p.strict ? (
             <div className={cardCls}>
-              <span className="text-sm font-semibold text-text">{t.strictMerge}</span>
+              <span className="text-sm font-medium text-text">{t.strictMerge}</span>
               <p className="mt-0.5 text-xs text-text-muted">
                 {t.strictMergeHint}
               </p>
@@ -339,15 +346,16 @@ export function SettingsForm(p: Props) {
 
       {/* Advanced */}
       <div>
-        <button type="button" onClick={() => setShowAdvanced((v) => !v)} className="oui-button oui-button-text">
-          {`${showAdvanced ? "▾" : "▸"}\u00a0${t.advanced}`}
+        <button type="button" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)} className="oui-button oui-button-text gap-1">
+          <FoldArrow className={showAdvanced ? "rotate-90" : ""} />
+          {t.advanced}
         </button>
         {showAdvanced && (
           <div className="mt-3 space-y-4">
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">{t.matching}</p>
               {p.strict && <p className="mb-2 text-xs text-text-muted">{t.strictMatching}</p>}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-4">
+              <fieldset disabled={p.strict} className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-4 border-0 p-0 disabled:opacity-60">
                 <div className={cardCls}>
                   <label className={labelCls} htmlFor="sf-overlap">{t.minOverlap}</label>
                   <input id="sf-overlap" type="number" min={50} max={95} step={1} value={overlap} onChange={(e) => setOverlap(e.target.value)} className={controlCls} />
@@ -361,7 +369,7 @@ export function SettingsForm(p: Props) {
                   <input id="sf-extratypes" aria-describedby="sf-extratypes-hint" type="text" value={extraTypes} onChange={(e) => setExtraTypes(e.target.value)} className={controlCls} />
                   <p id="sf-extratypes-hint" className="mt-1 text-xs text-text-muted">{t.extraTypesBefore}<Identifier value="indoor_cardio" />{t.extraTypesAfter}</p>
                 </div>
-              </div>
+              </fieldset>
             </div>
             <div>
               <p className="mb-2 text-xs font-medium text-text-muted">{p.strict ? t.strictTiming : t.fitTiming}</p>
@@ -392,7 +400,7 @@ export function SettingsForm(p: Props) {
         <button type="submit" disabled={busy} className="oui-button oui-button-primary">
           {busy ? t.saving : t.save}
         </button>
-        {saved && <span className="text-xs text-success">{t.saved}</span>}
+        <span role="status" className="text-xs text-success">{saved ? t.saved : ""}</span>
         {error && <span className="text-xs text-danger" role="alert">{error}</span>}
       </div>
     </form>

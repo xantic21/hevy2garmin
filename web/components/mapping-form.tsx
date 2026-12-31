@@ -116,7 +116,7 @@ export function MappingFields({
           <button
             type="button"
             onClick={() => { setHevyName(""); setSubcategory(String(GENERIC_SUBCATEGORY)); setCategory(categories[0]?.id ?? 0); router.replace("/mappings"); }}
-            className="underline hover:text-teal/80"
+            className="oui-button oui-button-text"
           >
             {t.clear}
           </button>

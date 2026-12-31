@@ -65,8 +65,12 @@ const SAMPLES: Record<string, string[]> = {
     "the activity lock lapsed (lease expired or another operation took the activity); nothing more is sent; the writes were verified but are not recorded yet; a manual sync records them",
   ],
   "Garmin did not apply the 7 write7; the activity is unchanged": [
-    "Garmin did not apply the metadata write; the activity is unchanged",
+    "Garmin did not apply the restore write; the activity is unchanged",
     "Garmin did not apply the exercise_sets write: Invalid JSON body.; the activity is unchanged",
+  ],
+  "Garmin did not apply the metadata write7; the name and description are unchanged": [
+    "Garmin did not apply the metadata write; the name and description are unchanged",
+    "Garmin did not apply the metadata write: Invalid JSON body.; the name and description are unchanged",
   ],
   "7: watch recording 7 and uploaded copy 7 cover the same session": [`${AUDIT_LABEL}: watch recording 1 and uploaded copy 2, 3 cover the same session`],
   "7: 7 uploaded activities cover the same session": [`${AUDIT_LABEL}: 2 uploaded activities cover the same session`],
@@ -161,7 +165,7 @@ describe("server messages", () => {
       'Beginn und Ende in Hevy müssen eindeutige UTC-Zeitpunkte sein; eine Zeitzone wird nicht geraten; der Satztyp „x“ ist unbekannt',
     );
     expect(serverMessage("journal 5 (uncertain) on activity 42 must be reconciled first", "de")).toBe(
-      "Journal 5 (unklar) zu Aktivität 42 muss zuerst durch Zurücklesen abgeglichen werden",
+      "Schreibvorgang 5 (unklar) zu Aktivität 42 muss zuerst durch Zurücklesen abgeglichen werden",
     );
     expect(serverMessage("3 × Warm-up 8 to 12 reps\u00a0· 40.5 kg", "de")).toBe("3 × Aufwärmsatz: 8 bis 12 Wdh.\u00a0· 40,5 kg");
     expect(serverMessage("Nothing to confirm: the watch activity is not there yet.", "de")).toBe("Nichts zu bestätigen: die Aktivität von der Uhr ist noch nicht da.");

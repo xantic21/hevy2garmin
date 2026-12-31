@@ -24,6 +24,8 @@ export interface WorkoutItem {
   state: string;
   /** A terminal row's sync_method: 'strict_inplace' is a merge into the watch activity, not an upload. */
   sync_method?: string | null;
+  /** A cached heart rate exists (strict mode stores none of its own). */
+  hasHr?: boolean;
 }
 
 function StatusPill({ item }: { item: WorkoutItem }) {
@@ -36,7 +38,7 @@ function StatusPill({ item }: { item: WorkoutItem }) {
       </span>
     );
   }
-  return <span className="inline-block rounded-full bg-teal/15 px-2.5 py-0.5 text-xs font-medium text-on-teal-bg">{t.pendingState(item.state)}</span>;
+  return <span className="inline-block rounded-full bg-teal-bg px-2.5 py-0.5 text-xs font-medium text-on-teal-bg">{t.pendingState(item.state)}</span>;
 }
 
 function HrChart({ samples }: { samples: number[] }) {
@@ -121,7 +123,7 @@ export function WorkoutRow({
   const [retryConfirm, setRetryConfirm] = useState(false);
   const [resyncConfirm, setResyncConfirm] = useState(false);
   const [resyncResult, setResyncResult] = useState<ResyncOutcome | null>(null);
-  const canHr = Boolean(item.garmin_activity_id);
+  const canHr = Boolean(item.garmin_activity_id) && (!strict || Boolean(item.hasHr));
   const canResolve = item.kind === "pending";
   // Strict mode keeps every binding: unsync would let a workout be written twice.
   const canUnsync = !strict && (item.kind === "terminal");
@@ -311,11 +313,11 @@ export function WorkoutRow({
   } as const;
 
   return (
-    <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-canvas/60" : ""}`}>
+    <li className={`px-4 py-3 ${item.kind === "terminal" ? "bg-surface-subtle" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-40 flex-1">
           <div className="break-words text-sm font-medium text-text" data-user-title>{item.title || t.untitledWorkout}</div>
-          <div className="mt-0.5 text-xs text-text-muted">
+          <div className="mt-0.5 text-xs tabular-nums text-text-muted">
             {fmtDate(item.when)}
             {resynced && (
               <span className="hidden sm:inline">
@@ -323,21 +325,26 @@ export function WorkoutRow({
                 <span className="whitespace-nowrap">{resynced}</span>
               </span>
             )}
-            {item.garmin_activity_id && (
+            {item.garmin_activity_id ? (
               <>
                 {"\u00a0· "}
-                <a
-                  href={`https://connect.garmin.com/modern/activity/${item.garmin_activity_id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-teal underline underline-offset-2 hover:text-teal-light"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Garmin&nbsp;{item.garmin_activity_id}
-                </a>
+                {/* The dot after the link belongs to it: it never starts a line. */}
+                <span className="whitespace-nowrap">
+                  <a
+                    href={`https://connect.garmin.com/modern/activity/${item.garmin_activity_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-teal underline underline-offset-2 hover:text-teal-light"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Garmin {item.garmin_activity_id}
+                  </a>
+                  {"\u00a0·"}
+                </span>{" "}
               </>
+            ) : (
+              "\u00a0· "
             )}
-            {"\u00a0· "}
             <a
               href={`https://hevy.com/workout/${item.hevy_id}`}
               target="_blank"
@@ -357,7 +364,7 @@ export function WorkoutRow({
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {canResolve && (
             <button type="button" onClick={() => setResolving((v) => !v)} className={actionBtn}>
               {resolving ? t.cancel : t.resolve}
@@ -370,13 +377,13 @@ export function WorkoutRow({
           )}
           {edited && (
             <span
-              className="inline-block whitespace-nowrap rounded-full bg-warm/15 px-2.5 py-0.5 text-xs font-medium text-warm"
+              className="inline-block whitespace-nowrap rounded-full bg-warm-bg px-2.5 py-0.5 text-xs font-medium text-warm"
               title={t.editedTitle}
             >
               {t.edited}
             </span>
           )}
-          {canResync(item) && (
+          {canResync(item) && (!strict || item.sync_method === "strict_inplace") && (
             <button
               type="button"
               onClick={() => {

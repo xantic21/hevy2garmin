@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import vercelMarkers from "./lib/vercel-markers.json";
 
 // Deployment quarantine at build time: a Vercel build fails closed unless it is
 //  - a PREVIEW in synthetic staging mode (gate E: H2G_STAGING=synthetic,
@@ -15,7 +16,9 @@ import type { NextConfig } from "next";
   const cutover = (process.env.H2G_PRODUCTION_CUTOVER ?? "").trim() === "approved-by-owner";
   const legacy = ["H2G_SYNC_MODE", "H2G_LEGACY_UPSTREAM_ACK"].some((k) => (process.env[k] ?? "").trim() !== "");
   const allowed = (vercelEnv === "preview" && staging) || (vercelEnv === "production" && cutover && !staging && !legacy);
-  if (vercelEnv && !allowed) {
+  // Audit H-12: a build that looks like Vercel without saying production or preview is refused too.
+  const onVercel = vercelMarkers.some((k) => (process.env[k] ?? "").trim() !== "");
+  if (onVercel && !allowed) {
     throw new Error("This Vercel build is not approved: only a synthetic-staging preview, or production after the owner's go-live cutover (H2G_PRODUCTION_CUTOVER)");
   }
 }
@@ -33,9 +36,18 @@ const demo = ["1", "true", "yes", "on"].includes((process.env.DEMO_MODE ?? "").t
 const nextConfig: NextConfig = {
   ...(basePath ? { basePath } : {}),
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  poweredByHeader: false,
   async headers() {
-    if (!demo) return [];
+    const everywhere = {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "same-origin" },
+      ],
+    };
+    if (!demo) return [everywhere];
     return [
+      everywhere,
       {
         source: "/:path((?!api/|_next/).*)",
         headers: [

@@ -292,7 +292,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
             <p className="mt-0.5 text-xs text-text-muted">{t.readOnly}</p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {routines.length > 0 && (
             <input
               type="search"
@@ -337,7 +337,7 @@ export function HevyRoutinesList({ syncedIds = [], readOnly = false }: { syncedI
       {bulk && (
         <div className="mb-3" aria-live="polite">
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface-active">
-            <div className="h-full rounded-full bg-teal transition-all" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label={t.progressLabel} aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
+            <div className="h-full rounded-full bg-teal transition-[width] duration-value" style={{ width: `${bulkPct}%` }} role="progressbar" aria-label={t.progressLabel} aria-valuenow={bulkPct} aria-valuemin={0} aria-valuemax={100} />
           </div>
           <p className="mt-1.5 text-xs text-text-secondary tabular-nums">
             {bulk.done ? t.bulkDone : t.bulkRunning}

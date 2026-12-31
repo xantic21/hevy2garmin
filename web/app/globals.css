@@ -3,6 +3,8 @@
    it replaces upstream's soma-style, keeping its token and class names so every
    component renders in the new system unchanged. */
 @import "../styles/xantform.css";
+/* Inter, the portfolio's one font: the central files, unchanged (lib/font.ts asks for it early). */
+@import "../styles/fonts/inter.css";
 
 /* The desktop bar needs a wide AND tall window; a phone held sideways gets the phone navigation. */
 @custom-variant tall-md (@media (min-width: 52.5rem) and (min-height: 30rem));
@@ -12,5 +14,15 @@
 @custom-variant low {
   @media (max-height: 479px), (max-height: 23rem) {
     @slot;
+  }
+}
+
+/* Audit H-07: a focused control scrolls clear of the fixed bars (WCAG 2.4.11). */
+html {
+  scroll-padding-bottom: var(--nav-space, 6rem);
+
+  @variant tall-md {
+    scroll-padding-top: var(--top-space, 0px);
+    scroll-padding-bottom: 0px;
   }
 }

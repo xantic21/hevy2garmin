@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { listCandidates } from "@/lib/sync-one";
 import { getDb } from "@/lib/db";
 import { demoMode } from "@/lib/demo";
+import { strictModeActive } from "@/lib/strict-mode";
+import { strictNeedPerson } from "@/lib/strict-sync";
 
 // Reads live Hevy + the local ledger at request time — never at build.
 export const dynamic = "force-dynamic";
@@ -32,7 +34,9 @@ export async function GET() {
 
   try {
     const candidates = await listCandidates(sql);
-    return NextResponse.json({ candidates });
+    // "Everything is synced" would hide a workout whose earlier write needs a person.
+    const needPerson = strictModeActive() ? await strictNeedPerson(sql) : 0;
+    return NextResponse.json({ candidates, ...(needPerson ? { needPerson } : {}) });
   } catch (err) {
     // A missing Hevy key or a Hevy outage should degrade gracefully, not 500 the
     // whole page — surface the message and an empty list.

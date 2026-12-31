@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { REAL_WIDTHS } from "./scripts/ui-text/check.mjs";
 
 /**
  * A DEDICATED port, deliberately not the 8096 that `npm run dev` and
@@ -24,7 +25,7 @@ export default defineConfig({
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", launchOptions: { args: [REAL_WIDTHS] } },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile", use: { ...devices["Pixel 7"] } },

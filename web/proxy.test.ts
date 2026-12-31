@@ -63,7 +63,7 @@ describe("proxy: /api/cron is public so the route's own CRON_SECRET check runs (
 
   it("with auth disabled outside production everything is open, including /api/settings", async () => {
     delete process.env.H2G_PASSWORD;
-    // The check-web CI job runs with VERCEL=1 at job level; this case is about development.
+    // This case is about development, whatever the machine around it says.
     vi.stubEnv("VERCEL", "");
     vi.stubEnv("NODE_ENV", "test");
     try {
@@ -83,10 +83,10 @@ describe("proxy: production without a password serves only the setup and login p
     delete process.env.H2G_PASSWORD_HASH;
     delete process.env.H2G_SECRET;
     delete process.env.HEVY2GARMIN_SECRET;
-    process.env.VERCEL = "1";
+    // Production by NODE_ENV: a bare VERCEL marker without VERCEL_ENV is quarantined (audit H-12).
+    vi.stubEnv("NODE_ENV", "production");
   });
   afterEach(() => {
-    delete process.env.VERCEL;
     vi.unstubAllEnvs();
   });
 
@@ -212,7 +212,7 @@ describe("proxy: /api/version answers without a session (#616)", () => {
 
   it("passes through on a production deploy with no password set", async () => {
     delete process.env.H2G_PASSWORD;
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("NODE_ENV", "production");
     const res = await proxy(req("/api/version"));
     expect(passedThrough(res)).toBe(true);
     vi.unstubAllEnvs();
@@ -256,7 +256,7 @@ describe("proxy: DEMO_MODE makes an unconfigured deploy browsable (#634)", () =>
   beforeEach(() => {
     delete process.env.H2G_PASSWORD;
     process.env.DEMO_MODE = "1";
-    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("NODE_ENV", "production");
   });
   afterEach(() => vi.unstubAllEnvs());
 

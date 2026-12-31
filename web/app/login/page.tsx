@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { withBasePath } from "@/lib/base-path";
@@ -50,11 +51,14 @@ function LoginForm() {
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
       {/* The product name stands above the title: as the title it would not fit
           a narrow screen at large text without being divided. */}
-      <p className="mb-1 text-base font-semibold text-text-secondary">hevy2garmin</p>
+      <p className="mb-1 flex items-center gap-2 text-base font-semibold text-text-secondary">
+        <Image src={withBasePath("/icons/pwa-192.png")} alt="" width={40} height={40} unoptimized className="shrink-0 rounded-xl" />
+        hevy2garmin
+      </p>
       <h1 className="oui-title mb-1">{t.loginTitle}</h1>
       <p className="mb-6 text-sm text-text-secondary">{t.loginIntro}</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <label htmlFor="login-password" className="text-sm font-semibold text-text">
+        <label htmlFor="login-password" className="text-sm font-medium text-text">
           {t.password}
         </label>
         <input
