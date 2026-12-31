@@ -44,3 +44,11 @@ hevy2garmin here is a public fork of [drkostas/hevy2garmin](https://github.com/d
 - Settle questions with the other projects, governance and ChatGPT directly. The owner is asked only for what no one else can decide or do, in one request with everything it needs, and hears about finished results, real risks and those requests, not about steps in between.
 - Report a step that improves neither quality, security nor evidence to governance, which drops it for everyone; no session drops one of its own controls. Governance is measured by its results and by how little time it takes, not by the number of its steps.
 - Security, privacy, quality and every required approval stay in full. This section adds no gate and grants no new authority. Source and the steps already dropped: [acceptance policy](https://github.com/xantic21/henning-hub/blob/main/docs/governance/ACCEPTANCE_POLICY.md#working-mode-owner-order-of-25122026).
+
+## Order of work (owner order, 30 December 2026)
+- Functional work starts only when every step before it is proven: a free innovation audit, the comparison with all given references, a check of the current sources, one rated list of all findings, and a complete product concept. Then follow one bundled implementation, an independent overall review with the real device, and the final qualification of one finished version. No step is skipped, shortened or dated back.
+- Before work is assigned, and each time it is taken up again, governance checks which step is the first one without proof. Work begins there. What cannot be read blocks.
+- Corrections of faults and security work go on, one by one and without a feature in them. A mixed package waits as a draft.
+- A draft becomes ready only for the exact commit that governance has admitted. Green checks and an up-to-date branch are no admission, and an admission is no approval of a merge or a release.
+- Before a package starts, its one writer and its independent checker are named; whoever wrote a part of it does not check it. How all assistants work together and keep their use low is part of the standard named under "Repository lifecycle".
+- Running data jobs and maintenance go on unchanged. A public repository carries no link to a private issue or pull request.

@@ -295,6 +295,10 @@ class RunTest(unittest.TestCase):
             }
             with (
                 mock.patch.multiple(branch_cleanup, **paths),
+                # The pull requests above have fixed dates, so the run has a fixed day as well.
+                mock.patch.object(
+                    branch_cleanup, "datetime", mock.Mock(wraps=datetime, now=lambda tz: NOW)
+                ),
                 mock.patch.dict(os.environ, env),
                 mock.patch.object(branch_cleanup.subprocess, "run", side_effect=fake),
                 mock.patch.object(
