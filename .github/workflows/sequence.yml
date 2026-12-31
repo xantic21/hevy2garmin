@@ -1,0 +1,74 @@
+# Lock of the order (henning-hub, docs/governance/lifecycle/LIFECYCLE.md): a pull request is merged only after governance has admitted exactly
+# this commit. Governance checks the steps and posts one line on the pull request; this job looks for it. It is no approval of a merge or a release.
+# A draft gets a check with another name, so the required one stays missing. No checkout, no secret, no write permission.
+# This file is the same in every repository and is changed only in henning-hub.
+name: xantform · sequence
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+permissions: {}
+concurrency:
+  group: sequence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  sequence:
+    name: ${{ github.event.pull_request.draft && 'Draft, not admitted yet' || 'xantform/sequence' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Look for the admission of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I - <<'PY'
+          import datetime, json, os, re, sys, urllib.request
+
+          def get(path):
+              ask = urllib.request.Request(os.environ["GITHUB_API_URL"] + "/repos/" + os.environ["GITHUB_REPOSITORY"] + path, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+              with urllib.request.urlopen(ask, timeout=30) as answer:
+                  return json.load(answer)
+
+          def admitted(event, now):
+              if event["pull_request"]["draft"]:
+                  return "draft"  # this run has the other name
+              n = event["pull_request"]["number"]
+              pr = get(f"/pulls/{n}")  # as it is now, not as it was when the run was queued
+              head = pr["head"]["sha"]
+              if pr["draft"] or head != event["pull_request"]["head"]["sha"] or pr["state"] != "open" or pr["base"]["ref"] != event["repository"]["default_branch"]:
+                  return None
+              found, stopped = None, ""
+              for page in range(1, 31):
+                  rows = get(f"/issues/{n}/comments?per_page=100&page={page}")
+                  for c in rows:
+                      app = c.get("performed_via_github_app") or {}
+                      if c["user"]["id"] != 171983500:
+                          continue
+                      for line in (c["body"] or "").splitlines():  # the newest one counts
+                          back = re.match(r"\W*xf-withdrawn(?:-v\d+)?\b\W*(\w*)", line, re.I)  # by hand or through any app, also added to an older comment
+                          other = back and re.fullmatch(r"(?=[a-f]*\d)(?=\d*[a-f])[0-9a-f]{7,40}", back[1].lower())  # another commit directly behind the word
+                          if back and (not other or any(head.startswith(x) for x in re.findall(r"\b[0-9a-f]{7,40}\b", line.lower()))):
+                              stopped = max(stopped, c["updated_at"])
+                          if app.get("id") != 1236702:
+                              continue
+                          yes = re.fullmatch(rf"xf-admission-v1 (package|correction|security|dependency|governance) {head} [0-9a-f]{{64}}", line)
+                          if yes and c["created_at"] == c["updated_at"]:
+                              found = (yes[1], c)
+                  if len(rows) < 100:
+                      break
+              else:
+                  return None  # more comments than were read
+              if not found or found[1]["created_at"] <= stopped or found[0] == "dependency" and pr["user"]["login"] != "dependabot[bot]":
+                  return None
+              age = now - datetime.datetime.fromisoformat(found[1]["created_at"].replace("Z", "+00:00"))
+              return f"{found[0]}, {found[1]['html_url']}" if age <= datetime.timedelta(hours=72) else None
+
+          if __name__ == "__main__":
+              with open(os.environ["GITHUB_EVENT_PATH"]) as f:
+                  result = admitted(json.load(f), datetime.datetime.now(datetime.timezone.utc))
+              print({None: "::error::This commit is not admitted. Governance checks the order of the steps and admits it.",
+                     "draft": "A draft is not checked and cannot be merged."}.get(result, f"Admitted: {result}. This is no approval of a merge or a release."))
+              sys.exit(result is None)
+          PY
