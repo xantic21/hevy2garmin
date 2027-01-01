@@ -1,4 +1,4 @@
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -23,7 +23,7 @@ COPY src/ src/
 RUN pip install --no-cache-dir .
 
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # Run unprivileged: a container escape starts as uid 999 rather than root, and
 # files written into a bind mount are not root-owned on the host.
